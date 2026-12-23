@@ -54,6 +54,25 @@ MinicraftImage* SpriteLinker::getSheet(SpriteLinker::SpriteType* t, String key) 
 	return nullptr;
 }
 
+ArrayList<String>* SpriteLinker::getSheetKeys(SpriteLinker::SpriteType* t) {
+	HashMap<String, MinicraftImage*>* sheets = nullptr;
+	switch (t->ordinal()) {
+		case SpriteLinker::SpriteType::ORD_Entity:
+			sheets = entitySheets;
+			break;
+		case SpriteLinker::SpriteType::ORD_Gui:
+			sheets = guiSheets;
+			break;
+		case SpriteLinker::SpriteType::ORD_Item:
+			sheets = itemSheets;
+			break;
+		default:
+			sheets = tileSheets;
+			break;
+	}
+	return new ArrayList<String>(sheets->keySet());
+}
+
 void SpriteLinker::clearSkins() {
 	for (String k : *(new ArrayList<String>(entitySheets->keySet()))) {
 		if (k.startsWith(u"skin."_s)) {

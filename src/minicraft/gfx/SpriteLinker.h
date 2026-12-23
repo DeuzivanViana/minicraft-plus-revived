@@ -61,6 +61,9 @@ public:
 	 */
 	MinicraftImage* getSheet(SpriteLinker::SpriteType* t, String key);
 
+	/** Returns the keys of all loaded sheets of a type. */
+	ArrayList<String>* getSheetKeys(SpriteLinker::SpriteType* t);
+
 	/**
 	 * Cleaing all skin sheets in entity sheets.
 	 */

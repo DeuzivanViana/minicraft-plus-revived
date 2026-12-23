@@ -49,6 +49,9 @@ SDL 3.4.2 and the Boehm garbage collector 8.2.8 are downloaded by CMake.
     cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
     cmake --build build
 
+Add `-DMINICRAFT_DEV_MOD=ON` to the first command to include the [developer mod](mods/dev/README.md): an editor to test the game,
+opened with F10. Without the option, nothing of the mod is compiled.
+
 Other compilers are refused, because the order in which they evaluate arguments changes the worlds that a seed creates.
 
 ## Layout
@@ -58,6 +61,7 @@ Other compilers are refused, because the order in which they evaluate arguments 
 | `src/minicraft` | The game, with the same packages and classes as the Java version |
 | `src/runtime` | Strings, collections, JSON, files, logging and memory management |
 | `src/platform` | Window, graphics, sound, controllers and network, on top of SDL3 |
+| `mods/dev` | The optional developer mod, made with Dear ImGui |
 | `data` | Textures, sounds, translations, books and structures |
 | `third_party` | stb_image, to read and write PNG files |
 

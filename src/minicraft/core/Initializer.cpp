@@ -6,6 +6,7 @@
 #include "minicraft/core/io/FileHandler.h"
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Localization.h"
+#include "minicraft/mod/Mod.h"
 #include "minicraft/util/Logging.h"
 #include "platform/Platform.h"
 
@@ -69,9 +70,12 @@ void Initializer::run() {
 		unprocessed += (now - lastTick) / nsPerTick; // Figures out the unprocessed time between now and lastTick.
 		lastTick = now;
 		while (unprocessed >= 1) { // If there is unprocessed time, then tick.
+			unprocessed--;
+			if (!ModLoader::beforeTick())
+				continue;
 			ticks++;
 			Updater::tick(); // Calls the tick method (in which it calls the other tick methods throughout the code.
-			unprocessed--;
+			ModLoader::afterTick();
 		}
 
 		now = System::nanoTime();

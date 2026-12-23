@@ -77,13 +77,11 @@ public:
 	 */
 	Level* getLevel();
 
-protected:
 	/**
 	 * Returns a Rectangle instance using the defined bounds of the entity.
 	 */
 	Rectangle* getBounds();
 
-public:
 	/**
 	 * Returns true if this entity is found in the rectangle specified by given two coordinates.
 	 */

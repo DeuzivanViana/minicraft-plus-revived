@@ -12,6 +12,7 @@
 #include "minicraft/level/Level.h"
 #include "minicraft/level/biome/Biomes.h"
 #include "minicraft/level/tile/Tiles.h"
+#include "minicraft/mod/Mod.h"
 #include "minicraft/saveload/Load.h"
 #include "minicraft/saveload/Version.h"
 #include "minicraft/screen/Display.h"
@@ -126,6 +127,7 @@ void Game::main(Array<String> args) {
 		Updater::updateFullscreen();
 	}
 
+	ModLoader::startAll();
 	Initializer::launchWindow();
 	// Actually start the game.
 	Initializer::run();
