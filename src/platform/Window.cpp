@@ -32,10 +32,20 @@ static WindowOverlay* overlay = nullptr;
 
 [[noreturn]] static void fail(const String& message) { throw new RuntimeException(message + u": "_s + String::fromUtf8(std::string(SDL_GetError()))); }
 
+/** The only way to act before the system stops the game, which would be too late when the event is polled. */
+static bool SDLCALL watchEvents(void*, SDL_Event* event) {
+	if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND) listener->enteringBackground();
+	return true;
+}
+
 void Window::create(const String& title, int width, int height, Image* icon, Listener* newListener) {
 	listener = newListener;
+	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+	SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1"); // Is a key instead, which pauses the game
 	if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) fail(u"The video system could not be started"_s);
-	if (!SDL_CreateWindowAndRenderer(title.toUtf8().c_str(), width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN, &window, &renderer)) fail(u"The window could not be created"_s);
+	const SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | (isTouchDevice() ? SDL_WINDOW_FULLSCREEN : SDL_WINDOW_HIDDEN);
+	SDL_AddEventWatch(watchEvents, nullptr);
+	if (!SDL_CreateWindowAndRenderer(title.toUtf8().c_str(), width, height, flags, &window, &renderer)) fail(u"The window could not be created"_s);
 	SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 	if (icon) {
 		SDL_Surface* surface = SDL_CreateSurfaceFrom(icon->getWidth(), icon->getHeight(), SDL_PIXELFORMAT_ARGB8888, icon->getPixels().data(), icon->getWidth() * 4);

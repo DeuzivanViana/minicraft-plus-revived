@@ -28,6 +28,14 @@ SDL_SharedObject* loadCurl() {
 
 } // namespace
 
+bool Http::isAvailable() {
+#ifdef SDL_PLATFORM_ANDROID
+	return false;
+#else
+	return true;
+#endif
+}
+
 String Http::get(const String& url) {
 	static SDL_SharedObject* library = loadCurl();
 	if (!library) throw new IOException(u"The curl library is not installed"_s);

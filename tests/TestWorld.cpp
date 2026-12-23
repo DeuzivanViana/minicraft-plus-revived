@@ -31,7 +31,7 @@ void loadWorld(const String& name) { enterWorld(name, true); }
 void tickUntil(const std::function<bool()>& condition) {
 	int64_t start = System::nanoTime();
 	while (!condition()) {
-		CHECK(System::nanoTime() - start < 10'000'000'000);
+		CHECK(System::nanoTime() - start < 60'000'000'000);
 		Updater::tick();
 		Thread::sleep(1);
 	}

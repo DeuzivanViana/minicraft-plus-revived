@@ -40,6 +40,9 @@ float Gamepad::getTrigger(bool right) {
 	return static_cast<float>(SDL_GetGamepadAxis(gamepad, right ? SDL_GAMEPAD_AXIS_RIGHT_TRIGGER : SDL_GAMEPAD_AXIS_LEFT_TRIGGER)) / 32767.f;
 }
 bool Gamepad::rumble(float left, float right, int milliseconds) {
+#ifdef SDL_PLATFORM_ANDROID
+	return false; // Needs a permission
+#endif
 	return gamepad && SDL_RumbleGamepad(gamepad, static_cast<Uint16>(left * 0xFFFF), static_cast<Uint16>(right * 0xFFFF), static_cast<Uint32>(milliseconds));
 }
 

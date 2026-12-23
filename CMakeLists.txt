@@ -41,11 +41,16 @@ list(REMOVE_ITEM SOURCES ${CMAKE_SOURCE_DIR}/src/main.cpp)
 add_library(minicraft-core OBJECT ${SOURCES})
 target_include_directories(minicraft-core PUBLIC src)
 target_include_directories(minicraft-core SYSTEM PUBLIC third_party/stb ${bdwgc_SOURCE_DIR}/include)
-target_compile_options(minicraft-core PUBLIC -fwrapv -fno-strict-aliasing -Wall -Wextra -Wno-unused-parameter)
+# The last two options make ARM calculate like x86, so that the same seed creates the same world.
+target_compile_options(minicraft-core PUBLIC -fwrapv -fno-strict-aliasing -fsigned-char -ffp-contract=off -Wall -Wextra -Wno-unused-parameter)
 target_precompile_headers(minicraft-core PRIVATE src/runtime/Runtime.h)
 target_link_libraries(minicraft-core PUBLIC SDL3::SDL3-static gc)
 
-add_executable(minicraft-plus src/main.cpp)
+if(ANDROID)
+	add_library(minicraft-plus SHARED src/main.cpp) # Loaded by platforms/android
+else()
+	add_executable(minicraft-plus src/main.cpp)
+endif()
 target_link_libraries(minicraft-plus PRIVATE minicraft-core)
 
 if(MINICRAFT_TESTS)
@@ -58,5 +63,7 @@ if(MINICRAFT_DEV_MOD)
 endif()
 
 # The game looks for its files next to the executable.
-add_custom_command(TARGET minicraft-plus POST_BUILD
-	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE_DIR:minicraft-plus>/data)
+if(NOT ANDROID)
+	add_custom_command(TARGET minicraft-plus POST_BUILD
+		COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE_DIR:minicraft-plus>/data)
+endif()

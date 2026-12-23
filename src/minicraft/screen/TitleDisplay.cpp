@@ -141,6 +141,10 @@ void TitleDisplay::init(Display* parent) {
 }
 
 void TitleDisplay::checkVersion() {
+	if (!platform::Http::isAvailable()) {
+		menus[0]->updateEntry(0, new BlankEntry());
+		return;
+	}
 	VersionInfo* latestVersion = Network::getLatestVersion();
 	if (latestVersion == nullptr) {
 		Network::findLatestVersion(lambda<Action>([=, this]() { checkVersion(); }));

@@ -6,7 +6,13 @@
 #include "minicraft/core/io/FileHandler.h"
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Localization.h"
+#include "minicraft/entity/mob/Player.h"
 #include "minicraft/mod/Mod.h"
+#include "minicraft/saveload/Save.h"
+#include "minicraft/saveload/SaveWriter.h"
+#include "minicraft/screen/LoadingDisplay.h"
+#include "minicraft/screen/PauseDisplay.h"
+#include "minicraft/screen/WorldSelectDisplay.h"
 #include "minicraft/touch/TouchControls.h"
 #include "minicraft/util/Logging.h"
 #include "platform/Platform.h"
@@ -160,6 +166,20 @@ void Initializer::WindowHandler::resized(int w, int h) {
 void Initializer::WindowHandler::closing() {
 	Logging::GAMEHANDLER->info(box(u"Window closing"_s));
 	quit();
+}
+
+void Initializer::WindowHandler::enteringBackground() {
+	input->releaseAll();
+	if (!Renderer::readyToRenderGameplay || instanceOf<LoadingDisplay>(currentDisplay)) {
+		return; // There is no complete world.
+	}
+	if (!gameOver && !player->isRemoved() && player->health > 0) {
+		new Save(WorldSelectDisplay::getWorldName(), false);
+		if (currentDisplay == nullptr) {
+			setDisplay(new PauseDisplay());
+		}
+	}
+	SaveWriter::waitUntilIdle();
 }
 
 } // namespace minicraft

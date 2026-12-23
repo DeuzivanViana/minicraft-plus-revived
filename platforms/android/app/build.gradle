@@ -1,0 +1,97 @@
+plugins {
+	id 'com.android.application'
+}
+
+def repository = rootProject.file('../..')
+def cmakeLists = new File(repository, 'CMakeLists.txt')
+
+// SDL contains the Java part of its Android support. The game and this project use the same download, which CMakeLists.txt names.
+def sdlUrl = (cmakeLists.text =~ /https:\S+\/SDL3-[\d.]+\.tar\.gz/)[0]
+def sdlFolder = new File(rootProject.projectDir, '.sdl/' + sdlUrl.tokenize('/').last() - '.tar.gz')
+if (!sdlFolder.exists()) {
+	def archive = new File(rootProject.projectDir, '.sdl/download.tar.gz')
+	archive.parentFile.mkdirs()
+	new URL(sdlUrl).withInputStream { input -> archive.withOutputStream { it << input } }
+	copy {
+		from tarTree(resources.gzip(archive))
+		into archive.parentFile
+	}
+	archive.delete()
+}
+
+// The version of the game, like "2.3.0-infdev3"
+def gameVersion = (new File(repository, 'src/minicraft/core/Game.cpp').text =~ /new Version\(u"([^"]+)"_s\)/)[0][1]
+
+// The key that signs the app is outside of the repository. Without it, the app is signed with the key of the Android SDK for tests.
+def signingFile = findProperty('signing') ?: System.getenv('MINICRAFT_SIGNING')
+def signingData = new Properties()
+if (signingFile) file(signingFile).withInputStream { signingData.load(it) }
+
+// The files of the game are one file in the package, which MinicraftActivity unpacks.
+def packData = tasks.register('packData', Zip) {
+	from new File(repository, 'data')
+	archiveFileName = 'data.zip'
+	destinationDirectory = layout.buildDirectory.dir('gameAssets')
+}
+
+android {
+	namespace 'com.minicraftplus.game'
+	compileSdk 35
+	ndkVersion '28.2.13676358'
+
+	defaultConfig {
+		applicationId 'com.minicraftplus.game'
+		minSdk 24
+		targetSdk 35
+		versionCode 1 // Has to grow with each release
+		versionName gameVersion
+		ndk {
+			abiFilters((findProperty('abi') ?: 'arm64-v8a') as String)
+		}
+		externalNativeBuild {
+			cmake {
+				arguments '-DANDROID_STL=c++_static', "-DFETCHCONTENT_SOURCE_DIR_SDL3=$sdlFolder", '-DSDL_ANDROID_JAR=OFF'
+				targets 'minicraft-plus'
+			}
+		}
+	}
+
+	externalNativeBuild {
+		cmake {
+			path cmakeLists
+			version '3.31.6'
+		}
+	}
+
+	signingConfigs {
+		release {
+			if (signingFile) {
+				storeFile new File(file(signingFile).parentFile, signingData['storeFile'])
+				storePassword signingData['storePassword']
+				keyAlias signingData['keyAlias']
+				keyPassword signingData['keyPassword']
+			}
+		}
+	}
+
+	buildTypes {
+		release {
+			minifyEnabled false
+			signingConfig signingFile ? signingConfigs.release : signingConfigs.debug
+		}
+	}
+
+	sourceSets.main {
+		java.srcDir new File(sdlFolder, 'android-project/app/src/main/java')
+		assets.srcDir layout.buildDirectory.dir('gameAssets')
+	}
+
+	lint {
+		abortOnError false
+		checkReleaseBuilds false
+	}
+}
+
+tasks.named('preBuild') {
+	dependsOn packData
+}

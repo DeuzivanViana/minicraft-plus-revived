@@ -2,8 +2,10 @@
 #include "TestWorld.h"
 
 #include "minicraft/core/Game.h"
+#include "minicraft/core/Renderer.h"
 #include "minicraft/core/Updater.h"
 #include "minicraft/core/World.h"
+#include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Localization.h"
 #include "minicraft/entity/furniture/Chest.h"
 #include "minicraft/entity/mob/Cow.h"
@@ -18,9 +20,13 @@
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/saveload/SaveWriter.h"
+#include "minicraft/screen/PauseDisplay.h"
 #include "minicraft/screen/WorldSelectDisplay.h"
 
+#include <SDL3/SDL_events.h>
+
 #include <filesystem>
+#include <fstream>
 
 using namespace minicraft;
 namespace fs = std::filesystem;
@@ -207,4 +213,36 @@ TEST(save_call_is_short) {
 	std::printf("  call: %.1f ms, with the writing: %.1f ms\n", milliseconds, static_cast<double>(System::nanoTime() - start) / 1e6);
 	SaveWriter::poll();
 	CHECK(milliseconds < 16);
+}
+
+/** What Android tells the game when the player goes to another app, or when somebody calls. */
+static void sendToBackground() {
+	SDL_Event event {};
+	event.type = SDL_EVENT_WILL_ENTER_BACKGROUND;
+	SDL_PushEvent(&event);
+}
+
+TEST(background_saves_and_pauses) {
+	test::createWorld(u"background"_s);
+	Game::player->getInventory()->add(Items::get(u"Gem"_s), 7);
+	Game::input->setAction(u"MOVE-LEFT"_s, true);
+	sendToBackground(); // Returns after the files are complete, because Android can end the game at any time.
+	std::ifstream file((test::worldFolder(u"background"_s) + u"/Inventory.miniplussave"_s).toUtf8());
+	std::stringstream inventory;
+	inventory << file.rdbuf();
+	CHECK(inventory.str().find("Gem") != std::string::npos);
+	Updater::tick();
+	CHECK(instanceOf<PauseDisplay>(Game::getDisplay()));
+	CHECK(!Game::input->inputDown(u"MOVE-LEFT"_s));
+	sendToBackground(); // Again with the open menu
+	Updater::tick();
+	CHECK(instanceOf<PauseDisplay>(Game::getDisplay()));
+	Game::setDisplay(nullptr);
+}
+
+TEST(background_without_world_saves_nothing) {
+	Renderer::readyToRenderGameplay = false;
+	WorldSelectDisplay::setWorldName(u"unfinished"_s, false);
+	sendToBackground();
+	CHECK(!(new File(test::worldFolder(u"unfinished"_s)))->exists());
 }

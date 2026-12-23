@@ -3,11 +3,15 @@
 #include "minicraft/core/Game.h"
 
 #include <SDL3/SDL.h>
-#include <SDL3/SDL_main.h>
 
-int main(int argc, char** argv) {
+#include <cstdlib>
+
+static void run(int argc, char** argv) {
 	using namespace minicraft;
 
+#ifdef SDL_PLATFORM_ANDROID
+	setenv("HOME", SDL_GetAndroidInternalStoragePath(), 1); // The worlds are in the folder of the app.
+#endif
 	initializeMemory();
 	SDL_SetAppMetadata("Minicraft Plus", nullptr, nullptr);
 	try {
@@ -20,5 +24,11 @@ int main(int argc, char** argv) {
 	} catch (Throwable* error) {
 		CrashHandler::crashHandle(error);
 	}
+}
+
+#include <SDL3/SDL_main.h> // Is here because it renames everything called "main"
+
+int main(int argc, char** argv) {
+	run(argc, argv);
 	return 0;
 }

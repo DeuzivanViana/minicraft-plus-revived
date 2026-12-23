@@ -40,6 +40,8 @@ public:
 		virtual void touch(int64_t finger, TouchPhase phase, float x, float y) = 0;
 		virtual void resized(int width, int height) = 0;
 		virtual void closing() = 0;
+		/** The game is about to be hidden and can be ended by the system from the return of this function. */
+		virtual void enteringBackground() = 0;
 	};
 
 	/** Creates the window, which stays hidden until `show` is called. */

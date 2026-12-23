@@ -10,3 +10,15 @@
 /.vs/
 /.vscode/
 /compile_commands.json
+
+# Android
+/platforms/android/.gradle/
+/platforms/android/.sdl/
+/platforms/android/.kotlin/
+/platforms/android/app/build/
+/platforms/android/app/.cxx/
+/platforms/android/build/
+/platforms/android/local.properties
+*.apk
+*.jks
+*.keystore
