@@ -2,6 +2,8 @@
 
 #include <SDL3/SDL.h>
 
+#include <algorithm>
+
 #define STB_IMAGE_IMPLEMENTATION
 #define STBI_ONLY_PNG
 #define STBI_NO_STDIO
@@ -43,8 +45,9 @@ Array<int> Image::getRGB(int x, int y, int w, int h, Array<int> target, int offs
 
 void Image::fillRect(int x, int y, int w, int h, int rgb) {
 	int left = Math::max(x, 0), right = Math::min(x + w, width);
+	if (left >= right) return;
 	for (int row = Math::max(y, 0); row < Math::min(y + h, height); row++)
-		for (int column = left; column < right; column++) pixels[row * width + column] = rgb | OPAQUE;
+		std::fill(pixels.data() + row * width + left, pixels.data() + row * width + right, rgb | OPAQUE);
 }
 
 void Image::drawRect(int x, int y, int w, int h, int rgb) {
@@ -76,17 +79,29 @@ void Image::drawLine(int x0, int y0, int x1, int y1, int rgb) {
 
 void Image::blendRect(int x, int y, int w, int h, int rgb, float opacity) {
 	int alpha = toAlpha(opacity);
+	if (alpha == 0) return;
+	// The result only depends on the old value of a channel, and there are only 256 of them.
+	int table[3][256];
+	for (int channel = 0; channel < 3; channel++)
+		for (int value = 0; value < 256; value++) {
+			int pixel = value << 8 * channel;
+			blendPixel(pixel, rgb, alpha);
+			table[channel][value] = pixel & 0xFF << 8 * channel;
+		}
 	for (int row = Math::max(y, 0); row < Math::min(y + h, height); row++)
-		for (int column = Math::max(x, 0); column < Math::min(x + w, width); column++) blendPixel(pixels[row * width + column], rgb, alpha);
+		for (int column = Math::max(x, 0); column < Math::min(x + w, width); column++) {
+			int& pixel = pixels.data()[row * width + column];
+			pixel = OPAQUE | table[0][pixel & 0xFF] | table[1][pixel >> 8 & 0xFF] | table[2][pixel >> 16 & 0xFF];
+		}
 }
 
 void Image::blendImage(Image* image, int x, int y, float opacity) {
 	int extra = toAlpha(opacity);
 	for (int row = Math::max(-y, 0); row < image->height && y + row < height; row++) {
-		for (int column = Math::max(-x, 0); column < image->width && x + column < width; column++) {
-			int color = image->pixels[row * image->width + column];
-			blendPixel(pixels[(y + row) * width + x + column], color, multiply(ushr(color, 24), extra));
-		}
+		const int* source = image->pixels.data() + row * image->width;
+		int* target = pixels.data() + (y + row) * width + x;
+		for (int column = Math::max(-x, 0); column < image->width && x + column < width; column++)
+			blendPixel(target[column], source[column], multiply(ushr(source[column], 24), extra));
 	}
 }
 

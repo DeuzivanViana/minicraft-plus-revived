@@ -10,6 +10,12 @@
 
 using namespace minicraft;
 
+static std::string hashImage(platform::Image* image) {
+	uint64_t hash = 14695981039346656037ULL;
+	for (int pixel : image->getPixels()) hash = (hash ^ static_cast<uint32_t>(pixel)) * 1099511628211ULL;
+	return std::to_string(hash);
+}
+
 TEST(rendering_matches_reference) {
 	test::Reference reference("frames.txt");
 	LevelGen::fixedTileSeed = Long(int64_t(99));
@@ -29,9 +35,27 @@ TEST(rendering_matches_reference) {
 		level->renderLight(screen, 850, 901, 8);
 		screen->overlay(depth + 3, 850, 901);
 		screen->flush();
-		uint64_t hash = 14695981039346656037ULL;
-		for (int pixel : image->getPixels()) hash = (hash ^ static_cast<uint32_t>(pixel)) * 1099511628211ULL;
-		reference.check("level" + std::to_string(depth), std::to_string(hash));
+		reference.check("level" + std::to_string(depth), hashImage(image));
 	}
 	LevelGen::fixedTileSeed = Long();
+}
+
+TEST(lights_match_reference) {
+	test::Reference reference("lights.txt");
+	Random random(3);
+	Updater::tickCount = Updater::dayLength * 7 / 8; // In the night
+	for (int lights : {1, 5, 40}) {
+		for (int depth : {0, 3}) {
+			auto* image = new platform::Image(Screen::w, Screen::h);
+			auto* screen = new Screen(image);
+			screen->clear(0x123456);
+			for (int i = 0; i < 40; i++) screen->fillRect(random.nextInt(300), random.nextInt(200), 30, 30, random.nextInt(0xFFFFFF));
+			for (int i = 0; i < lights; i++) screen->renderLight(random.nextInt(Screen::w / 8) * 8, random.nextInt(Screen::h / 8) * 8, 20 + random.nextInt(60));
+			for (int i = 0; i < lights; i++) screen->renderLight(100 + i % 7 * 8, 60 + i / 7 * 8, 30 + i % 2); // A closed group
+			screen->overlay(depth, 13, 7);
+			screen->flush();
+			reference.check("lights" + std::to_string(lights) + ",level" + std::to_string(depth), hashImage(image));
+		}
+	}
+	Updater::tickCount = 0;
 }
