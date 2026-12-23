@@ -14,6 +14,7 @@
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/Mod.h"
 #include "minicraft/saveload/Load.h"
+#include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/saveload/Version.h"
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/ResourcePackDisplay.h"
@@ -94,7 +95,7 @@ void Game::quit() {
 	running = false;
 }
 
-void Game::main(Array<String> args) {
+void Game::load(Array<String> args) {
 	Initializer::parseArgs(args); // Parses the command line arguments
 	initializeClasses();
 	// Applying Game#debug first.
@@ -126,11 +127,16 @@ void Game::main(Array<String> args) {
 	if (Updater::FULLSCREEN) {
 		Updater::updateFullscreen();
 	}
+}
+
+void Game::main(Array<String> args) {
+	load(args);
 
 	ModLoader::startAll();
 	Initializer::launchWindow();
 	// Actually start the game.
 	Initializer::run();
+	SaveWriter::waitUntilIdle();
 
 	Logging::GAMEHANDLER->debug(box(u"Main game loop ended; Terminating application..."_s));
 	System::exit(0);

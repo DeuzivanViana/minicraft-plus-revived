@@ -31,21 +31,38 @@ jobs:
             libwayland-dev wayland-protocols libxkbcommon-dev libegl-dev libgles-dev libdecor-0-dev \
             libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev libdrm-dev libgbm-dev
 
-      - name: Build
-        run: |
-          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DMINICRAFT_DEV_MOD=${{ matrix.dev_mod }}
-          cmake --build build
+      - name: Build and package
+        run: platforms/desktop/package.sh ${{ matrix.name }} -DMINICRAFT_DEV_MOD=${{ matrix.dev_mod }} -DMINICRAFT_TESTS=ON
 
-      - name: Package
-        run: |
-          mkdir minicraft-plus
-          strip -o minicraft-plus/minicraft-plus build/minicraft-plus
-          cp -r data LICENSE Credits.md third_party/README.md minicraft-plus/
-          mv minicraft-plus/README.md minicraft-plus/THIRD_PARTY.md
-          tar czf ${{ matrix.name }}.tar.gz minicraft-plus
+      - name: Test
+        run: ctest --test-dir build/${{ matrix.name }} --output-on-failure -j 4
 
       - uses: actions/upload-artifact@v4
         with:
           name: ${{ matrix.name }}
-          path: ${{ matrix.name }}.tar.gz
+          path: build/${{ matrix.name }}.tar.gz
+          if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Install the parts of the Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "ndk;28.2.13676358" "cmake;3.31.6" > /dev/null
+
+      - name: Build
+        working-directory: platforms/android
+        run: ./gradlew assembleRelease
+
+      # Signed with a key for tests, which is another one in each run.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minicraft-plus-android-arm64
+          path: platforms/android/app/build/outputs/apk/release/app-release.apk
           if-no-files-found: error

@@ -28,7 +28,7 @@ String ByteStream::readString() {
 
 Path* Resources::root() {
 #ifdef SDL_PLATFORM_ANDROID
-	return Path::get(u""_s); // The files are in the assets of the package.
+	return Path::get(String::fromUtf8(std::string(SDL_GetAndroidInternalStoragePath())) + u"/data"_s); // Unpacked by MinicraftActivity
 #else
 	const char* base = SDL_GetBasePath();
 	return Path::get(String::fromUtf8(std::string(base ? base : "")) + u"data"_s);

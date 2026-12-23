@@ -1,6 +1,7 @@
 #include "minicraft/core/io/InputHandler.h"
 
 #include "minicraft/core/io/ControllerButton.h"
+#include "minicraft/touch/TouchControls.h"
 #include "minicraft/util/Logging.h"
 #include "platform/Platform.h"
 
@@ -32,6 +33,8 @@ InputHandler::InputHandler() {
 	buttonMap = new HashMap<String, ControllerButton*>();
 	keymap = new LinkedHashMap<String, String>();                 // Stores custom key name with physical key name in keyboard.
 	keyboard = new HashMap<String, InputHandler::PhysicalKey*>(); // Stores physical keyboard keys; auto-generated :D
+
+	actions = new HashMap<String, InputHandler::PhysicalKey*>();
 
 	initKeyMap(); // This is seperate so I can make a "restore defaults" option.
 	initButtonMap();
@@ -141,6 +144,9 @@ void InputHandler::tick() {
 		for (InputHandler::PhysicalKey* key : *keyboard->values()) {
 			key->tick();
 		} // Call tick() for each key.
+		for (InputHandler::PhysicalKey* key : *actions->values()) {
+			key->tick();
+		}
 	}
 
 	lastInputActivityListener->tick();
@@ -170,7 +176,19 @@ void InputHandler::maskInput(Predicate<String>* filter) {
 	inputMask = inputMask == nullptr ? filter : inputMask->and_(filter);
 }
 
+void InputHandler::setAction(String action, bool pressed) {
+	action = action.toUpperCase(Locale::ENGLISH);
+	if (!actions->containsKey(action)) {
+		actions->put(action, new InputHandler::PhysicalKey());
+	}
+	actions->get(action)->toggle(pressed);
+}
+
 void InputHandler::releaseAll() {
+	TouchControls::releaseAll();
+	for (InputHandler::PhysicalKey* key : *actions->values()) {
+		key->release();
+	}
 	for (InputHandler::PhysicalKey* key : *keyboard->values()) {
 		key->release();
 	}
@@ -185,6 +203,9 @@ void InputHandler::setKey(String keymapKey, String keyboardKey) {
 
 String InputHandler::getMapping(String actionKey) {
 	actionKey = actionKey.toUpperCase();
+	if (String button = TouchControls::getMapping(actionKey); button != nullptr) {
+		return button;
+	}
 	if (lastInputActivityListener->lastButtonActivityTimestamp > lastInputActivityListener->lastKeyActivityTimestamp) {
 		if (buttonMap->containsKey(actionKey)) {
 			return buttonMap->get(actionKey)->toString().replace(u"_"_s, u"-"_s);
@@ -207,6 +228,9 @@ String InputHandler::selectMapping(String keyMap, String buttonMap) {
 }
 
 int InputHandler::getLastInputType() {
+	if (TouchControls::isInUse()) {
+		return 2;
+	}
 	if (lastInputActivityListener->lastButtonActivityTimestamp > lastInputActivityListener->lastKeyActivityTimestamp) {
 		return 1;
 	} else {
@@ -216,6 +240,10 @@ int InputHandler::getLastInputType() {
 
 InputHandler::Key* InputHandler::getMappedKey(String keyText) {
 	keyText = keyText.toUpperCase(Locale::ENGLISH); // Prevent errors due to improper "casing"
+	InputHandler::PhysicalKey* action = actions->get(keyText);
+	if (action != nullptr && (action->isDown() || action->isClicked())) {
+		return action;
+	}
 	{
 		SynchronizedLock lock;
 
@@ -396,8 +424,8 @@ void InputHandler::keyReleased(int keyCode) {
 }
 
 void InputHandler::keyTyped(char16_t letter) {
-	// Stores the last character typed
-	keyTypedBuffer = String::valueOf(letter);
+	// Stores the characters typed since the last tick
+	keyTypedBuffer = keyTypedBuffer + letter;
 }
 
 String InputHandler::addKeyTyped(String typing, String pattern) {
@@ -622,6 +650,7 @@ void InputHandler::LastInputActivityListener::tick() {
 	}
 	if (outer->getAllPressedButtons()->size() > 0) {
 		lastButtonActivityTimestamp = System::currentTimeMillis();
+		TouchControls::controllerUsed();
 	}
 }
 

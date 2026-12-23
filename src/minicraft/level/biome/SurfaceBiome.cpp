@@ -1,6 +1,7 @@
 #include "minicraft/level/biome/SurfaceBiome.h"
 
 #include "minicraft/level/ChunkManager.h"
+#include "minicraft/level/LevelGen.h"
 #include "minicraft/level/noise/LevelNoise.h"
 #include "minicraft/level/tile/Tiles.h"
 
@@ -17,7 +18,7 @@ void SurfaceBiome::generate(ChunkManager* map, int x, int y) {
 	if (val > 0.75 && mval < 0.35) {
 		map->setTile(x, y, Tiles::get(u"rock"_s), 0);
 
-		if (val > 0.85 && mval < 0.25 && (new Random(System::nanoTime()))->nextDouble() < 0.005) {
+		if (val > 0.85 && mval < 0.25 && LevelGen::tileRandom(x, y)->nextDouble() < 0.005) {
 			map->setTile(x, y, Tiles::get(u"Stairs Down"_s), 0);
 		}
 	} else if (noise->getScale16Noise(x, y, 2) < -0.6 && noise->getTileNoise(x, y, 0) < 0.4) {

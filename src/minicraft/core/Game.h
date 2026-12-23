@@ -40,6 +40,8 @@ public:
 	static bool gameOver;  // If the player wins this is set to true.
 	static bool running;
 	static void quit();
+	/** Loads everything the game needs and creates its window, which stays hidden. */
+	static void load(Array<String> args);
 	static void main(Array<String> args);
 
 	/** Runs the static initializers of this class once. */

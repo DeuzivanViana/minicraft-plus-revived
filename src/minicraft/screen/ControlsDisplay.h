@@ -12,6 +12,7 @@ class Screen;
 class ControlsDisplay : public Display {
 	Array<ListEntry*> keyControls;
 	Array<ListEntry*> controllerControls;
+	Array<ListEntry*> touchControls;
 	int displaying = 0; // 0 for keyboard; 1 for controller.
 
 public:
@@ -20,6 +21,7 @@ public:
 private:
 	void initKeyControls();
 	void initControllerControls();
+	void initTouchControls();
 	void switchingControls();
 
 public:

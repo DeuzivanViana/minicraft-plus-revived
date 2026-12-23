@@ -5,6 +5,7 @@
 
 namespace minicraft {
 
+class TouchAction;
 class Chest;
 class InputHandler;
 class ItemHolder;
@@ -53,6 +54,7 @@ private:
 
 public:
 	void tick(InputHandler* input) override;
+	Array<TouchAction*> getTouchActions() override;
 
 	/** @deprecated This method is no longer in use by the removal of multiplayer system.
 	 * Also, the game is paused when the display is shown, so it is not possible for the player to pickup items during this period. */

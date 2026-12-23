@@ -18,6 +18,12 @@ void initializeMemory() {
 	GC_set_all_interior_pointers(1);
 	GC_INIT();
 	GC_allow_register_threads();
+	// Android loads the library, which already creates objects, in another thread than the game.
+	if (!GC_thread_is_registered()) {
+		GC_stack_base stack;
+		GC_get_stack_base(&stack);
+		GC_register_my_thread(&stack);
+	}
 }
 
 ThreadRegistration::ThreadRegistration() {

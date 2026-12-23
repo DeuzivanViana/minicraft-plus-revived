@@ -32,7 +32,7 @@ Screen::Screen(platform::Image* image) {
 	/// Screen width and height are determined by the actual game window size, meaning the screen is only as big as the window.buffer = new Image(Screen.w, Screen.h);
 	this->image = image;
 	pixels = image->getPixels();
-	lightOverlay = new Screen::LightOverlay();
+	lightOverlay = new Screen::LightOverlay(image->getWidth(), image->getHeight());
 }
 
 void Screen::queue(Screen::Rendering* rendering) {
@@ -164,34 +164,39 @@ void Screen::render(
 		return;
 	}
 
+	xp += origin;
+	if (xp >= image->getWidth() || yp >= image->getHeight() || xp + tw <= 0 || yp + th <= 0) {
+		return;
+	} // Outside of the screen
+
 	queue(new Screen::SpriteRendering(this, xp, yp, xt, yt, tw, th, mirrors, whiteTint, fullBright, color, sheet));
 }
 
 void Screen::fillRect(int xp, int yp, int w, int h, int color) {
-	queue(new Screen::FillRectRendering(xp, yp, w, h, color));
+	queue(new Screen::FillRectRendering(origin + xp, yp, w, h, color));
 }
 
 void Screen::drawRect(int xp, int yp, int w, int h, int color) {
-	queue(new Screen::DrawRectRendering(xp, yp, w, h, color));
+	queue(new Screen::DrawRectRendering(origin + xp, yp, w, h, color));
 }
 
 void Screen::drawAxisLine(int xp, int yp, int axis, int l, int color) {
 	switch (axis) {
 		case 0:
-			queue(new Screen::DrawLineRendering(xp, yp, xp + l, yp, color));
+			queue(new Screen::DrawLineRendering(origin + xp, yp, origin + xp + l, yp, color));
 			break;
 		case 1:
-			queue(new Screen::DrawLineRendering(xp, yp, xp, yp + l, color));
+			queue(new Screen::DrawLineRendering(origin + xp, yp, origin + xp, yp + l, color));
 			break;
 	}
 }
 
 void Screen::drawLine(int x0, int y0, int x1, int y1, int color) {
-	queue(new Screen::DrawLineRendering(x0, y0, x1, y1, color));
+	queue(new Screen::DrawLineRendering(origin + x0, y0, origin + x1, y1, color));
 }
 
 void Screen::drawLineSpecial(int x0, int y0, int axis, int l) {
-	queue(new Screen::DrawLineSpecialRendering(this, x0, y0, l, axis));
+	queue(new Screen::DrawLineSpecialRendering(this, origin + x0, y0, l, axis));
 }
 
 void Screen::setOffset(int xOffset, int yOffset) {
@@ -200,6 +205,11 @@ void Screen::setOffset(int xOffset, int yOffset) {
 
 	this->xOffset = xOffset;
 	this->yOffset = yOffset;
+}
+
+void Screen::setArea(int left, int width) {
+	origin = left;
+	w = width;
 }
 
 void Screen::overlay(int currentLevel, int xa, int ya) {
@@ -236,7 +246,7 @@ void Screen::overlay(int currentLevel, int xa, int ya) {
 
 void Screen::renderLight(int x, int y, int r) {
 	// Applies offsets:
-	lightOverlay->renderLight(x - xOffset, y - yOffset, r);
+	lightOverlay->renderLight(origin + x - xOffset, y - yOffset, r);
 }
 
 Screen::SolidClearRendering::SolidClearRendering(int color) {
@@ -244,11 +254,11 @@ Screen::SolidClearRendering::SolidClearRendering(int color) {
 }
 
 void Screen::SolidClearRendering::render(platform::Image* target) {
-	target->fillRect(0, 0, w, h, color);
+	target->fillRect(0, 0, target->getWidth(), target->getHeight(), color);
 }
 
 void Screen::PlainClearRendering::render(platform::Image* target) {
-	target->fillRect(0, 0, w, h, Color::BLACK);
+	target->fillRect(0, 0, target->getWidth(), target->getHeight(), Color::BLACK);
 }
 
 Screen::SpriteRendering::SpriteRendering(Screen* outer, int xp, int yp, int xt, int yt, int tw, int th, int mirrors, int whiteTint,
@@ -268,45 +278,33 @@ Screen::SpriteRendering::SpriteRendering(Screen* outer, int xp, int yp, int xt, 
 }
 
 void Screen::SpriteRendering::render(platform::Image* target) {
-	int toffs = xt + yt * sheet->width;
 	// Determines if the image should be mirrored...
 	bool mirrorX = (mirrors & BIT_MIRROR_X) > 0; // Horizontally.
 	bool mirrorY = (mirrors & BIT_MIRROR_Y) > 0; // Vertically.
-	for (int y = 0; y < th; ++y) {               // Relative
-		if (y + yp < 0) {
-			continue;
-		} // If the pixel is out of bounds, then skip the rest of the loop.
-		if (y + yp >= h) {
-			break;
-		}
-		int sy = mirrorY ? th - 1 - y : y; // Source relative; reverse if necessary
-		for (int x = 0; x < tw; ++x) {     // Relative
-			if (x + xp < 0) {
+	int left = Math::max(-xp, 0), right = Math::min(tw, target->getWidth() - xp), top = Math::max(-yp, 0), bottom = Math::min(th, target->getHeight() - yp); // On the screen
+	if (left >= right || top >= bottom) {
+		return;
+	}
+	for (int y = top; y < bottom; ++y) { // Relative
+		// Source relative; reverse if necessary
+		int row = xt + (yt + (mirrorY ? th - 1 - y : y)) * sheet->width;
+		(void)sheet->pixels[row]; // Checks the bounds of the row, so that its pixels need no check.
+		(void)sheet->pixels[row + tw - 1];
+		const int* source = sheet->pixels.data() + row;
+		int* pixels = outer->pixels.data() + (yp + y) * target->getWidth() + xp;
+		for (int x = left; x < right; ++x) {
+			int col = source[mirrorX ? tw - 1 - x : x]; // Gets the color of the current pixel from the value stored in the sheet.
+			if (col >> 24 == 0) {
 				continue;
-			} // Skip rest if out of bounds.
-			if (x + xp >= w) {
-				break;
-			}
-			int sx = mirrorX ? tw - 1 - x : x; // Source relative; reverse if necessary
-			int col =
-				sheet->pixels[toffs + sx + sy * sheet->width]; // Gets the color of the current pixel from the value stored in the sheet.
-			if (col >> 24 != 0) {                              // if not transparent
-				int index = (xp + x) + (yp + y) * w;
-				if (whiteTint != -1 && col == 0x1FFFFFF) {
-					// If this is white, write the whiteTint over it
-					outer->pixels[index] = Color::upgrade(whiteTint);
-				} else {
-					// Inserts the colors into the image
-					if (fullBright) {
-						outer->pixels[index] = Color::WHITE;
-					} else {
-						if (color != 0) {
-							outer->pixels[index] = color;
-						} else {
-							outer->pixels[index] = Color::upgrade(col);
-						}
-					}
-				}
+			} // if transparent
+			if (whiteTint != -1 && col == 0x1FFFFFF) {
+				// If this is white, write the whiteTint over it
+				pixels[x] = Color::upgrade(whiteTint);
+			} else if (fullBright) {
+				pixels[x] = Color::WHITE;
+			} else {
+				// Inserts the colors into the image
+				pixels[x] = color != 0 ? color : Color::upgrade(col);
 			}
 		}
 	}
@@ -359,13 +357,13 @@ void Screen::DrawLineSpecialRendering::render(platform::Image* target) {
 	switch (axis) {
 		case 0:
 			for (int i = 0; i < l; i++) { // 1 pixel high and 8 pixel wide
-				int idx = x0 + i + y0 * w;
+				int idx = x0 + i + y0 * target->getWidth();
 				outer->pixels[idx] = Color::getLightnessFromRGB(outer->pixels[idx]) >= 0.5 ? Color::BLACK : Color::WHITE;
 			}
 			break;
 		case 1:
 			for (int i = 0; i < l; i++) { // 8 pixel high and 1 pixel wide
-				int idx = x0 + (y0 + i) * w;
+				int idx = x0 + (y0 + i) * target->getWidth();
 				outer->pixels[idx] = Color::getLightnessFromRGB(outer->pixels[idx]) >= 0.5 ? Color::BLACK : Color::WHITE;
 			}
 			break;
@@ -381,9 +379,12 @@ Screen::OverlayRendering::OverlayRendering(Screen* outer, int currentLevel, int 
 
 void Screen::OverlayRendering::render(platform::Image* target) {
 	double alpha = outer->lightOverlay->getOverlayOpacity(currentLevel, darkFactor);
-	platform::Image* overlay = outer->lightOverlay->render(xa, ya);
-	target->blendRect(0, 0, w, h, Color::WHITE, 0.02f); // Lightening
-	target->blendImage(overlay, 0, 0, (float)alpha);    // Shaders
+	target->blendRect(0, 0, target->getWidth(), target->getHeight(), Color::WHITE, 0.02f); // Lightening
+	if (alpha > 0) {
+		target->blendImage(outer->lightOverlay->render(xa, ya), 0, 0, (float)alpha); // Shaders
+	} else {
+		outer->lightOverlay->lights->clear();
+	}
 }
 
 Array<int> Screen::LightOverlay::dither;
@@ -397,9 +398,9 @@ void Screen::LightOverlay::initClass() {
 	dither = Array<int> {0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5};
 }
 
-Screen::LightOverlay::LightOverlay() {
-	buffer = new platform::Image(w, h);
-	overlay = new platform::Image(w, h);
+Screen::LightOverlay::LightOverlay(int width, int height) : width(width), height(height) {
+	buffer = new platform::Image(width, height);
+	overlay = new platform::Image(width, height);
 	lights = new HashMap<Point*, Integer>();
 	olPixels = overlay->getPixels();
 	graFractions = newArray<float>(51);
@@ -436,24 +437,21 @@ bool Screen::LightOverlay::allTrue(Array<bool> values) {
 }
 
 platform::Image* Screen::LightOverlay::render(int xa, int ya) {
-	buffer->fillRect(0, 0, w, h, Color::BLACK);
+	buffer->fillRect(0, 0, width, height, Color::BLACK);
 	for (MapEntry<Point*, Integer>* e : *lights->entrySet()) {
 		int x = e->getKey()->x;
 		int y = e->getKey()->y;
 		int r = e->getValue();
 		Array<bool> surrounds = newArray<bool>(8);
-		for (int xx = -16; xx < 17; ++xx) {
-			for (int yy = -16; yy < 17; ++yy) {
-				if (xx != 0 || yy != 0) {
-					Point* pp = new Point(x + xx, y + yy);
-					if (lights->containsKey(pp) && r <= lights->get(pp)) {
-						double theta = Math::atan2(yy, xx);
-						if (theta < 0) {
-							theta += 2 * Math::PI;
-						} // Ensures it is positive.
-						surrounds[toInt(theta * 4 / Math::PI)] = true;
-					}
-				}
+		for (MapEntry<Point*, Integer>* other : *lights->entrySet()) {
+			int xx = other->getKey()->x - x;
+			int yy = other->getKey()->y - y;
+			if ((xx != 0 || yy != 0) && Math::abs(xx) <= 16 && Math::abs(yy) <= 16 && r <= other->getValue()) {
+				double theta = Math::atan2(yy, xx);
+				if (theta < 0) {
+					theta += 2 * Math::PI;
+				} // Ensures it is positive.
+				surrounds[toInt(theta * 4 / Math::PI)] = true;
 			}
 		}
 
@@ -466,17 +464,14 @@ platform::Image* Screen::LightOverlay::render(int xa, int ya) {
 	}
 	lights->clear();
 
-	for (int x = 0; x < w; ++x) {
-		for (int y = 0; y < h; ++y) {
-			int i = x + y * w;
+	const int* light = buffer->getPixels().data();
+	int* dark = olPixels.data();
+	for (int y = 0; y < height; ++y) {
+		for (int x = 0; x < width; ++x) {
 			// Grade of lightness
-			int grade = buffer->getPixels()[i] & 0xFF;
+			int grade = *light++ & 0xFF;
 			// (a + b) & 3 acts like (a + b) % 4
-			if (grade / 10 <= dither[((x + xa) & 3) + ((y + ya) & 3) * 4]) {
-				olPixels[i] = (255 - grade) << 24;
-			} else {
-				olPixels[i] = 0;
-			}
+			*dark++ = grade / 10 <= dither[((x + xa) & 3) + ((y + ya) & 3) * 4] ? (255 - grade) << 24 : 0;
 		}
 	}
 	return overlay;

@@ -16,6 +16,7 @@ namespace minicraft {
 int64_t LevelGen::worldSeed = 0;
 Random* LevelGen::random = nullptr;
 Simplex* LevelGen::noise = nullptr;
+Long LevelGen::fixedTileSeed;
 
 void LevelGen::initClass() {
 	static bool initialized = false;
@@ -597,33 +598,26 @@ void LevelGen::generateSkyChunk(ChunkManager* map, int chunkX, int chunkY) {
 	}
 }
 
-void LevelGen::advanceChunk(ChunkManager* chunkManager, int x, int y, int level, int64_t seed) {
-	int stage = chunkManager->getChunkStage(x, y);
-	int S = ChunkManager::CHUNK_SIZE;
-	LevelNoise* noise = chunkManager->getChunkNoise(x, y);
-	switch (stage) {
-		case ChunkManager::CHUNK_STAGE_NONE:
-			chunkManager->setChunkNoise(x, y, new LevelNoise(seed, S * x, S * y, 0, S, S));
-			chunkManager->setChunkStage(x, y, ChunkManager::CHUNK_STAGE_PRIMED_NOISE);
-			break;
-		case ChunkManager::CHUNK_STAGE_PRIMED_NOISE:
-			for (int tileX = 0; tileX < S; tileX++) {
-				for (int tileY = 0; tileY < S; tileY++) {
-					Biome* biome = Biomes::getLayerBiomes(level)->getClosestBiome(noise, tileX, tileY);
-					chunkManager->setBiome(tileX + S * x, tileY + S * y, biome);
-				}
-			}
-			chunkManager->setChunkStage(x, y, ChunkManager::CHUNK_STAGE_ASSIGNED_BIOMES);
-			break;
-		case ChunkManager::CHUNK_STAGE_ASSIGNED_BIOMES:
-			for (int tileX = 0; tileX < S; tileX++) {
-				for (int tileY = 0; tileY < S; tileY++) {
-					chunkManager->getBiome(tileX + S * x, tileY + S * y)->generate(chunkManager, tileX + S * x, tileY + S * y);
-				}
-			}
-			chunkManager->setChunkStage(x, y, ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS);
-			break;
+Random* LevelGen::tileRandom(int x, int y) {
+	if (fixedTileSeed == nullptr) {
+		return new Random(System::nanoTime());
 	}
+	return new Random((int64_t)fixedTileSeed * 31 + x * 341873128712LL + y * 132897987541LL);
+}
+
+ChunkManager::Chunk* LevelGen::createChunk(int x, int y, int level, int64_t seed) {
+	constexpr int S = ChunkManager::CHUNK_SIZE;
+	ChunkManager* map = new ChunkManager();
+	LevelNoise* noise = new LevelNoise(seed, S * x, S * y, 0, S, S);
+	map->setChunkNoise(x, y, noise);
+	for (int tileX = 0; tileX < S; tileX++) {
+		for (int tileY = 0; tileY < S; tileY++) {
+			Biome* biome = Biomes::getLayerBiomes(level)->getClosestBiome(noise, tileX, tileY);
+			biome->generate(map, tileX + S * x, tileY + S * y);
+		}
+	}
+	map->setChunkStage(x, y, ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS);
+	return map->getChunk(x, y);
 }
 
 } // namespace minicraft

@@ -6,16 +6,46 @@ namespace platform {
 
 static SDL_Window* window = nullptr;
 static SDL_Renderer* renderer = nullptr;
-static SDL_Texture* texture = nullptr;
+
+/** An image on the graphics card, which is created again when the size changes. */
+struct Texture {
+	SDL_Texture* texture = nullptr;
+	int width = 0, height = 0;
+
+	SDL_Texture* update(Image* image, SDL_PixelFormat format) {
+		if (!texture || width != image->getWidth() || height != image->getHeight()) {
+			if (texture) SDL_DestroyTexture(texture);
+			width = image->getWidth();
+			height = image->getHeight();
+			texture = SDL_CreateTexture(renderer, format, SDL_TEXTUREACCESS_STREAMING, width, height);
+			if (texture) SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+		}
+		if (texture) SDL_UpdateTexture(texture, nullptr, image->getPixels().data(), width * 4);
+		return texture;
+	}
+};
+
+static Texture gameTexture, controlsTexture;
+static bool typing = false;
 static Window::Listener* listener = nullptr;
 static WindowOverlay* overlay = nullptr;
 
 [[noreturn]] static void fail(const String& message) { throw new RuntimeException(message + u": "_s + String::fromUtf8(std::string(SDL_GetError()))); }
 
+/** The only way to act before the system stops the game, which would be too late when the event is polled. */
+static bool SDLCALL watchEvents(void*, SDL_Event* event) {
+	if (event->type == SDL_EVENT_WILL_ENTER_BACKGROUND) listener->enteringBackground();
+	return true;
+}
+
 void Window::create(const String& title, int width, int height, Image* icon, Listener* newListener) {
 	listener = newListener;
+	SDL_SetHint(SDL_HINT_ORIENTATIONS, "LandscapeLeft LandscapeRight");
+	SDL_SetHint(SDL_HINT_ANDROID_TRAP_BACK_BUTTON, "1"); // Is a key instead, which pauses the game
 	if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) fail(u"The video system could not be started"_s);
-	if (!SDL_CreateWindowAndRenderer(title.toUtf8().c_str(), width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIDDEN, &window, &renderer)) fail(u"The window could not be created"_s);
+	const SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE | (isTouchDevice() ? SDL_WINDOW_FULLSCREEN : SDL_WINDOW_HIDDEN);
+	SDL_AddEventWatch(watchEvents, nullptr);
+	if (!SDL_CreateWindowAndRenderer(title.toUtf8().c_str(), width, height, flags, &window, &renderer)) fail(u"The window could not be created"_s);
 	SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
 	if (icon) {
 		SDL_Surface* surface = SDL_CreateSurfaceFrom(icon->getWidth(), icon->getHeight(), SDL_PIXELFORMAT_ARGB8888, icon->getPixels().data(), icon->getWidth() * 4);
@@ -27,7 +57,7 @@ void Window::create(const String& title, int width, int height, Image* icon, Lis
 void Window::show() {
 	SDL_ShowWindow(window);
 	SDL_RaiseWindow(window);
-	SDL_StartTextInput(window);
+	if (!isTouchDevice()) SDL_StartTextInput(window); // Would open the keyboard of a phone
 	listener->resized(getWidth(), getHeight());
 }
 
@@ -41,6 +71,11 @@ static char16_t controlCharacter(SDL_Keycode key) {
 		case SDLK_DELETE: return u'\x7F';
 		default: return 0;
 	}
+}
+
+static void sendTouch(const SDL_TouchFingerEvent& event, TouchPhase phase) {
+	if (SDL_GetTouchDeviceType(event.touchID) != SDL_TOUCH_DEVICE_DIRECT && event.touchID != SDL_MOUSE_TOUCHID) return; // A touchpad
+	listener->touch(static_cast<int64_t>(event.fingerID), phase, event.x * Window::getWidth(), event.y * Window::getHeight());
 }
 
 void Window::pollEvents() {
@@ -58,6 +93,10 @@ void Window::pollEvents() {
 			case SDL_EVENT_TEXT_INPUT:
 				for (char16_t c : String::fromUtf8(std::string(event.text.text)).toCharArray()) listener->keyTyped(c);
 				break;
+			case SDL_EVENT_FINGER_DOWN: sendTouch(event.tfinger, TouchPhase::Down); break;
+			case SDL_EVENT_FINGER_MOTION: sendTouch(event.tfinger, TouchPhase::Move); break;
+			case SDL_EVENT_FINGER_UP: sendTouch(event.tfinger, TouchPhase::Up); break;
+			case SDL_EVENT_FINGER_CANCELED: sendTouch(event.tfinger, TouchPhase::Cancel); break;
 			default: break;
 		}
 	}
@@ -76,24 +115,59 @@ int Window::getHeight() {
 bool Window::hasFocus() { return (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0; }
 void Window::setFullscreen(bool fullscreen) { SDL_SetWindowFullscreen(window, fullscreen); }
 
+bool Window::isTouchDevice() {
+#ifdef SDL_PLATFORM_ANDROID
+	return true;
+#else
+	return false;
+#endif
+}
+void Window::useMouseAsFinger() { SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1"); }
+
+Window::Area Window::getSafeArea() {
+	SDL_Rect safe {};
+	int width = 0, height = 0;
+	SDL_GetWindowSize(window, &width, &height);
+	if (!SDL_GetWindowSafeArea(window, &safe) || width <= 0 || height <= 0) return {0, 0, getWidth(), getHeight()};
+	return {safe.x * getWidth() / width, safe.y * getHeight() / height, safe.w * getWidth() / width, safe.h * getHeight() / height};
+}
+
+void Window::setTyping(bool newTyping, int bottom) {
+	if (!isTouchDevice() || typing == newTyping) return;
+	typing = newTyping;
+	const SDL_Rect area {0, std::max(0, bottom - 1), getWidth(), 1};
+	SDL_SetTextInputArea(window, &area, 0);
+	if (typing) showKeyboard();
+	else SDL_StopTextInput(window);
+}
+
+void Window::showKeyboard() {
+	if (!isTouchDevice()) return;
+	if (SDL_TextInputActive(window) && !SDL_ScreenKeyboardShown(window)) SDL_StopTextInput(window);
+	SDL_StartTextInput(window);
+}
+
 int Window::getRefreshRate() {
 	if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) fail(u"The video system could not be started"_s);
 	const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
 	return mode ? static_cast<int>(mode->refresh_rate + 0.5f) : 0;
 }
 
-void Window::present(Image* image, int x, int y, int width, int height) {
-	if (!texture) {
-		texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, image->getWidth(), image->getHeight());
-		if (!texture) fail(u"The screen could not be created"_s);
-		SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
-	}
-	SDL_UpdateTexture(texture, nullptr, image->getPixels().data(), image->getWidth() * 4);
-	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+void Window::present(Image* image, Area place, Image* controls, int background) {
+	SDL_Texture* game = gameTexture.update(image, SDL_PIXELFORMAT_XRGB8888);
+	if (!game) fail(u"The screen could not be created"_s);
+	SDL_SetRenderDrawColor(renderer, background >> 16 & 0xFF, background >> 8 & 0xFF, background & 0xFF, 255);
 	SDL_RenderClear(renderer);
-	SDL_FRect area { static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), static_cast<float>(height) };
+	SDL_FRect area {static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.width), static_cast<float>(place.height)};
 	if (overlay) overlay->placeGame(area);
-	SDL_RenderTexture(renderer, texture, nullptr, &area);
+	SDL_RenderTexture(renderer, game, nullptr, &area);
+	if (controls) {
+		SDL_Texture* buttons = controlsTexture.update(controls, SDL_PIXELFORMAT_ARGB8888);
+		if (buttons) {
+			SDL_SetTextureBlendMode(buttons, SDL_BLENDMODE_BLEND);
+			SDL_RenderTexture(renderer, buttons, nullptr, nullptr);
+		}
+	}
 	if (overlay) overlay->draw();
 	SDL_RenderPresent(renderer);
 }

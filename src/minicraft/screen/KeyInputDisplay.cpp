@@ -13,6 +13,7 @@
 #include "minicraft/screen/RelPos.h"
 #include "minicraft/screen/entry/KeyInputEntry.h"
 #include "minicraft/screen/entry/StringEntry.h"
+#include "minicraft/touch/TouchControls.h"
 
 namespace minicraft {
 
@@ -53,6 +54,10 @@ KeyInputDisplay::KeyInputDisplay() : Display(true) {
 				  ->setPositioning(new Point(Screen::w / 2, Screen::h - Font::textHeight() * 5), RelPos::TOP);
 
 	menus = Array<Menu*> {builder->createMenu()};
+}
+
+Array<TouchAction*> KeyInputDisplay::getTouchActions() {
+	return Array<TouchAction*> {new TouchAction(u"minicraft.touch.action.add"_s, u"A"_s), new TouchAction(u"minicraft.touch.action.reset"_s, u"SHIFT-D"_s)};
 }
 
 void KeyInputDisplay::tick(InputHandler* input) {

@@ -55,6 +55,17 @@ void Settings::initClass() {
 	options->put(u"quests"_s, new BooleanEntry(u"minicraft.settings.quests"_s, false));
 	options->put(u"showquests"_s, new BooleanEntry(u"minicraft.settings.show_quests"_s, true));
 
+	// Only shown on devices with a touch screen
+	options->put(u"touchlayout"_s, new ArrayEntry(u"minicraft.settings.touch_layout"_s,
+									   Array<Object*> {box(u"minicraft.settings.touch_layout.side_panels"_s),
+										   box(u"minicraft.settings.touch_layout.full_screen"_s)}));
+	Array<Object*> margins = newArray<Object*>(21);
+	for (int i = 0; i < margins.length; i++) {
+		margins[i] = box(i * 2);
+	}
+	options->put(u"touchmargin"_s, new ArrayEntry(u"minicraft.settings.touch_margin"_s, false, false, margins));
+	options->get(u"touchmargin"_s)->setValue(box(4));
+
 	options->get(u"mode"_s)->setChangeAction(lambda<ChangeListener>(
 		[=](Object* value) { options->get(u"scoretime"_s)->setVisible(u"minicraft.settings.mode.score"_s.equals(unbox<String>(value))); }));
 }

@@ -13,12 +13,15 @@
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/saveload/Save.h"
+#include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/screen/Display.h"
+#include "minicraft/screen/ChunkWaitDisplay.h"
 #include "minicraft/screen/EndGameDisplay.h"
 #include "minicraft/screen/LevelTransitionDisplay.h"
 #include "minicraft/screen/PlayerDeathDisplay.h"
 #include "minicraft/screen/TutorialDisplayHandler.h"
 #include "minicraft/screen/WorldSelectDisplay.h"
+#include "minicraft/touch/TouchControls.h"
 #include "minicraft/util/AdvancementElement.h"
 #include "minicraft/util/Logging.h"
 #include "platform/Platform.h"
@@ -47,6 +50,8 @@ void Updater::updateFullscreen() {
 }
 
 void Updater::tick() {
+	SaveWriter::poll();
+
 	if (input->getMappedKey(u"FULLSCREEN"_s)->isClicked()) {
 		FULLSCREEN = !FULLSCREEN;
 		Updater::updateFullscreen();
@@ -54,6 +59,10 @@ void Updater::tick() {
 
 	if (input->getMappedKey(u"screenshot"_s)->isClicked()) {
 		screenshot++;
+	}
+
+	if (currentDisplay == nullptr && displayQuery->isEmpty() && ChunkWaitDisplay::isNeeded()) {
+		setDisplay(new ChunkWaitDisplay());
 	}
 
 	if (currentDisplay != displayQuery->peek() && !displayQuery->isEmpty()) {
@@ -140,6 +149,7 @@ void Updater::tick() {
 	if (platform::Window::hasFocus()) {
 		gameTime++;
 
+		TouchControls::tick();
 		input->tick(); // INPUT TICK; no other class should call this, I think...especially the *Menu classes.
 		TutorialDisplayHandler::tick(input);
 		AdvancementElement::AdvancementTrigger::tick();

@@ -6,7 +6,15 @@
 #include "minicraft/core/io/FileHandler.h"
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Localization.h"
+#include "minicraft/entity/furniture/Bed.h"
+#include "minicraft/entity/mob/Player.h"
 #include "minicraft/mod/Mod.h"
+#include "minicraft/saveload/Save.h"
+#include "minicraft/saveload/SaveWriter.h"
+#include "minicraft/screen/LoadingDisplay.h"
+#include "minicraft/screen/PauseDisplay.h"
+#include "minicraft/screen/WorldSelectDisplay.h"
+#include "minicraft/touch/TouchControls.h"
 #include "minicraft/util/Logging.h"
 #include "platform/Platform.h"
 
@@ -40,6 +48,9 @@ void Initializer::parseArgs(Array<String> args) {
 			Logging::logLevel = true;
 		} else if (args[i].equalsIgnoreCase(u"--debug-filelog-full"_s)) {
 			Logging::fileLogFull = true;
+		} else if (args[i].equalsIgnoreCase(u"--touch"_s)) {
+			platform::Window::useMouseAsFinger();
+			TouchControls::setAvailable(true);
 		} else if (args[i].equalsIgnoreCase(u"--debug-locale"_s)) {
 			Localization::isDebugLocaleEnabled = true;
 		} else if (args[i].equalsIgnoreCase(u"--debug-unloc-tracing"_s)) {
@@ -58,6 +69,8 @@ void Initializer::run() {
 	int ticks = 0;
 	int64_t lastTimer1 = System::currentTimeMillis();
 
+	constexpr double MAX_DELAY = 0.5; // In seconds
+
 	while (running) {
 		platform::Window::pollEvents();
 		platform::Timer::pollAll();
@@ -69,6 +82,7 @@ void Initializer::run() {
 		}
 		unprocessed += (now - lastTick) / nsPerTick; // Figures out the unprocessed time between now and lastTick.
 		lastTick = now;
+		unprocessed = Math::min(unprocessed, MAX_DELAY * 1E9 / nsPerTick); // The game does not run fast to catch up after a long stop.
 		while (unprocessed >= 1) { // If there is unprocessed time, then tick.
 			unprocessed--;
 			if (!ModLoader::beforeTick())
@@ -124,6 +138,9 @@ void Initializer::createAndDisplayFrame() {
 }
 
 void Initializer::launchWindow() {
+	if (platform::Window::isTouchDevice()) {
+		TouchControls::setAvailable(true);
+	}
 	platform::Window::show();
 }
 
@@ -139,13 +156,29 @@ void Initializer::WindowHandler::keyTyped(char16_t c) {
 	input->keyTyped(c);
 }
 
+void Initializer::WindowHandler::touch(int64_t finger, platform::TouchPhase phase, float x, float y) {
+	TouchControls::touch(finger, phase, x, y);
+}
+
 void Initializer::WindowHandler::resized(int w, int h) {
-	Renderer::SCALE = Math::min((float)w / Renderer::WIDTH, (float)h / Renderer::HEIGHT);
+	Renderer::resize();
 }
 
 void Initializer::WindowHandler::closing() {
 	Logging::GAMEHANDLER->info(box(u"Window closing"_s));
 	quit();
+}
+
+void Initializer::WindowHandler::enteringBackground() {
+	input->releaseAll();
+	bool isWorldComplete = Renderer::readyToRenderGameplay && !instanceOf<LoadingDisplay>(currentDisplay);
+	if (isWorldComplete && !gameOver && (!player->isRemoved() || Bed::inBed(player)) && player->health > 0) {
+		new Save(WorldSelectDisplay::getWorldName(), false);
+		if (currentDisplay == nullptr) {
+			setDisplay(new PauseDisplay());
+		}
+	}
+	SaveWriter::waitUntilIdle();
 }
 
 } // namespace minicraft

@@ -32,6 +32,8 @@ private:
 
 public:
 	void tick(InputHandler* input) override;
+	/** Turns the page. */
+	String tap(int x, int y) override;
 };
 
 } // namespace minicraft

@@ -4,6 +4,9 @@
 
 namespace minicraft {
 
+static constexpr double SCALES[] = {1, 4, 8, 16, 32, 64, 128, 512, 2048, 8192};
+static constexpr int SCALE_COUNT = 10;
+
 LevelNoise::LevelNoise(int64_t seed, int xOffset, int yOffset, int zOffset, int w, int h, int layers) {
 	if (layers < 3) {
 		throw new InvalidParameterException(u"LevelNoise must have at least 3 layers of noise available (temperature, height, humidity)"_s);
@@ -13,54 +16,36 @@ LevelNoise::LevelNoise(int64_t seed, int xOffset, int yOffset, int zOffset, int 
 	this->w = w;
 	this->h = h;
 	this->layers = layers;
-
-	noise1 = newArray<double>(w * h * layers);
-	noise4 = newArray<double>(w * h * layers);
-	noise8 = newArray<double>(w * h * layers);
-	noise16 = newArray<double>(w * h * layers);
-	noise32 = newArray<double>(w * h * layers);
-	noise64 = newArray<double>(w * h * layers);
-	noise128 = newArray<double>(w * h * layers);
-	noise512 = newArray<double>(w * h * layers);
-	noise2048 = newArray<double>(w * h * layers);
-	noise8192 = newArray<double>(w * h * layers);
-
-	for (int x = 0; x < w; x++) {
-		for (int y = 0; y < h; y++) {
-			for (int z = 0; z < layers; z++) {
-				noise1[x + y * w + z * w * h] =
-					noise->noise3((x + xOffset) / 1.0, (y + yOffset) / 1.0, (z + zOffset + layers * 0) * NOISE_LAYER_DIFF);
-				noise4[x + y * w + z * w * h] =
-					noise->noise3((x + xOffset) / 4.0, (y + yOffset) / 4.0, (z + zOffset + layers * 1) * NOISE_LAYER_DIFF);
-				noise8[x + y * w + z * w * h] =
-					noise->noise3((x + xOffset) / 8.0, (y + yOffset) / 8.0, (z + zOffset + layers * 2) * NOISE_LAYER_DIFF);
-				noise16[x + y * w + z * w * h] =
-					noise->noise3((x + xOffset) / 16.0, (y + yOffset) / 16.0, (z + zOffset + layers * 3) * NOISE_LAYER_DIFF);
-				noise32[x + y * w + z * w * h] =
-					noise->noise3((x + xOffset) / 32.0, (y + yOffset) / 32.0, (z + zOffset + layers * 4) * NOISE_LAYER_DIFF);
-				noise64[x + y * w + z * w * h] =
-					noise->noise3((x + xOffset) / 64.0, (y + yOffset) / 64.0, (z + zOffset + layers * 5) * NOISE_LAYER_DIFF);
-				noise128[x + y * w + z * w * h] =
-					noise->noise3((x + xOffset) / 128.0, (y + yOffset) / 128.0, (z + zOffset + layers * 6) * NOISE_LAYER_DIFF);
-				noise512[x + y * w + z * w * h] =
-					noise->noise3((x + xOffset) / 512.0, (y + yOffset) / 512.0, (z + zOffset + layers * 7) * NOISE_LAYER_DIFF);
-				noise2048[x + y * w + z * w * h] =
-					noise->noise3((x + xOffset) / 2048.0, (y + yOffset) / 2048.0, (z + zOffset + layers * 8) * NOISE_LAYER_DIFF);
-				noise8192[x + y * w + z * w * h] =
-					noise->noise3((x + xOffset) / 8192.0, (y + yOffset) / 8192.0, (z + zOffset + layers * 9) * NOISE_LAYER_DIFF);
-			}
-		}
-	}
+	this->xOffset = xOffset;
+	this->yOffset = yOffset;
+	this->zOffset = zOffset;
+	planes = newArray<Array<double>>(SCALE_COUNT * layers);
 }
 
 LevelNoise::LevelNoise(int64_t seed, int xOffset, int yOffset, int zOffset, int w, int h)
 	: LevelNoise(seed, xOffset, yOffset, zOffset, w, h, 10) {}
 
-double LevelNoise::sample(Array<double> values, int x, int y, int layer) {
+Array<double> LevelNoise::createPlane(int scaleIndex, int layer) {
+	Array<double> plane(w * h);
+	double scale = SCALES[scaleIndex];
+	double z = (layer + zOffset + layers * scaleIndex) * NOISE_LAYER_DIFF;
+	for (int y = 0; y < h; y++) {
+		for (int x = 0; x < w; x++) {
+			plane[x + y * w] = noise->noise3((x + xOffset) / scale, (y + yOffset) / scale, z);
+		}
+	}
+	return plane;
+}
+
+double LevelNoise::sample(int scaleIndex, int x, int y, int layer) {
 	if (layer < 0 || layer >= layers) {
 		throw new IndexOutOfBoundsException(u"Layer out of bounds!"_s);
 	}
-	return values[(x & (w - 1)) + (y & (h - 1)) * w + layer * w * h];
+	Array<double>& plane = planes[scaleIndex * layers + layer];
+	if (plane == nullptr) {
+		plane = createPlane(scaleIndex, layer);
+	}
+	return plane[(x & (w - 1)) + (y & (h - 1)) * w];
 }
 
 int LevelNoise::getLayers() {
@@ -68,43 +53,43 @@ int LevelNoise::getLayers() {
 }
 
 double LevelNoise::getTileNoise(int x, int y, int layer) {
-	return sample(noise1, x, y, layer);
+	return sample(0, x, y, layer);
 }
 
 double LevelNoise::getScale4Noise(int x, int y, int layer) {
-	return sample(noise4, x, y, layer);
+	return sample(1, x, y, layer);
 }
 
 double LevelNoise::getScale8Noise(int x, int y, int layer) {
-	return sample(noise8, x, y, layer);
+	return sample(2, x, y, layer);
 }
 
 double LevelNoise::getScale16Noise(int x, int y, int layer) {
-	return sample(noise16, x, y, layer);
+	return sample(3, x, y, layer);
 }
 
 double LevelNoise::getScale32Noise(int x, int y, int layer) {
-	return sample(noise32, x, y, layer);
+	return sample(4, x, y, layer);
 }
 
 double LevelNoise::getScale64Noise(int x, int y, int layer) {
-	return sample(noise64, x, y, layer);
+	return sample(5, x, y, layer);
 }
 
 double LevelNoise::getScale128Noise(int x, int y, int layer) {
-	return sample(noise128, x, y, layer);
+	return sample(6, x, y, layer);
 }
 
 double LevelNoise::getScale512Noise(int x, int y, int layer) {
-	return sample(noise512, x, y, layer);
+	return sample(7, x, y, layer);
 }
 
 double LevelNoise::getScale2048Noise(int x, int y, int layer) {
-	return sample(noise2048, x, y, layer);
+	return sample(8, x, y, layer);
 }
 
 double LevelNoise::getScale8192Noise(int x, int y, int layer) {
-	return sample(noise8192, x, y, layer);
+	return sample(9, x, y, layer);
 }
 
 double LevelNoise::octave(int x, int y, int layer, double scale1, double scale4, double scale8, double scale16, double scale32,

@@ -39,6 +39,7 @@
 #include "minicraft/screen/TutorialDisplayHandler.h"
 #include "minicraft/screen/entry/ListEntry.h"
 #include "minicraft/screen/entry/StringEntry.h"
+#include "minicraft/touch/TouchControls.h"
 #include "minicraft/util/Logging.h"
 #include "minicraft/util/Quest.h"
 #include "platform/Platform.h"
@@ -68,6 +69,9 @@ void Renderer::initClass() {
 	spriteLinker = new SpriteLinker();
 	ellipsis = new Ellipsis::SmoothEllipsis(new Ellipsis::DotUpdater::TickUpdater());
 }
+
+/** The color next to the game, behind the touch controls. */
+static constexpr int PANEL_COLOR = 0x0C0C1C;
 
 Renderer::Renderer() {}
 
@@ -114,42 +118,71 @@ void Renderer::initScreen() {
 	hudSheet = new SpriteLinker::LinkedSprite(SpriteLinker::SpriteType::Gui, u"hud"_s);
 }
 
+void Renderer::resize() {
+	int width = platform::Window::getWidth();
+	int height = platform::Window::getHeight();
+	platform::Window::Area safe = platform::Window::getSafeArea();
+	TouchControls::update(width, height, {safe.x, safe.y, width - safe.x - safe.width, height - safe.y - safe.height});
+
+	const TouchLayout& layout = TouchControls::getLayout();
+	SCALE = (float)layout.getGameArea().height / HEIGHT;
+	if (screen != nullptr && image->getWidth() != layout.getGameWidth()) {
+		image = new platform::Image(layout.getGameWidth(), HEIGHT);
+		screen = new Screen(image);
+	}
+}
+
 void Renderer::render() {
 	if (screen == nullptr) {
 		return;
 	} // No point in this if there's no gui... :P
 
+	resize();
 	screen->clear(0);
 
+	// The world and the status bars use the whole image, while the displays always have the size of the PC version.
+	const int fullWidth = image->getWidth();
+	const int side = (fullWidth - WIDTH) / 2;
+	const TouchLayout::Insets insets = TouchControls::getLayout().getGameInsets();
+
 	if (readyToRenderGameplay) {
+		screen->setArea(0, fullWidth);
 		renderLevel();
 		if (player->renderGUI) {
+			screen->setArea(insets.left, fullWidth - insets.left - insets.right);
 			renderGui();
+			screen->setArea(side, WIDTH);
+			if (signDisplayMenu != nullptr) {
+				signDisplayMenu->render(screen);
+			}
 		}
 	}
 
 	if (currentDisplay != nullptr) {
 		// Renders menu, if present.
+		if (currentDisplay->coversWideScreen()) {
+			screen->setArea(0, fullWidth);
+		} else {
+			screen->setArea(side, WIDTH);
+		}
 		currentDisplay->render(screen);
 	}
 
 	if (!platform::Window::hasFocus()) {
+		screen->setArea(side, WIDTH);
 		renderFocusNagger();
 	} // Calls the renderFocusNagger() method, which creates the "Click to Focus" message.
+
+	screen->setArea(0, WIDTH);
 
 	// Flushes the screen to the renderer.
 	screen->flush();
 
-	// Scale the pixels.
-	int ww = toInt(WIDTH * SCALE);
-	int hh = toInt(HEIGHT * SCALE);
-
-	// Get the image offset.
-	int xOffset = (platform::Window::getWidth() - ww) / 2;
-	int yOffset = (platform::Window::getHeight() - hh) / 2;
-
 	// Draw the image on the window.
-	platform::Window::present(image, xOffset, yOffset, ww, hh);
+	const TouchLayout::Rect area = TouchControls::getLayout().getGameArea();
+	const bool showControls = TouchControls::isVisible();
+	platform::Window::present(image, {area.x, area.y, area.width, area.height}, showControls ? TouchControls::render() : nullptr,
+		showControls ? PANEL_COLOR : 0);
 
 	// Screen capturing.
 	if (Updater::screenshot > 0) {
@@ -166,7 +199,7 @@ void Renderer::render() {
 		try {
 			// A blank image as same as the canvas
 			platform::Image* img = new platform::Image(platform::Window::getWidth(), platform::Window::getHeight());
-			img->drawImage(image, xOffset, yOffset, ww, hh); // The same scaling as the one on the window
+			img->drawImage(image, area.x, area.y, area.width, area.height); // The same scaling as the one on the window
 			platform::ImageFile::writePng(img, file);
 			Logging::PLAYER->info(u"Saved screenshot as {}."_s, Array<Object*> {box(file->getName())});
 		} catch (IOException* e) {
@@ -195,7 +228,7 @@ void Renderer::renderLevel() {
 	if (currentLevel > 3) { // If the current level is higher than 3 (which only the sky level (and dungeon) is)
 		MinicraftImage* cloud = spriteLinker->getSheet(SpriteLinker::SpriteType::Tile, u"cloud_background"_s);
 		for (int y = 0; y < 28; y++) {
-			for (int x = 0; x < 48; x++) {
+			for (int x = 0; x <= Screen::w / 8 + 1; x++) {
 				// Creates the background for the sky (and dungeon) level:
 				screen->render(x * 8 - ((xScroll / 4) & 7), y * 8 - ((yScroll / 4) & 7), 0, 0, 0, cloud);
 			}
@@ -317,12 +350,12 @@ void Renderer::renderGui() {
 
 		String scoreString =
 			Localization::getLocalized(u"minicraft.display.gui.score.current_score"_s, Array<Object*> {box(player->getScore())});
-		Font::draw(scoreString, screen, Screen::w - Font::textWidth(scoreString) - 2, 3 + 8, Color::WHITE);
+		Font::draw(scoreString, screen, Screen::w - Font::textWidth(scoreString) - 2 - TouchControls::getTopRightInset(), 3 + 8, Color::WHITE);
 
 		if (player->getMultiplier() > 1) {
 			int multColor = player->getMultiplier() < Player::MAX_MULTIPLIER ? Color::get(-1, 540) : Color::RED;
 			String mult = u"X"_s + player->getMultiplier();
-			Font::draw(mult, screen, Screen::w - Font::textWidth(mult) - 2, 4 + 2 * 8, multColor);
+			Font::draw(mult, screen, Screen::w - Font::textWidth(mult) - 2 - TouchControls::getTopRightInset(), 4 + 2 * 8, multColor);
 		}
 	}
 
@@ -366,7 +399,7 @@ void Renderer::renderGui() {
 			for (int i = 0; i < effects.length; i++) {
 				PotionType* pType = effects[i]->getKey();
 				Font::drawBackground(
-					pType->toString().substring(0, 1), screen, Screen::w - 17 - (effects.length - 1 - i) * 8, 9, pType->dispColor);
+					pType->toString().substring(0, 1), screen, Screen::w - 17 - TouchControls::getTopRightInset() - (effects.length - 1 - i) * 8, 9, pType->dispColor);
 			}
 		}
 	}
@@ -433,9 +466,6 @@ void Renderer::renderGui() {
 
 	TutorialDisplayHandler::render(screen);
 	renderQuestsDisplay();
-	if (signDisplayMenu != nullptr) {
-		signDisplayMenu->render(screen);
-	}
 	renderDebugInfo();
 }
 
@@ -502,7 +532,7 @@ void Renderer::renderQuestsDisplay() {
 	if (questsShown->size() > 0) {
 		potionRenderOffset = 9 + (Math::min(questsShown->size(), 3)) * 8 + 8 * 2;
 		(new Menu::Builder(true, 0, RelPos::RIGHT, questsShown))
-			->setPositioning(new Point(Screen::w - 9, 9), RelPos::BOTTOM_LEFT)
+			->setPositioning(new Point(Screen::w - 9 - TouchControls::getTopRightInset(), 9), RelPos::BOTTOM_LEFT)
 			->setTitle(u"Quests"_s)
 			->createMenu()
 			->render(screen);

@@ -9,6 +9,7 @@
 
 namespace minicraft {
 
+class TouchAction;
 class Action;
 class InputHandler;
 class ListEntry;
@@ -104,6 +105,7 @@ public:
 
 	void onExit() override;
 	void tick(InputHandler* input) override;
+	Array<TouchAction*> getTouchActions() override;
 	void render(Screen* screen) override;
 
 	/**

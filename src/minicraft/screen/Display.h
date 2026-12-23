@@ -7,6 +7,7 @@ namespace minicraft {
 class InputHandler;
 class Menu;
 class Screen;
+class TouchAction;
 
 class Display : public Object {
 	Display* parent = nullptr;
@@ -45,6 +46,23 @@ protected:
 public:
 	// Sub-classes can do extra rendering here; this renders each menu that should be rendered, in the order of the array, such that the currently selected menu is rendered last, so it appears on top (if they even overlap in the first place).
 	virtual void render(Screen* screen);
+
+	// The following are for touch screens. Places are in pixels of the game.
+
+	/** The actions that have no button of their own on a touch screen. */
+	virtual Array<TouchAction*> getTouchActions();
+	/** Selects what is at a place. Returns the actions to press if it was already selected, or null. */
+	virtual String tap(int x, int y);
+	/** Moves the selection by a number of rows. */
+	virtual void scroll(int rows);
+	/** The height of the rows of `scroll`. */
+	int getTouchRowHeight();
+	/** Whether the player can type text. */
+	virtual bool isTyping();
+	/** The part of the screen above this has to stay visible while the player types. */
+	int getTypingBottom();
+	/** Whether the display also covers the parts of a wide screen that the PC version does not have. */
+	virtual bool coversWideScreen();
 };
 
 } // namespace minicraft

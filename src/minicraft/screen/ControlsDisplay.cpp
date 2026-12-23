@@ -11,6 +11,7 @@
 #include "minicraft/screen/RelPos.h"
 #include "minicraft/screen/entry/ListEntry.h"
 #include "minicraft/screen/entry/StringEntry.h"
+#include "minicraft/touch/TouchControls.h"
 
 namespace minicraft {
 
@@ -23,6 +24,7 @@ ControlsDisplay::ControlsDisplay()
 				  ->createMenu()}) {
 	initKeyControls();
 	initControllerControls();
+	initTouchControls();
 
 	displaying = Game::input->getLastInputType();
 	switchingControls();
@@ -48,8 +50,18 @@ void ControlsDisplay::initControllerControls() {
 	controllerControls = entries->toArray(newArray<ListEntry*>(0));
 }
 
+void ControlsDisplay::initTouchControls() {
+	ArrayList<ListEntry*>* entries = new ArrayList<ListEntry*>();
+	for (int i = 0; i < 9; i++) {
+		entries->addAll(genericCast<Collection<ListEntry*>>(Arrays::asList<StringEntry*>(
+			StringEntry::useLines(Array<String> {String::format(u"minicraft.displays.controls.display.touch.%02d"_s, Array<Object*> {box(i)})}))));
+	}
+	entries->forEach(lambda<Consumer<ListEntry*>>([=, this](ListEntry* e) { e->setSelectable(true); }));
+	touchControls = entries->toArray(newArray<ListEntry*>(0));
+}
+
 void ControlsDisplay::switchingControls() {
-	menus[0]->setEntries(displaying == 0 ? keyControls : controllerControls);
+	menus[0]->setEntries(displaying == 0 ? keyControls : displaying == 1 ? controllerControls : touchControls);
 	menus[0]->setSelection(0);
 }
 
@@ -57,15 +69,16 @@ void ControlsDisplay::render(Screen* screen) {
 	Display::render(screen);
 
 	Font::drawCentered(Localization::getLocalized(u"minicraft.displays.controls"_s, Array<Object*>()), screen, 0, Color::WHITE);
-	Font::drawCentered(Localization::getLocalized(displaying == 0 ? u"minicraft.displays.controls.display.keyboard"_s
-																  : u"minicraft.displays.controls.display.controller"_s,
+	Font::drawCentered(Localization::getLocalized(displaying == 0   ? u"minicraft.displays.controls.display.keyboard"_s
+												 : displaying == 1 ? u"minicraft.displays.controls.display.controller"_s
+																   : u"minicraft.displays.controls.display.touch"_s,
 						   Array<Object*>()),
 		screen, 10, Color::WHITE);
 
 	if (displaying == 0) { // If displaying keyboard mappings.
 		Font::drawCentered(Localization::getLocalized(u"minicraft.displays.controls.display.keyboard.desc"_s, Array<Object*>()), screen,
 			Screen::h - 16, Color::GRAY);
-	} else { // If displaying controller mappings.
+	} else if (displaying == 1) { // If displaying controller mappings.
 		Font::drawCentered(Localization::getLocalized(u"minicraft.displays.controls.display.controller.desc.0"_s, Array<Object*>()), screen,
 			Screen::h - 24, Color::GRAY);
 		Font::drawCentered(Localization::getLocalized(u"minicraft.displays.controls.display.controller.desc.1"_s, Array<Object*>()), screen,
@@ -81,8 +94,10 @@ void ControlsDisplay::render(Screen* screen) {
 void ControlsDisplay::tick(InputHandler* input) {
 	Display::tick(input);
 
-	if (input->inputPressed(u"cursor-left"_s) || input->inputPressed(u"cursor-right"_s)) {
-		displaying = displaying ^ 1;
+	bool left = input->inputPressed(u"cursor-left"_s);
+	if (left || input->inputPressed(u"cursor-right"_s)) {
+		int pages = TouchControls::isAvailable() ? 3 : 2;
+		displaying = modulo(displaying + (left ? pages - 1 : 1), pages);
 		switchingControls();
 	}
 }

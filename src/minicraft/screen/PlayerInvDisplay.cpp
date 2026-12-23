@@ -25,6 +25,7 @@
 #include "minicraft/screen/entry/ListEntry.h"
 #include "minicraft/screen/entry/StringEntry.h"
 #include "minicraft/util/Logging.h"
+#include "minicraft/touch/TouchControls.h"
 
 namespace minicraft {
 
@@ -71,6 +72,16 @@ String PlayerInvDisplay::getDescription() {
 	} else {
 		return creativeInv->invSize() == 0 ? u""_s : creativeInv->get(menus[1]->getSelection())->getDescription();
 	}
+}
+
+Array<TouchAction*> PlayerInvDisplay::getTouchActions() {
+	if (!creativeMode) {
+		return Array<TouchAction*> {new TouchAction(u"minicraft.touch.action.drop"_s, u"DROP-ONE"_s, u"DROP-STACK"_s), new TouchAction(u"minicraft.touch.action.search"_s, u"SEARCHER-BAR"_s)};
+	}
+	if (selection == 0) {
+		return Array<TouchAction*> {new TouchAction(u"minicraft.touch.action.drop"_s, u"DROP-ONE"_s, u"DROP-STACK"_s), new TouchAction(u"minicraft.touch.action.search"_s, u"SEARCHER-BAR"_s), new TouchAction(u"minicraft.touch.action.delete"_s, u"D"_s, u"SHIFT-D"_s)};
+	}
+	return Array<TouchAction*> {new TouchAction(u"minicraft.touch.action.stack"_s, u"SHIFT-SELECT"_s), new TouchAction(u"minicraft.touch.action.search"_s, u"SEARCHER-BAR"_s)};
 }
 
 void PlayerInvDisplay::tick(InputHandler* input) {

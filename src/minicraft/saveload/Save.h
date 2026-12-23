@@ -1,11 +1,13 @@
 #pragma once
 
+#include "minicraft/level/ChunkManager.h"
 #include "runtime/Runtime.h"
 
 namespace minicraft {
 
 class Entity;
 class Player;
+class SaveBatch;
 
 class Save : public Object {
 public:
@@ -21,6 +23,11 @@ public:
 	List<String>* data = nullptr;
 
 private:
+	/** The files of the world that is saved, or null when the files are written at once. */
+	SaveBatch* batch = nullptr;
+	void writeJSON(String filename, String json);
+
+private:
 	/**
 	 * This is the main save method. Called by all Save() methods.
 	 * @param worldFolder The folder of where to save
@@ -30,18 +37,20 @@ private:
 public:
 	/**
 	 * This will save world options
+	 * The files are written in the background, see `SaveWriter`.
 	 * @param worldname The name of the world.
+	 * @param notify Whether to tell the player when it is done.
 	 */
-	explicit Save(String worldname);
+	explicit Save(String worldname, bool notify = true);
 
 	/**
 	 * This will save the settings in the settings menu.
 	 */
 	Save();
 	Save(Player* player, bool writePlayer);
-	static void writeFile(String filename, Array<String> lines);
 	void writeToFile(String filename, List<String>* savedata);
-	static void writeToFile(String filename, Array<String> savedata, bool isWorldSave);
+	/** Joins the values of a file of a world. */
+	static String join(String filename, List<String>* values);
 	static void writeJSONToFile(String filename, String json);
 
 private:
@@ -49,6 +58,7 @@ private:
 	void writePrefs();
 	void writeUnlocks();
 	void writeWorld(String filename);
+	void writeChunk(String folder, ChunkManager::Chunk* chunk);
 	void writePlayer(String filename, Player* player);
 
 public:

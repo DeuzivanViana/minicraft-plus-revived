@@ -80,6 +80,10 @@ void BookDisplay::turnPage(int dir) {
 	}
 }
 
+String BookDisplay::tap(int x, int y) {
+	return x < Screen::w / 2 ? u"CURSOR-LEFT"_s : u"CURSOR-RIGHT"_s;
+}
+
 void BookDisplay::tick(InputHandler* input) {
 	if (input->inputPressed(u"menu"_s) || input->inputPressed(u"exit"_s)) {
 		Game::exitDisplay();

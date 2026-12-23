@@ -12,17 +12,12 @@ class LevelNoise : public Object {
 	int layers = 0;
 	Simplex* noise = nullptr;
 
-	// Store lists of noise at different scales
-	Array<double> noise1;
-	Array<double> noise4;
-	Array<double> noise8;
-	Array<double> noise16;
-	Array<double> noise32;
-	Array<double> noise64;
-	Array<double> noise128;
-	Array<double> noise512;
-	Array<double> noise2048;
-	Array<double> noise8192;
+	int xOffset = 0;
+	int yOffset = 0;
+	int zOffset = 0;
+
+	/** The noise of each scale and layer. A plane is calculated when it is used for the first time, as most are never used. */
+	Array<Array<double>> planes;
 	static constexpr int NOISE_LAYER_DIFF = 100;
 
 public:
@@ -30,7 +25,8 @@ public:
 	LevelNoise(int64_t seed, int xOffset, int yOffset, int zOffset, int w, int h);
 
 private:
-	double sample(Array<double> values, int x, int y, int layer);
+	double sample(int scaleIndex, int x, int y, int layer);
+	Array<double> createPlane(int scaleIndex, int layer);
 
 public:
 	int getLayers();

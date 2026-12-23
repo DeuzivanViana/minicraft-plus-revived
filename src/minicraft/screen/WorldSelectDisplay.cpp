@@ -43,6 +43,7 @@
 #include "minicraft/saveload/LegacyLoad.h"
 #include "minicraft/saveload/Load.h"
 #include "minicraft/saveload/Save.h"
+#include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/saveload/Version.h"
 #include "minicraft/screen/AchievementsDisplay.h"
 #include "minicraft/screen/Display.h"
@@ -63,6 +64,7 @@
 #include "minicraft/screen/entry/StringEntry.h"
 #include "minicraft/util/AdvancementElement.h"
 #include "minicraft/util/Logging.h"
+#include "minicraft/touch/TouchControls.h"
 
 namespace minicraft {
 
@@ -145,6 +147,7 @@ void WorldSelectDisplay::init(Display* parent) {
 	loadedWorld = true;
 
 	// Update world list
+	SaveWriter::waitUntilIdle();
 	updateWorlds();
 	updateEntries();
 }
@@ -170,6 +173,10 @@ void WorldSelectDisplay::updateEntries() {
 			->setDisplayLength(5)
 			->setScrollPolicies(1, true)
 			->createMenu()};
+}
+
+Array<TouchAction*> WorldSelectDisplay::getTouchActions() {
+	return Array<TouchAction*> {new TouchAction(u"minicraft.touch.action.copy"_s, u"SHIFT-C"_s), new TouchAction(u"minicraft.touch.action.rename"_s, u"SHIFT-R"_s), new TouchAction(u"minicraft.touch.action.delete"_s, u"SHIFT-D"_s)};
 }
 
 void WorldSelectDisplay::tick(InputHandler* input) {
@@ -294,16 +301,7 @@ void WorldSelectDisplay::tick(InputHandler* input) {
 		ArrayList<PopupDisplay::PopupActionCallback*>* callbacks = new ArrayList<PopupDisplay::PopupActionCallback*>();
 		callbacks->add(new PopupDisplay::PopupActionCallback(
 			u"select"_s, lambda<PopupDisplay::PopupActionCallback::ActionCallback>([=, this](Menu* popup) -> bool {
-				// The location of the world folder on the disk.
-				File* world = new File(worldsDir + worldNames->get(menus[0]->getSelection()));
-
-				// Do the action.
-				Logging::GAMEHANDLER->debug(box(u"Deleting world: "_s + world));
-				Array<File*> list = world->listFiles();
-				for (File* file : list) {
-					file->remove();
-				}
-				world->remove();
+				deleteWorld(worldNames->get(menus[0]->getSelection()));
 
 				Sound::play(u"confirm"_s);
 				updateWorlds();
@@ -349,15 +347,17 @@ void WorldSelectDisplay::render(Screen* screen) {
 						   u"minicraft.displays.world_select.display.help.1"_s, Array<Object*> {box(Game::input->getMapping(u"exit"_s))}),
 		screen, Screen::h - 40, Color::GRAY);
 
-	Font::drawCentered(Localization::getLocalized(u"minicraft.displays.world_select.display.help.2"_s,
-						   Array<Object*> {box(Game::input->selectMapping(u"SHIFT-C"_s, u"LEFTBUMPER"_s))}),
-		screen, Screen::h - 24, Color::BLUE);
-	Font::drawCentered(Localization::getLocalized(u"minicraft.displays.world_select.display.help.3"_s,
-						   Array<Object*> {box(Game::input->selectMapping(u"SHIFT-R"_s, u"RIGHTBUMPER"_s))}),
-		screen, Screen::h - 16, Color::GREEN);
-	Font::drawCentered(Localization::getLocalized(u"minicraft.displays.world_select.display.help.4"_s,
-						   Array<Object*> {box(Game::input->selectMapping(u"SHIFT-D"_s, u"LEFTRIGHTTRIGGER"_s))}),
-		screen, Screen::h - 8, Color::RED);
+	if (!TouchControls::isInUse()) { // The buttons on the screen have a name.
+		Font::drawCentered(Localization::getLocalized(u"minicraft.displays.world_select.display.help.2"_s,
+							   Array<Object*> {box(Game::input->selectMapping(u"SHIFT-C"_s, u"LEFTBUMPER"_s))}),
+			screen, Screen::h - 24, Color::BLUE);
+		Font::drawCentered(Localization::getLocalized(u"minicraft.displays.world_select.display.help.3"_s,
+							   Array<Object*> {box(Game::input->selectMapping(u"SHIFT-R"_s, u"RIGHTBUMPER"_s))}),
+			screen, Screen::h - 16, Color::GREEN);
+		Font::drawCentered(Localization::getLocalized(u"minicraft.displays.world_select.display.help.4"_s,
+							   Array<Object*> {box(Game::input->selectMapping(u"SHIFT-D"_s, u"LEFTRIGHTTRIGGER"_s))}),
+			screen, Screen::h - 8, Color::RED);
+	}
 
 	Font::drawCentered(
 		Localization::getLocalized(u"minicraft.displays.world_select.select_world"_s, Array<Object*>()), screen, 0, Color::WHITE);
@@ -403,10 +403,23 @@ void WorldSelectDisplay::updateWorlds() {
 					lambda<Predicate<String>>([=](String f) -> bool { return f.endsWith(Save::extension); }))) {
 				String name = file->getName();
 				worldNames->add(name);
-				worldVersions->add((new Load(name, false))->getWorldVersion());
+				Version* version = Game::VERSION;
+				try {
+					version = (new Load(name, false))->getWorldVersion();
+				} catch (RuntimeException* ex) { // The world stays in the list, where it can be deleted.
+					Logging::GAMEHANDLER->warn(ex, u"The version of the world \"{}\" could not be read"_s, Array<Object*> {box(name)});
+				}
+				worldVersions->add(version);
 			}
 		}
 	}
+}
+
+void WorldSelectDisplay::deleteWorld(String name) {
+	File* world = new File(worldsDir + name);
+	Logging::GAMEHANDLER->debug(box(u"Deleting world: "_s + world));
+	SaveWriter::waitUntilIdle();
+	FileHandler::deleteFolder(world);
 }
 
 String WorldSelectDisplay::getWorldName() {

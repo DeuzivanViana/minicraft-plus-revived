@@ -54,6 +54,7 @@ public:
 private:
 	HashMap<String, String>* keymap = nullptr;                       // The symbolic map of actions to physical key names.
 	HashMap<String, InputHandler::PhysicalKey*>* keyboard = nullptr; // The actual map of key names to Key objects.
+	HashMap<String, InputHandler::PhysicalKey*>* actions = nullptr;  // What is pressed without the keyboard, by `setAction`.
 	String lastKeyTyped = u""_s;                                     // Used for things like typing world names.
 	String keyTypedBuffer = u""_s; // Used to store the last key typed before putting it into the main var during tick().
 	InputHandler::LastInputActivityListener* lastInputActivityListener = nullptr;
@@ -157,6 +158,12 @@ public:
 	void maskInput(Predicate<String>* filter);
 
 	/**
+	 * Presses or releases something that `getMappedKey` can be asked for, without a key of the keyboard.
+	 * @param action An action, a key or a combination of keys, exactly as it is asked for
+	 */
+	void setAction(String action, bool pressed);
+
+	/**
 	 * This is used to stop all of the actions when the game is out of focus.
 	 */
 	void releaseAll();
@@ -179,7 +186,7 @@ public:
 
 	/**
 	 * Getting the last input device type.
-	 * @return The input device type: 0 for keyboard, 1 for controller.
+	 * @return The input device type: 0 for keyboard, 1 for controller, 2 for touch screen.
 	 */
 	int getLastInputType();
 

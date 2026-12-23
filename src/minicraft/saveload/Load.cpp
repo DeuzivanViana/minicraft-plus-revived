@@ -58,6 +58,7 @@
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/network/Network.h"
 #include "minicraft/saveload/LegacyLoad.h"
+#include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/saveload/Version.h"
 #include "minicraft/screen/AchievementsDisplay.h"
@@ -98,6 +99,9 @@ void Load::initClass() {
 Load::Load(String worldname) : Load(worldname, true) {}
 
 Load::Load(String worldname, bool loadGame) {
+	if (loadGame) {
+		SaveWriter::waitUntilIdle();
+	}
 	location = Game::gameDir;
 	worldVer = nullptr;
 
@@ -780,6 +784,8 @@ void Load::loadPrefs(String filename, bool partialLoad) {
 	if (json->has(u"hwa"_s)) {
 		Settings::set(u"hwa"_s, box(json->getBoolean(u"hwa"_s)));
 	} // Default should have been configured
+	Settings::setIdx(u"touchlayout"_s, json->has(u"touchlayout"_s) ? json->getInt(u"touchlayout"_s) : 0);
+	Settings::set(u"touchmargin"_s, box(json->has(u"touchmargin"_s) ? json->getInt(u"touchmargin"_s) : 4));
 
 	if (partialLoad) {
 		return;
@@ -1049,10 +1055,19 @@ void Load::loadWorld(String filename) {
 void Load::loadWorldInf(String filename) {
 	loadFromFile(location + u"/Game"_s + extension, extradata);
 	int64_t seed = Long::parseLong(extradata->get(1));
+	Random* random = new Random(seed); // Gives each level the seed with which it was created, see `World::initWorld`.
 	for (int l = World::maxLevelDepth; l >= World::minLevelDepth; l--) {
 		LoadingDisplay::setMessage(Level::getDepthString(l), false);
 		int lvlidx = World::lvlIdx(l);
-		loadFromFile(location + filename + lvlidx + u"/index"_s + extension, data);
+		String index = location + filename + lvlidx + u"/index"_s + extension;
+		loadFromFile(index, data);
+		if (!data->isEmpty() && data->get(data->size() - 1).isEmpty()) { // `Save::join` ends the list of the last level with two commas.
+			data->remove(data->size() - 1);
+		}
+		// Without this, new land would replace the land of the player. An empty file is valid, the level was not visited.
+		if (!(new File(index))->exists() || data->size() % 2 != 0) {
+			throw new RuntimeException(u"The list of the chunks of the level "_s + l + u" is damaged"_s);
+		}
 
 		Set<Point*>* chunks = new HashSet<Point*>();
 		while (data->size() >= 2) {
@@ -1062,13 +1077,16 @@ void Load::loadWorldInf(String filename) {
 		ChunkManager* map = new ChunkManager();
 		Level* parent = Game::levels[World::lvlIdx(l + 1)];
 		Game::levels[lvlidx] =
-			new Level(unbox<int>(Settings::get(u"size"_s)), unbox<int>(Settings::get(u"size"_s)), seed, l, parent, false);
+			new Level(unbox<int>(Settings::get(u"size"_s)), unbox<int>(Settings::get(u"size"_s)), random->nextLong(), l, parent, false);
 
 		Level* curLevel = Game::levels[lvlidx];
 		curLevel->chunkManager = map;
 		for (Point* c : *chunks) {
 			loadFromFile(location + filename + lvlidx + u"/t."_s + c->x + u"."_s + c->y + extension, data);
 			loadFromFile(location + filename + lvlidx + u"/d."_s + c->x + u"."_s + c->y + extension, extradata);
+			if (Math::min(data->size(), extradata->size()) < ChunkManager::CHUNK_SIZE * ChunkManager::CHUNK_SIZE) {
+				throw new RuntimeException(u"The files of the chunk "_s + c->x + u", "_s + c->y + u" of the level "_s + l + u" are damaged"_s);
+			}
 			for (int x = 0; x < ChunkManager::CHUNK_SIZE; x++) {
 				for (int y = 0; y < ChunkManager::CHUNK_SIZE; y++) {
 					int tileidx =
@@ -1083,6 +1101,7 @@ void Load::loadWorldInf(String filename) {
 				}
 			}
 			map->setChunkStage(c->x, c->y, ChunkManager::CHUNK_STAGE_DONE);
+			map->getChunk(c->x, c->y)->changed = worldVer->compareTo(Game::VERSION) != 0; // The names of the tiles can change between versions.
 		}
 
 		if (Logging::logLevel) {
@@ -1093,17 +1112,15 @@ void Load::loadWorldInf(String filename) {
 			continue;
 		}
 		/// confirm that there are stairs in all the places that should have stairs.
-		// if there isn't, mark the chunk as needing stairs
+		// if there isn't, make them
 		for (Point* p : *parent->getMatchingTiles(Tiles::get(u"Stairs Down"_s))) {
-			if (curLevel->getTile(p->x, p->y) != Tiles::get(u"Stairs Up"_s)) {
-				curLevel->chunkManager->setChunkStage(
-					p->x / ChunkManager::CHUNK_SIZE, p->y / ChunkManager::CHUNK_SIZE, ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS);
+			if (curLevel->isGenerated(p->x, p->y) && curLevel->getTile(p->x, p->y) != Tiles::get(u"Stairs Up"_s)) {
+				curLevel->repairStairs(p->x, p->y);
 			}
 		}
 		for (Point* p : *curLevel->getMatchingTiles(Tiles::get(u"Stairs Up"_s))) {
-			if (parent->getTile(p->x, p->y) != Tiles::get(u"Stairs Down"_s)) {
-				parent->chunkManager->setChunkStage(
-					p->x / ChunkManager::CHUNK_SIZE, p->y / ChunkManager::CHUNK_SIZE, ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS);
+			if (parent->isGenerated(p->x, p->y) && parent->getTile(p->x, p->y) != Tiles::get(u"Stairs Down"_s)) {
+				curLevel->repairStairs(p->x, p->y);
 			}
 		}
 	}

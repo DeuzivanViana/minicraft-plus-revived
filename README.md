@@ -6,7 +6,7 @@ Minicraft+ is an overhaul mod of Minicraft, a game made by Markus "Notch" Persso
 This repository is a port of [Minicraft+ Revived](https://github.com/MinicraftPlus/minicraft-plus-revived) from Java to C++20 and
 SDL3. It does not need Java. Worlds saved by the Java version open in this version, and the other way round.
 
-Linux is the only platform that has been built so far. Windows and Android are planned.
+It runs on Linux and on Android phones (arm64). Windows is planned.
 
 ## Major features
 
@@ -34,23 +34,41 @@ Linux is the only platform that has been built so far. Windows and Android are p
 
 ## Running
 
+### PC
+
 Keep the `data` folder beside the executable, then start `./minicraft-plus`. Worlds and preferences are stored in
 `~/.playminicraft/mods/Minicraft_Plus`, the same folder that the Java version uses. Options:
 
 - `--savedir <folder>`: stores the game in another folder
 - `--fullscreen`: starts in full screen
+- `--touch`: shows the controls of the phone version, used with the mouse
+
+### Android
+
+Install the APK. The game is played in landscape with buttons drawn in its own style. Options > Screen changes between panels at
+the sides, which never cover the game, and full screen, where the buttons are over the world. Options > Button margin moves the buttons
+away from the edges. The game saves and pauses when another app is opened. Keyboards and controllers work too.
 
 ## Building
 
-Requirements: CMake 3.24, Ninja, **clang** 18 or newer, and the development packages of X11, Wayland, ALSA, PulseAudio and udev.
-The [build workflow](.github/workflows/build.yml) lists the packages for Debian and Ubuntu.
-SDL 3.4.2 and the Boehm garbage collector 8.2.8 are downloaded by CMake.
+| Version | Command | Result |
+| --- | --- | --- |
+| PC | `platforms/desktop/package.sh minicraft-plus-linux-x86_64` | `build/minicraft-plus-linux-x86_64.tar.gz` |
+| Android | `cd platforms/android && ./gradlew assembleRelease` | `platforms/android/app/build/outputs/apk/release/app-release.apk` |
+
+[platforms/README.md](platforms/README.md) has the requirements of Android and how to sign the APK.
+
+The PC version requires CMake 3.24, Ninja, **clang** 18 or newer, and the development packages of X11, Wayland, ALSA, PulseAudio and
+udev. The [build workflow](.github/workflows/build.yml) lists the packages for Debian and Ubuntu.
+SDL 3.4.2 and the Boehm garbage collector 8.2.8 are downloaded by CMake. To build without packaging:
 
     cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
     cmake --build build
 
 Add `-DMINICRAFT_DEV_MOD=ON` to the first command to include the [developer mod](mods/dev/README.md): an editor to test the game,
 opened with F10. Without the option, nothing of the mod is compiled.
+
+Add `-DMINICRAFT_TESTS=ON` to build the tests, and run them with `ctest --test-dir build --output-on-failure -j 4`.
 
 Other compilers are refused, because the order in which they evaluate arguments changes the worlds that a seed creates.
 
@@ -59,8 +77,11 @@ Other compilers are refused, because the order in which they evaluate arguments 
 | Folder | Contents |
 | --- | --- |
 | `src/minicraft` | The game, with the same packages and classes as the Java version |
+| `src/minicraft/touch` | The controls of the phone version |
 | `src/runtime` | Strings, collections, JSON, files, logging and memory management |
 | `src/platform` | Window, graphics, sound, controllers and network, on top of SDL3 |
+| `platforms` | Packages for PC and Android |
+| `tests` | Automated tests and the reference data that proves that worlds stay the same |
 | `mods/dev` | The optional developer mod, made with Dear ImGui |
 | `data` | Textures, sounds, translations, books and structures |
 | `third_party` | stb_image, to read and write PNG files |

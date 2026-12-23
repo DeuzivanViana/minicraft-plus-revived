@@ -31,6 +31,7 @@
 #include "minicraft/gfx/Screen.h"
 #include "minicraft/item/DyeItem.h"
 #include "minicraft/item/Item.h"
+#include "minicraft/level/ChunkGenerator.h"
 #include "minicraft/level/ChunkManager.h"
 #include "minicraft/level/LevelGen.h"
 #include "minicraft/level/Structure.h"
@@ -130,6 +131,9 @@ Level::Level(int w, int h, int64_t seed, int level, Level* parentLevel, bool mak
 	this->h = h;
 	this->seed = seed;
 	this->parentLevel = parentLevel;
+	if (parentLevel != nullptr) {
+		parentLevel->childLevel = this;
+	}
 	random = new Random(seed);
 	Array<Array<int16_t>> maps; // Multidimensional array (an array within a array), used for the map
 
@@ -459,7 +463,9 @@ void Level::tick(bool fullTick) {
 				i++) { // remain using tick rate based on W and H, TODO: add tickrate constant (or variable) when removing w and h, currently tick 10 tiles in surrounding chunks
 				int xt = (random->nextInt(ChunkManager::CHUNK_SIZE * 2) - ChunkManager::CHUNK_SIZE) + player->x >> 4;
 				int yt = (random->nextInt(ChunkManager::CHUNK_SIZE * 2) - ChunkManager::CHUNK_SIZE) + player->y >> 4;
-				getTile(xt, yt)->tick(this, xt, yt);
+				if (isGenerated(xt, yt)) {
+					getTile(xt, yt)->tick(this, xt, yt);
+				}
 			}
 		}
 
@@ -503,46 +509,104 @@ void Level::loadChunksAround(int tileX, int tileY) {
 	// Update all chunks up to 3 chunks away from the player to make sure they are loaded
 	int cX = Math::floorDiv(tileX, ChunkManager::CHUNK_SIZE);
 	int cY = Math::floorDiv(tileY, ChunkManager::CHUNK_SIZE);
-	for (int x = cX - 3; x <= cX + 3; x++) {
-		for (int y = cY - 3; y <= cY + 3; y++) {
-			if (chunkManager->getChunkStage(x, y) != ChunkManager::CHUNK_STAGE_DONE) {
-				loadChunk(x, y);
+	ChunkGenerator::publish();
+	ChunkGenerator::setFocus(cX, cY);
+
+	int64_t start = System::nanoTime();
+	for (int distance = 0; distance <= LOAD_DISTANCE; distance++) { // The nearest ones first
+		for (int x = cX - distance; x <= cX + distance; x++) {
+			for (int y = cY - distance; y <= cY + distance; y++) {
+				if (Math::max(Math::abs(x - cX), Math::abs(y - cY)) != distance
+					|| chunkManager->getChunkStage(x, y) == ChunkManager::CHUNK_STAGE_DONE) {
+					continue;
+				}
+				// The parent uses the seed of this level, like the original.
+				ChunkGenerator::request(chunkManager, x, y, depth, seed);
+				if (parentLevel != nullptr) {
+					ChunkGenerator::request(parentLevel->chunkManager, x, y, parentLevel->depth, seed);
+				}
+				if (System::nanoTime() - start < MAX_LINK_TIME && canLinkChunk(x, y, cX, cY)) {
+					linkChunk(x, y);
+				}
 			}
 		}
 	}
 }
 
-void Level::loadChunk(int x, int y) {
-	if (chunkManager->getChunkStage(x, y) == ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS && parentLevel != nullptr) {
-		if (parentLevel->chunkManager->getChunkStage(x, y) < ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS) {
-			LevelGen::advanceChunk(parentLevel->chunkManager, x, y, parentLevel->depth, seed);
-			return;
-		}
-		int S = ChunkManager::CHUNK_SIZE;
-		for (int i = x * S; i < x * S + S; i++) {
-			for (int j = y * S; j < y * S + S; j++) {
-				if (parentLevel->getTile(i, j)
-					== Tiles::get(u"Stairs Down"_s)) {            // If the tile in the level above the current one is a stairs down then...
-					if (depth == -4) {                            /// Make the obsidian wall formation around the stair in the dungeon level
-						Structure::dungeonGate->draw(this, i, j); // Te gate should not intersect with the boss room.
-						Structure::dungeonBossRoom->draw(this, w / 2, h / 2); // Generating the boss room at the center.
-					} else if (depth == 0) {                                  // Surface
-						Logging::WORLD->trace(box(u"Setting tiles around "_s + i + u","_s + j + u" to hard rock"_s));
-						setAreaTiles(i, j, 1, Tiles::get(u"Hard Rock"_s), 0); // surround the sky stairs with hard rock
-					} else {
-						// Any other level, the up-stairs should have dirt on all sides.
-						setAreaTiles(i, j, 1, Tiles::get(u"dirt"_s), 0);
-					}
+bool Level::isGenerated(int tileX, int tileY) {
+	return chunkManager->getChunkStage(Math::floorDiv(tileX, ChunkManager::CHUNK_SIZE), Math::floorDiv(tileY, ChunkManager::CHUNK_SIZE))
+		== ChunkManager::CHUNK_STAGE_DONE;
+}
 
-					setTile(i, j, Tiles::get(u"Stairs Up"_s)); // Set a stairs up tile in the same position on the current level
-				} else if (getTile(i, j) == Tiles::get(u"Stairs Up"_s) && parentLevel->getTile(i, j) != Tiles::get(u"Stairs Down"_s)) {
-					parentLevel->setTile(i, j, u"Stairs Down"_s);
-				}
+bool Level::isAreaReady(int tileX, int tileY) {
+	int size = ChunkManager::CHUNK_SIZE;
+	for (int x = Math::floorDiv(tileX - 24, size); x <= Math::floorDiv(tileX + 24, size); x++) {
+		for (int y = Math::floorDiv(tileY - 16, size); y <= Math::floorDiv(tileY + 16, size); y++) {
+			if (chunkManager->getChunkStage(x, y) != ChunkManager::CHUNK_STAGE_DONE) {
+				return false;
 			}
 		}
-		chunkManager->setChunkStage(x, y, ChunkManager::CHUNK_STAGE_DONE);
-	} else if (chunkManager->getChunkStage(x, y) < ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS) {
-		LevelGen::advanceChunk(chunkManager, x, y, depth, seed);
+	}
+	return true;
+}
+
+bool Level::canLinkChunk(int x, int y, int centerX, int centerY) {
+	if (parentLevel != nullptr && parentLevel->chunkManager->getChunkStage(x, y) < ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS) {
+		return false;
+	}
+	// What surrounds the stairs can reach the next chunks. It would be lost if they were generated later.
+	for (int i = Math::max(x - 1, centerX - LOAD_DISTANCE); i <= Math::min(x + 1, centerX + LOAD_DISTANCE); i++) {
+		for (int j = Math::max(y - 1, centerY - LOAD_DISTANCE); j <= Math::min(y + 1, centerY + LOAD_DISTANCE); j++) {
+			if (chunkManager->getChunkStage(i, j) < ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS) {
+				return false;
+			}
+		}
+	}
+	return true;
+}
+
+void Level::linkChunk(int x, int y) {
+	if (parentLevel != nullptr) {
+		linkStairs(x, y, true);
+	}
+	// Normally the lower chunk made this one. In a world that was loaded, it can be alone.
+	if (childLevel != nullptr && childLevel->chunkManager->getChunkStage(x, y) == ChunkManager::CHUNK_STAGE_DONE) {
+		childLevel->linkStairs(x, y, false);
+	}
+	chunkManager->setChunkStage(x, y, ChunkManager::CHUNK_STAGE_DONE);
+}
+
+void Level::repairStairs(int tileX, int tileY) {
+	linkStairs(Math::floorDiv(tileX, ChunkManager::CHUNK_SIZE), Math::floorDiv(tileY, ChunkManager::CHUNK_SIZE), false);
+}
+
+void Level::linkStairs(int x, int y, bool isNew) {
+	int S = ChunkManager::CHUNK_SIZE;
+	Tile* stairsUp = Tiles::get(u"Stairs Up"_s);
+	Tile* stairsDown = Tiles::get(u"Stairs Down"_s);
+	for (int i = x * S; i < x * S + S; i++) {
+		for (int j = y * S; j < y * S + S; j++) {
+			bool isUp = getTile(i, j) == stairsUp;
+			if (parentLevel->getTile(i, j) == stairsDown) { // If the tile in the level above the current one is a stairs down then...
+				if (isUp && !isNew) {
+					continue;
+				}
+				if (depth == -4) {                            /// Make the obsidian wall formation around the stair in the dungeon level
+					Structure::dungeonGate->draw(this, i, j); // Te gate should not intersect with the boss room.
+					Structure::dungeonBossRoom->draw(this, w / 2, h / 2); // Generating the boss room at the center.
+				} else if (depth == 0) {                                  // Surface
+					Logging::WORLD->trace(box(u"Setting tiles around "_s + i + u","_s + j + u" to hard rock"_s));
+					setAreaTiles(i, j, 1, Tiles::get(u"Hard Rock"_s), 0); // surround the sky stairs with hard rock
+				} else {
+					// Any other level, the up-stairs should have dirt on all sides.
+					setAreaTiles(i, j, 1, Tiles::get(u"dirt"_s), 0);
+				}
+
+				setTile(i, j, stairsUp); // Set a stairs up tile in the same position on the current level
+			} else if (isUp) {
+				parentLevel->setTile(i, j, stairsDown);
+			}
+		}
 	}
 }
 
@@ -771,6 +835,9 @@ void Level::trySpawn() {
 			int rnd = random->nextInt(100);
 			int nx = (random->nextInt(ChunkManager::CHUNK_SIZE * 2) - ChunkManager::CHUNK_SIZE) * 16 + player->x;
 			int ny = (random->nextInt(ChunkManager::CHUNK_SIZE * 2) - ChunkManager::CHUNK_SIZE) * 16 + player->y;
+			if (!isGenerated(nx >> 4, ny >> 4)) {
+				continue;
+			}
 
 			//System.out.println("trySpawn on level " + depth + " of lvl " + lvl + " mob w/ rand " + rnd + " at tile " + nx + "," + ny);
 

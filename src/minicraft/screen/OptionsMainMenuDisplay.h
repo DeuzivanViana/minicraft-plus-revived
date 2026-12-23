@@ -6,9 +6,12 @@
 namespace minicraft {
 
 class InputHandler;
+class ListEntry;
 
 class OptionsMainMenuDisplay : public Display {
 	bool prevHwaValue = false;
+
+	static List<ListEntry*>* getEntries();
 
 public:
 	OptionsMainMenuDisplay();

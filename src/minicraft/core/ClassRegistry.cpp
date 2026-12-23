@@ -181,6 +181,7 @@
 #include "minicraft/screen/ItemListMenu.h"
 #include "minicraft/screen/KeyInputDisplay.h"
 #include "minicraft/screen/LanguageSettingsDisplay.h"
+#include "minicraft/screen/ChunkWaitDisplay.h"
 #include "minicraft/screen/LevelTransitionDisplay.h"
 #include "minicraft/screen/LoadingDisplay.h"
 #include "minicraft/screen/Menu.h"
@@ -382,7 +383,6 @@ void registerClasses() {
 	Class::add<WoolItem, TileItem>(u"minicraft.item.WoolItem"_s, nullptr, nullptr);
 	Class::add<ChunkManager, void>(u"minicraft.level.ChunkManager"_s, nullptr, nullptr);
 	Class::add<ChunkManager::Chunk, void>(u"minicraft.level.ChunkManager$Chunk"_s, nullptr, nullptr);
-	Class::add<ChunkManager::TileDat, void>(u"minicraft.level.ChunkManager$TileDat"_s, nullptr, nullptr);
 	Class::add<Level, void>(u"minicraft.level.Level"_s, nullptr, nullptr);
 	Class::add<LevelGen, void>(u"minicraft.level.LevelGen"_s, nullptr, nullptr);
 	Class::add<Structure, void>(u"minicraft.level.Structure"_s, nullptr, nullptr);
@@ -474,6 +474,7 @@ void registerClasses() {
 	Class::add<ItemListMenu, Menu>(u"minicraft.screen.ItemListMenu"_s, nullptr, nullptr);
 	Class::add<KeyInputDisplay, Display>(u"minicraft.screen.KeyInputDisplay"_s, nullptr, nullptr);
 	Class::add<LanguageSettingsDisplay, Display>(u"minicraft.screen.LanguageSettingsDisplay"_s, nullptr, nullptr);
+	Class::add<ChunkWaitDisplay, Display>(u"minicraft.screen.ChunkWaitDisplay"_s, nullptr, nullptr);
 	Class::add<LevelTransitionDisplay, Display>(u"minicraft.screen.LevelTransitionDisplay"_s, nullptr, nullptr);
 	Class::add<LoadingDisplay, Display>(u"minicraft.screen.LoadingDisplay"_s, nullptr, nullptr);
 	Class::add<Menu, void>(u"minicraft.screen.Menu"_s, nullptr, nullptr);
