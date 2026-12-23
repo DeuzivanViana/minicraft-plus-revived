@@ -1,6 +1,6 @@
 # Estabilidade, desempenho e versão Android
 
-Data: 2026-12-23. Estado: aguardando aprovação do Deuzivan.
+Data: 2026-12-23. Estado: aprovado pelo Deuzivan em 2026-12-23.
 
 ## Objetivo
 
@@ -29,8 +29,8 @@ Medições em um servidor de 4 núcleos, sem placa de vídeo:
 | Andar para uma área nova | 0,14 a 0,2 s parado | uma fileira de pedaços gerada em um só tick |
 | Salvar | 0,3 s com 137 pedaços, 0,6 s com 333 | regrava tudo o que foi explorado e redesenha a tela a cada arquivo |
 
-**Geração do mapa.** O cálculo de ruído e a escolha dos biomas dependem só da semente e da posição, então vão para threads de
-trabalho. A colocação dos blocos, que usa os vizinhos e o andar de cima, continua na thread do jogo, com um limite de tempo por
+**Geração do mapa.** O ruído, os biomas e os blocos de cada pedaço dependem só da semente e da posição, então vão para threads
+de trabalho. A ligação das escadas, que usa os vizinhos e o andar de cima, continua na thread do jogo, com um limite de tempo por
 tick e começando pelos pedaços mais próximos do jogador. O resultado precisa ser igual ao de hoje.
 
 **Teleporte.** Se a área ao redor do destino ainda não existe, a transição de andar que o jogo já tem cobre a tela até ela
@@ -99,7 +99,7 @@ Novas opções, visíveis só em aparelhos com toque, na tela de opções do jog
 | --- | --- |
 | `src/minicraft` | o jogo, igual nas duas versões |
 | `src/platform` | janela, som, arquivos e entrada |
-| `src/platform/touch` | a interface de toque |
+| `src/minicraft/touch` | a interface de toque |
 | `platforms/desktop` | empacotamento de PC |
 | `platforms/android` | projeto Gradle do APK |
 | `tests` | testes automáticos |
