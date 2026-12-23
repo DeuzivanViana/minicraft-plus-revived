@@ -119,6 +119,8 @@ private:
 public:
 	void tick(bool fullTick);
 	void loadChunksAround(int tileX, int tileY);
+	/** Joins the stairs in the chunk of the tile with the ones of the level above. Both chunks have to be complete. */
+	void repairStairs(int tileX, int tileY);
 	/** Returns whether the chunk of the tile is complete. */
 	bool isGenerated(int tileX, int tileY);
 	/** Returns whether everything that the screen can show around a tile is generated. */

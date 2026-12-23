@@ -60,8 +60,8 @@ public:
 	static void useMouseAsFinger();
 	/** The part of the window that no camera covers. */
 	static Area getSafeArea();
-	/** Opens or closes the keyboard of a touch device. Nothing happens if this is already the case. */
-	static void setTyping(bool typing);
+	/** Opens or closes the keyboard of a touch device, which moves the game up so that it does not cover what is above `bottom`. */
+	static void setTyping(bool typing, int bottom);
 	/** Opens the keyboard again if the player closed it. */
 	static void showKeyboard();
 	/**

@@ -307,7 +307,11 @@ void TouchControls::tick() {
 		if (!down.count(name)) Game::input->setAction(toString(name), true);
 	down = wanted;
 
-	if (available) platform::Window::setTyping(isTyping());
+	if (available) {
+		const TouchLayout::Rect game = layout.getGameArea();
+		const int bottom = isTyping() ? game.y + Game::getDisplay()->getTypingBottom() * game.height / Screen::h : 0;
+		platform::Window::setTyping(isTyping(), bottom);
+	}
 }
 
 void TouchControls::releaseAll() {

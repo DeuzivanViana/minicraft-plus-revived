@@ -7,6 +7,7 @@
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Settings.h"
 #include "minicraft/entity/mob/Player.h"
+#include "minicraft/gfx/Screen.h"
 #include "minicraft/gfx/Point.h"
 #include "minicraft/gfx/Rectangle.h"
 #include "minicraft/item/Inventory.h"
@@ -302,6 +303,8 @@ TEST(text_field_opens_keyboard) {
 	Game::setDisplay(new WorldGenDisplay());
 	Updater::tick();
 	CHECK(TouchControls::isTyping());
+	const int bottom = Game::getDisplay()->getTypingBottom(); // The name of the world is in the upper half.
+	CHECK(bottom > 16 && bottom < Screen::h * 2 / 3);
 }
 
 TEST(fast_typing_keeps_letters) {

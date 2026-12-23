@@ -1,6 +1,8 @@
 #include "minicraft/saveload/SaveWriter.h"
 
+#include "minicraft/core/Renderer.h"
 #include "minicraft/core/Updater.h"
+#include "minicraft/screen/PopupDisplay.h"
 #include "minicraft/screen/WorldSelectDisplay.h"
 #include "minicraft/util/Logging.h"
 
@@ -119,7 +121,12 @@ void SaveWriter::poll() {
 			for (ChunkManager::Chunk* chunk : *batch->chunks) {
 				chunk->changed = true;
 			}
-			Updater::notifyAll(u"minicraft.notification.save_failed"_s);
+			if (Renderer::readyToRenderGameplay) {
+				Updater::notifyAll(u"minicraft.notification.save_failed"_s);
+			} else { // Notifications are only visible in a world.
+				Game::setDisplay(new PopupDisplay(
+					(PopupDisplay::PopupConfig*)nullptr, Array<String> {u"minicraft.notification.save_failed"_s}));
+			}
 		} else {
 			if (!WorldSelectDisplay::getWorldNames()->contains(batch->world)) {
 				WorldSelectDisplay::updateWorlds();

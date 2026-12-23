@@ -1052,12 +1052,6 @@ void Load::loadWorld(String filename) {
 	}
 }
 
-/** Makes the level join the stairs of the chunk of the tile again. */
-static void markForStairs(Level* level, Point* tile) {
-	level->chunkManager->setChunkStage(Math::floorDiv(tile->x, ChunkManager::CHUNK_SIZE), Math::floorDiv(tile->y, ChunkManager::CHUNK_SIZE),
-		ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS);
-}
-
 void Load::loadWorldInf(String filename) {
 	loadFromFile(location + u"/Game"_s + extension, extradata);
 	int64_t seed = Long::parseLong(extradata->get(1));
@@ -1065,7 +1059,15 @@ void Load::loadWorldInf(String filename) {
 	for (int l = World::maxLevelDepth; l >= World::minLevelDepth; l--) {
 		LoadingDisplay::setMessage(Level::getDepthString(l), false);
 		int lvlidx = World::lvlIdx(l);
-		loadFromFile(location + filename + lvlidx + u"/index"_s + extension, data);
+		String index = location + filename + lvlidx + u"/index"_s + extension;
+		loadFromFile(index, data);
+		if (!data->isEmpty() && data->get(data->size() - 1).isEmpty()) { // `Save::join` ends the list of the last level with two commas.
+			data->remove(data->size() - 1);
+		}
+		// Without this, new land would replace the land of the player. An empty file is valid, the level was not visited.
+		if (!(new File(index))->exists() || data->size() % 2 != 0) {
+			throw new RuntimeException(u"The list of the chunks of the level "_s + l + u" is damaged"_s);
+		}
 
 		Set<Point*>* chunks = new HashSet<Point*>();
 		while (data->size() >= 2) {
@@ -1110,15 +1112,15 @@ void Load::loadWorldInf(String filename) {
 			continue;
 		}
 		/// confirm that there are stairs in all the places that should have stairs.
-		// if there isn't, mark the chunk as needing stairs
+		// if there isn't, make them
 		for (Point* p : *parent->getMatchingTiles(Tiles::get(u"Stairs Down"_s))) {
 			if (curLevel->isGenerated(p->x, p->y) && curLevel->getTile(p->x, p->y) != Tiles::get(u"Stairs Up"_s)) {
-				markForStairs(curLevel, p);
+				curLevel->repairStairs(p->x, p->y);
 			}
 		}
 		for (Point* p : *curLevel->getMatchingTiles(Tiles::get(u"Stairs Up"_s))) {
 			if (parent->isGenerated(p->x, p->y) && parent->getTile(p->x, p->y) != Tiles::get(u"Stairs Down"_s)) {
-				markForStairs(parent, p);
+				curLevel->repairStairs(p->x, p->y);
 			}
 		}
 	}

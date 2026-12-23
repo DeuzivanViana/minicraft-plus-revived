@@ -403,7 +403,13 @@ void WorldSelectDisplay::updateWorlds() {
 					lambda<Predicate<String>>([=](String f) -> bool { return f.endsWith(Save::extension); }))) {
 				String name = file->getName();
 				worldNames->add(name);
-				worldVersions->add((new Load(name, false))->getWorldVersion());
+				Version* version = Game::VERSION;
+				try {
+					version = (new Load(name, false))->getWorldVersion();
+				} catch (RuntimeException* ex) { // The world stays in the list, where it can be deleted.
+					Logging::GAMEHANDLER->warn(ex, u"The version of the world \"{}\" could not be read"_s, Array<Object*> {box(name)});
+				}
+				worldVersions->add(version);
 			}
 		}
 	}

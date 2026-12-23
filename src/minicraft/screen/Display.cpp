@@ -173,6 +173,15 @@ bool Display::isTyping() {
 	return false;
 }
 
+int Display::getTypingBottom() {
+	for (Menu* menu : menus) {
+		if (menu->isSelectable() && instanceOf<InputEntry>(menu->getCurEntry())) {
+			return menu->getSelectionBottom();
+		}
+	}
+	return Screen::h / 2;
+}
+
 bool Display::coversWideScreen() {
 	return false;
 }

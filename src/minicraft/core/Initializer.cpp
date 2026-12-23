@@ -6,6 +6,7 @@
 #include "minicraft/core/io/FileHandler.h"
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Localization.h"
+#include "minicraft/entity/furniture/Bed.h"
 #include "minicraft/entity/mob/Player.h"
 #include "minicraft/mod/Mod.h"
 #include "minicraft/saveload/Save.h"
@@ -170,10 +171,8 @@ void Initializer::WindowHandler::closing() {
 
 void Initializer::WindowHandler::enteringBackground() {
 	input->releaseAll();
-	if (!Renderer::readyToRenderGameplay || instanceOf<LoadingDisplay>(currentDisplay)) {
-		return; // There is no complete world.
-	}
-	if (!gameOver && !player->isRemoved() && player->health > 0) {
+	bool isWorldComplete = Renderer::readyToRenderGameplay && !instanceOf<LoadingDisplay>(currentDisplay);
+	if (isWorldComplete && !gameOver && (!player->isRemoved() || Bed::inBed(player)) && player->health > 0) {
 		new Save(WorldSelectDisplay::getWorldName(), false);
 		if (currentDisplay == nullptr) {
 			setDisplay(new PauseDisplay());

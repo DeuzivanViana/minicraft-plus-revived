@@ -132,9 +132,11 @@ Window::Area Window::getSafeArea() {
 	return {safe.x * getWidth() / width, safe.y * getHeight() / height, safe.w * getWidth() / width, safe.h * getHeight() / height};
 }
 
-void Window::setTyping(bool newTyping) {
+void Window::setTyping(bool newTyping, int bottom) {
 	if (!isTouchDevice() || typing == newTyping) return;
 	typing = newTyping;
+	const SDL_Rect area {0, std::max(0, bottom - 1), getWidth(), 1};
+	SDL_SetTextInputArea(window, &area, 0);
 	if (typing) showKeyboard();
 	else SDL_StopTextInput(window);
 }

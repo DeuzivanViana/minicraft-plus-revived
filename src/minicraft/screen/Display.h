@@ -59,6 +59,8 @@ public:
 	int getTouchRowHeight();
 	/** Whether the player can type text. */
 	virtual bool isTyping();
+	/** The part of the screen above this has to stay visible while the player types. */
+	int getTypingBottom();
 	/** Whether the display also covers the parts of a wide screen that the PC version does not have. */
 	virtual bool coversWideScreen();
 };

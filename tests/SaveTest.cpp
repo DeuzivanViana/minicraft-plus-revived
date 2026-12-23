@@ -7,6 +7,7 @@
 #include "minicraft/core/World.h"
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Localization.h"
+#include "minicraft/entity/furniture/Bed.h"
 #include "minicraft/entity/furniture/Chest.h"
 #include "minicraft/entity/mob/Cow.h"
 #include "minicraft/entity/mob/Player.h"
@@ -21,12 +22,16 @@
 #include "minicraft/saveload/Save.h"
 #include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/screen/PauseDisplay.h"
+#include "minicraft/screen/PopupDisplay.h"
 #include "minicraft/screen/WorldSelectDisplay.h"
 
 #include <SDL3/SDL_events.h>
 
+#include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
+#include <thread>
 
 using namespace minicraft;
 namespace fs = std::filesystem;
@@ -124,6 +129,9 @@ TEST(second_save_writes_only_changed_chunks) {
 
 TEST(loaded_world_is_equal_and_unchanged) {
 	createFixedWorld(u"loaded"_s);
+	for (int depth = World::maxLevelDepth - 1; depth >= World::minLevelDepth; depth--) // Otherwise loading would join the stairs, which this world creates apart.
+		for (int x : {-1, 0})
+			for (int y : {-1, 0}) Game::levels[World::lvlIdx(depth)]->repairStairs(x * ChunkManager::CHUNK_SIZE, y * ChunkManager::CHUNK_SIZE);
 	saveAndWait(u"loaded"_s);
 	auto files = readFolder(folderOf(u"loaded"_s));
 	test::loadWorld(u"loaded"_s);
@@ -245,4 +253,46 @@ TEST(background_without_world_saves_nothing) {
 	WorldSelectDisplay::setWorldName(u"unfinished"_s, false);
 	sendToBackground();
 	CHECK(!(new File(test::worldFolder(u"unfinished"_s)))->exists());
+}
+
+TEST(background_after_leaving_world_finishes_the_save) {
+	createFixedWorld(u"left"_s);
+	std::atomic<bool> isWritten = false;
+	auto* batch = new SaveBatch(u"left"_s, false);
+	batch->add(test::worldFolder(u"left"_s) + u"/Game.miniplussave"_s, lambda<Supplier<String>>([&]() -> String {
+		std::this_thread::sleep_for(std::chrono::milliseconds(100));
+		isWritten = true;
+		return u"2.3.0"_s;
+	}));
+	SaveWriter::submit(batch);
+	Renderer::readyToRenderGameplay = false; // The title is open.
+	sendToBackground();
+	bool wasWritten = isWritten;
+	SaveWriter::waitUntilIdle();
+	CHECK(wasWritten);
+}
+
+TEST(background_saves_while_sleeping) {
+	test::createWorld(u"asleep"_s);
+	Updater::tickCount = Updater::sleepStartTime;
+	Game::player->getInventory()->add(Items::get(u"Gem"_s), 7);
+	(new Bed())->use(Game::player);
+	CHECK(Bed::inBed(Game::player));
+	sendToBackground();
+	CHECK(readFile(folderOf(u"asleep"_s) / "Inventory.miniplussave").find("Gem") != std::string::npos);
+	Bed::removePlayers();
+	Game::setDisplay(nullptr);
+}
+
+TEST(failed_save_is_shown_outside_of_the_world) {
+	createFixedWorld(u"full"_s);
+	saveAndWait(u"full"_s);
+	fs::create_directory(folderOf(u"full"_s) / "Player.miniplussave.tmp"); // The file cannot be written.
+	new Save(u"full"_s);
+	Renderer::readyToRenderGameplay = false;
+	SaveWriter::waitUntilIdle();
+	SaveWriter::poll();
+	Updater::tick();
+	CHECK(instanceOf<PopupDisplay>(Game::getDisplay()));
+	Game::setDisplay(nullptr);
 }

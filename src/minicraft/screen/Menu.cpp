@@ -161,6 +161,10 @@ int Menu::getFirstRowTop() {
 	return y;
 }
 
+int Menu::getSelectionBottom() {
+	return getFirstRowTop() + (dispSelection + 1) * getRowHeight();
+}
+
 int Menu::getEntryAt(int x, int y) {
 	int row = Math::floorDiv(y - getFirstRowTop() + spacing / 2, getRowHeight());
 	if (x < bounds->getLeft() || x >= bounds->getRight() || row < 0 || row >= Math::min(displayLength, entries->size())) {

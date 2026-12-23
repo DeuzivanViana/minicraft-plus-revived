@@ -79,6 +79,8 @@ public:
 	/** The selectable entry at a place of the screen, or -1. */
 	int getEntryAt(int x, int y);
 	int getRowHeight();
+	/** The bottom of the selected entry on the screen. */
+	int getSelectionBottom();
 	/** Moves the selection over the entries that are not selectable, and stops at the ends. */
 	void moveSelection(int rows);
 

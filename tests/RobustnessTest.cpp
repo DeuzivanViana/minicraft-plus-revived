@@ -7,6 +7,7 @@
 #include "minicraft/level/ChunkGenerator.h"
 #include "minicraft/level/Level.h"
 #include "minicraft/level/LevelGen.h"
+#include "minicraft/level/tile/Tiles.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/screen/LoadingDisplay.h"
@@ -17,6 +18,7 @@
 #include "platform/Platform.h"
 
 #include <filesystem>
+#include <fstream>
 
 using namespace minicraft;
 namespace fs = std::filesystem;
@@ -94,6 +96,62 @@ TEST(cut_chunk_file_reports_error) {
 	CHECK(loadingShowsMessage(u"cut"_s));
 	fs::resize_file(world / "Player.miniplussave", 3);
 	CHECK(loadingShowsMessage(u"cut"_s));
+}
+
+TEST(damaged_index_reports_error) {
+	test::createWorld(u"index"_s);
+	new Save(u"index"_s);
+	SaveWriter::waitUntilIdle();
+	fs::path index = fs::path(test::worldFolder(u"index"_s).toUtf8()) / "Level3" / "index.miniplussave";
+	CHECK(!loadingShowsMessage(u"index"_s));
+	std::ofstream(index) << "0,0,1";
+	CHECK(loadingShowsMessage(u"index"_s));
+	fs::remove(index);
+	CHECK(loadingShowsMessage(u"index"_s));
+}
+
+TEST(damaged_world_does_not_hide_the_others) {
+	test::createWorld(u"good"_s);
+	new Save(u"good"_s);
+	SaveWriter::waitUntilIdle();
+	fs::path saves = fs::path(test::worldFolder(u"good"_s).toUtf8()).parent_path();
+	fs::create_directory(saves / "empty");
+	std::ofstream(saves / "empty" / "Game.miniplussave").close();
+	fs::create_directory(saves / "missing");
+	std::ofstream(saves / "missing" / "Player.miniplussave") << "1";
+	WorldSelectDisplay::updateWorlds();
+	for (const String& name : {u"good"_s, u"empty"_s, u"missing"_s}) CHECK(WorldSelectDisplay::getWorldNames()->contains(name));
+	CHECK(loadingShowsMessage(u"empty"_s));
+	WorldSelectDisplay::deleteWorld(u"empty"_s);
+	WorldSelectDisplay::deleteWorld(u"missing"_s);
+}
+
+/** One end of two stairs is gone. */
+TEST(land_with_broken_stairs_is_saved_again) {
+	test::createWorld(u"broken"_s);
+	Level* upper = Game::levels[3];
+	Level* lower = Game::levels[2];
+	loadArea(lower, 0, 0);
+	loadArea(upper, 0, 0);
+	upper->setTile(5, 5, Tiles::get(u"Stairs Down"_s));
+	lower->setTile(5, 5, Tiles::get(u"dirt"_s));
+	upper->setTile(70, 5, Tiles::get(u"dirt"_s));
+	lower->setTile(70, 5, Tiles::get(u"Stairs Up"_s));
+	lower->setTile(20, 20, Tiles::get(u"Wood Planks"_s));
+	upper->setTile(90, 20, Tiles::get(u"Wood Planks"_s));
+	for (int i = 0; i < 2; i++) {
+		new Save(u"broken"_s);
+		SaveWriter::waitUntilIdle();
+		test::loadWorld(u"broken"_s);
+		upper = Game::levels[3];
+		lower = Game::levels[2];
+		CHECK(lower->isGenerated(20, 20));
+		CHECK(upper->isGenerated(90, 20));
+		CHECK(lower->getTile(20, 20) == Tiles::get(u"Wood Planks"_s));
+		CHECK(upper->getTile(90, 20) == Tiles::get(u"Wood Planks"_s));
+		CHECK(lower->getTile(5, 5) == Tiles::get(u"Stairs Up"_s));
+		CHECK(upper->getTile(70, 5) == Tiles::get(u"Stairs Down"_s));
+	}
 }
 
 static void putNumber(std::string& bytes, std::size_t position, uint32_t value, int size) {

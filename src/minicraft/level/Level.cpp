@@ -576,6 +576,10 @@ void Level::linkChunk(int x, int y) {
 	chunkManager->setChunkStage(x, y, ChunkManager::CHUNK_STAGE_DONE);
 }
 
+void Level::repairStairs(int tileX, int tileY) {
+	linkStairs(Math::floorDiv(tileX, ChunkManager::CHUNK_SIZE), Math::floorDiv(tileY, ChunkManager::CHUNK_SIZE), false);
+}
+
 void Level::linkStairs(int x, int y, bool isNew) {
 	int S = ChunkManager::CHUNK_SIZE;
 	Tile* stairsUp = Tiles::get(u"Stairs Up"_s);
