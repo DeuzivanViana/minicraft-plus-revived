@@ -1,8 +1,11 @@
 #include "TestFramework.h"
 
+#include "minicraft/level/ChunkGenerator.h"
 #include "minicraft/level/ChunkManager.h"
+#include "minicraft/level/Level.h"
 #include "minicraft/level/LevelGen.h"
 #include "minicraft/level/tile/Tile.h"
+#include "minicraft/level/tile/Tiles.h"
 
 using namespace minicraft;
 
@@ -30,11 +33,67 @@ template<class Function> static void forEachReferenceChunk(Function function) {
 	LevelGen::fixedTileSeed = Long();
 }
 
-TEST(chunks_match_reference) {
+TEST(created_chunk_matches_reference) {
 	test::Reference reference("chunks.txt");
 	forEachReferenceChunk([&](int64_t seed, int level, int x, int y, const std::string& name) {
 		auto* map = new ChunkManager();
-		while (map->getChunkStage(x, y) < ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS) LevelGen::advanceChunk(map, x, y, level, seed);
+		map->publishChunk(LevelGen::createChunk(x, y, level, seed));
+		CHECK_EQUAL(map->getChunkStage(x, y), int(ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS));
 		reference.check(name, hashChunk(map, x, y));
 	});
+}
+
+TEST(parallel_generation_matches_reference) {
+	test::Reference reference("chunks.txt");
+	auto* maps = new ArrayList<ChunkManager*>();
+	forEachReferenceChunk([&](int64_t seed, int level, int x, int y, const std::string&) {
+		auto* map = new ChunkManager();
+		maps->add(map);
+		ChunkGenerator::request(map, x, y, level, seed);
+	});
+	LevelGen::fixedTileSeed = Long(int64_t(99));
+	ChunkGenerator::waitUntilIdle();
+	int next = 0;
+	forEachReferenceChunk([&](int64_t, int, int x, int y, const std::string& name) { reference.check(name, hashChunk(maps->get(next++), x, y)); });
+}
+
+/** Calls `loadChunksAround` until the area is ready, and returns the longest call in nanoseconds. */
+static int64_t loadArea(Level* level, int tileX, int tileY) {
+	int64_t longest = 0, start = System::nanoTime();
+	do {
+		int64_t callStart = System::nanoTime();
+		level->loadChunksAround(tileX, tileY);
+		longest = Math::max(longest, System::nanoTime() - callStart);
+		CHECK(System::nanoTime() - start < 60'000'000'000);
+		Thread::sleep(1);
+	} while (!level->isAreaReady(tileX, tileY));
+	return longest;
+}
+
+TEST(chunks_link_stairs) {
+	auto* sky = new Level(128, 128, int64_t(3), LevelGen::SKY_LEVEL, nullptr, false);
+	auto* surface = new Level(128, 128, int64_t(4), LevelGen::SURFACE_LEVEL, sky, false);
+	auto* mines = new Level(128, 128, int64_t(5), -1, surface, false);
+	loadArea(surface, 500, 500);
+	loadArea(mines, 500, 500);
+	int stairs = 0;
+	constexpr int S = ChunkManager::CHUNK_SIZE;
+	for (int x = 500 - 3 * S; x < 500 + 3 * S; x++) {
+		for (int y = 500 - 3 * S; y < 500 + 3 * S; y++) {
+			if (mines->chunkManager->getChunkStage(Math::floorDiv(x, S), Math::floorDiv(y, S)) != ChunkManager::CHUNK_STAGE_DONE) continue;
+			bool down = surface->getTile(x, y) == Tiles::get(u"Stairs Down"_s);
+			CHECK_EQUAL(mines->getTile(x, y) == Tiles::get(u"Stairs Up"_s), down);
+			stairs += down;
+		}
+	}
+	CHECK(stairs > 0);
+}
+
+TEST(teleport_tick_is_short) {
+	auto* sky = new Level(128, 128, int64_t(3), LevelGen::SKY_LEVEL, nullptr, false);
+	auto* surface = new Level(128, 128, int64_t(4), LevelGen::SURFACE_LEVEL, sky, false);
+	loadArea(surface, 0, 0);
+	double longest = static_cast<double>(loadArea(surface, 1000, -1000)) / 1e6;
+	std::printf("  longest call: %.1f ms\n", longest);
+	CHECK(longest < 16);
 }

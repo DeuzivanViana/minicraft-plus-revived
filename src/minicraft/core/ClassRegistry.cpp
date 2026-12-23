@@ -382,7 +382,6 @@ void registerClasses() {
 	Class::add<WoolItem, TileItem>(u"minicraft.item.WoolItem"_s, nullptr, nullptr);
 	Class::add<ChunkManager, void>(u"minicraft.level.ChunkManager"_s, nullptr, nullptr);
 	Class::add<ChunkManager::Chunk, void>(u"minicraft.level.ChunkManager$Chunk"_s, nullptr, nullptr);
-	Class::add<ChunkManager::TileDat, void>(u"minicraft.level.ChunkManager$TileDat"_s, nullptr, nullptr);
 	Class::add<Level, void>(u"minicraft.level.Level"_s, nullptr, nullptr);
 	Class::add<LevelGen, void>(u"minicraft.level.LevelGen"_s, nullptr, nullptr);
 	Class::add<Structure, void>(u"minicraft.level.Structure"_s, nullptr, nullptr);

@@ -18,8 +18,7 @@ TEST(rendering_matches_reference) {
 		auto* level = new Level(128, 128, int64_t(7), depth, nullptr, false);
 		for (int x = 0; x < 2; x++)
 			for (int y = 0; y < 2; y++)
-				while (level->chunkManager->getChunkStage(x, y) < ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS)
-					LevelGen::advanceChunk(level->chunkManager, x, y, depth, 7);
+				level->chunkManager->publishChunk(LevelGen::createChunk(x, y, depth, 7));
 		auto* image = new platform::Image(Screen::w, Screen::h);
 		auto* screen = new Screen(image);
 		screen->clear(0);

@@ -50,7 +50,8 @@ namespace minicraft {
 ArrayList<String>* Tiles::oldids = nullptr;
 HashMap<Short, Tile*>* Tiles::tiles = nullptr;
 Set<Short>* Tiles::explosionBlacklist = nullptr;
-int Tiles::overflowCheck = 0;
+HashMap<String, Tile*>* Tiles::tilesByName = nullptr;
+Array<Tile*> Tiles::tilesById;
 
 void Tiles::initClass() {
 	static bool initialized = false;
@@ -262,26 +263,20 @@ void Tiles::initTileList() {
 		}
 		tiles->get(Short(i))->id = (int16_t)i;
 	}
+	index();
 }
 
 void Tiles::add(int id, Tile* tile) {
 	tiles->put(Short((int16_t)id), tile);
 	Logging::TILES->debug(box(u"Adding "_s + tile->name + u" to tile list with id "_s + id));
 	tile->id = (int16_t)id;
+	index();
 }
 
 Tile* Tiles::get(String name) {
 	//System.out.println("Getting from tile list: " + name);
 
 	name = name.toUpperCase();
-
-	overflowCheck++;
-
-	if (overflowCheck > 50) {
-		CrashHandler::crashHandle(new StackOverflowError(u"Tiles#get: "_s + name),
-			new CrashHandler::ErrorInfo(u"Tile fetching Stacking"_s, CrashHandler::ErrorInfo::ErrorType::SERIOUS,
-				u"STACKOVERFLOW prevented in Tiles.get(), on: "_s + name));
-	}
 
 	//System.out.println("Fetching tile " + name);
 
@@ -291,13 +286,14 @@ Tile* Tiles::get(String name) {
 		name = name.substring(0, name.indexOf(u"_"_s));
 	}
 
-	for (Tile* t : *tiles->values()) {
-		if (t == nullptr) {
-			continue;
-		}
-		if (t->name.equals(name)) {
-			getting = t;
-			break;
+	if (tilesByName != nullptr) {
+		getting = tilesByName->get(name);
+	} else { // The list is still being filled.
+		for (Tile* t : *tiles->values()) {
+			if (t != nullptr && t->name.equals(name)) {
+				getting = t;
+				break;
+			}
 		}
 	}
 
@@ -306,13 +302,14 @@ Tile* Tiles::get(String name) {
 		getting = tiles->get(Short((int16_t)0));
 	}
 
-	overflowCheck = 0;
 	return getting;
 }
 
 Tile* Tiles::get(int16_t id) {
 	//System.out.println("Requesting tile by id: " + id);
-	if (tiles->get(Short(id)) != nullptr) {
+	if (id >= 0 && id < tilesById.length && tilesById[id] != nullptr) {
+		return tilesById[id];
+	} else if (tiles->get(Short(id)) != nullptr) {
 		return tiles->get(Short(id));
 	} else {
 		Logging::TILES->info(box(u"Unknown tile id requested: "_s + id));
@@ -329,6 +326,26 @@ String Tiles::getName(String descriptName) {
 	descriptName = parts[0];
 	data = Integer::parseInt(parts[1]);
 	return get(descriptName)->getName(data);
+}
+
+void Tiles::index() {
+	tilesByName = new HashMap<String, Tile*>();
+	int last = 0;
+	for (Tile* tile : *tiles->values()) {
+		if (tile == nullptr) {
+			continue;
+		}
+		if (!tilesByName->containsKey(tile->name)) { // The first one is the one that a search in the list would find.
+			tilesByName->put(tile->name, tile);
+		}
+		last = Math::max(last, (int)tile->id);
+	}
+	tilesById = newArray<Tile*>(last + 1);
+	for (Tile* tile : *tiles->values()) {
+		if (tile != nullptr && tile->id >= 0) {
+			tilesById[tile->id] = tile;
+		}
+	}
 }
 
 HashMap<Short, Tile*>* Tiles::getAll() {

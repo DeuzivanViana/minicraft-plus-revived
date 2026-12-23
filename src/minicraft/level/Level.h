@@ -105,10 +105,19 @@ private:
 	void checkChestCount(bool check);
 	void tickEntity(Entity* entity);
 
+	static constexpr int LOAD_DISTANCE = 3;
+	/** How long a tick may link chunks, in nanoseconds. The others wait for the next tick. */
+	static constexpr int64_t MAX_LINK_TIME = 3000000;
+	/** Returns whether the chunks that the links of this one can change are generated. The center is the chunk of the player. */
+	bool canLinkChunk(int x, int y, int centerX, int centerY);
+	/** Joins the stairs of a chunk with the ones of the level above. */
+	void linkChunk(int x, int y);
+
 public:
 	void tick(bool fullTick);
 	void loadChunksAround(int tileX, int tileY);
-	void loadChunk(int x, int y);
+	/** Returns whether everything that the screen can show around a tile is generated. */
+	bool isAreaReady(int tileX, int tileY);
 	bool entityNearPlayer(Entity* entity);
 	double distanceOfClosestPlayer(Entity* entity);
 	void printEntityStatus(String entityMessage, Entity* entity, Array<String> searching);

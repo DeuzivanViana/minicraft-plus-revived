@@ -1,10 +1,10 @@
 #pragma once
 
+#include "minicraft/level/ChunkManager.h"
 #include "runtime/Runtime.h"
 
 namespace minicraft {
 
-class ChunkManager;
 class Simplex;
 
 class LevelGen : public Object {
@@ -56,7 +56,12 @@ public:
 	static Long fixedTileSeed;
 	/** Returns the random numbers for the rare tiles of a biome, such as stairs. Like in the original, they do not depend on the world seed. */
 	static Random* tileRandom(int x, int y);
-	static void advanceChunk(ChunkManager* chunkManager, int x, int y, int level, int64_t seed);
+
+	/**
+	 * Generates a chunk of the endless world, up to the stage in which only the links to the other levels are missing.
+	 * It uses nothing of the world, so any thread can call it.
+	 */
+	static ChunkManager::Chunk* createChunk(int x, int y, int level, int64_t seed);
 
 	/** Runs the static initializers of this class once. */
 	static void initClass();

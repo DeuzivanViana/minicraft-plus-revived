@@ -14,6 +14,10 @@ public:
 
 private:
 	static HashMap<Short, Tile*>* tiles;
+	/** The tiles by name and by id, for a fast search. They are filled when all the tiles exist, and only read after that. */
+	static HashMap<String, Tile*>* tilesByName;
+	static Array<Tile*> tilesById;
+	static void index();
 
 public:
 	// Standard tile explosion blacklist
@@ -22,10 +26,6 @@ public:
 	static void initTileList();
 	static void add(int id, Tile* tile);
 
-private:
-	static int overflowCheck;
-
-public:
 	static Tile* get(String name);
 	static Tile* get(int16_t id);
 	static String getName(String descriptName);
