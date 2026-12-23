@@ -12,6 +12,7 @@
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/PopupDisplay.h"
 #include "minicraft/screen/WorldSelectDisplay.h"
+#include "minicraft/util/Logging.h"
 #include "platform/Platform.h"
 
 namespace minicraft {
@@ -29,16 +30,15 @@ LoadingDisplay::LoadingDisplay() : Display(true, false) {
 				World::initWorld();
 				Game::setDisplay(nullptr);
 			} catch (RuntimeException* ex) {
-				(void)ex;
-				Throwable* t = ex->getCause();
-				if (instanceOf<InterruptedException>(t)) {
-					World::onWorldExits();
-					Game::exitDisplay(); // Exits the loading display and returns to world select display.
-					Game::setDisplay(new PopupDisplay((PopupDisplay::PopupConfig*)nullptr,
-						Array<String> {u"minicraft.displays.loading.regeneration_cancellation_popup.display"_s}));
-				} else {
-					throw ex;
+				bool isCancelled = instanceOf<InterruptedException>(ex->getCause());
+				if (!isCancelled) {
+					Logging::SAVELOAD->error(ex, u"The world could not be loaded"_s);
 				}
+				World::onWorldExits();
+				Game::exitDisplay(); // Exits the loading display and returns to world select display.
+				Game::setDisplay(new PopupDisplay((PopupDisplay::PopupConfig*)nullptr,
+					Array<String> {isCancelled ? u"minicraft.displays.loading.regeneration_cancellation_popup.display"_s
+											   : u"minicraft.displays.loading.damaged_world_popup.display"_s}));
 			}
 		}),
 			 u"World Initialization Thread"_s))

@@ -227,6 +227,7 @@
   "minicraft.displays.key_input.display.help.3": "%s para voltar ao menu principal",
   "minicraft.displays.key_input.title": "Controlos",
   "minicraft.displays.language_settings.title": "Idioma...",
+  "minicraft.displays.loading.damaged_world_popup.display": "Não foi possível carregar este mundo.\nOs ficheiros estão danificados ou em falta.\nNada foi alterado.",
   "minicraft.displays.loading.message.entities": "Entidades",
   "minicraft.displays.loading.message.generating": "A gerar",
   "minicraft.displays.loading.message.level": "Nível %s",

@@ -5,6 +5,8 @@
 namespace platform {
 
 static constexpr int END_SIGNATURE = 0x06054B50, ENTRY_SIGNATURE = 0x02014B50, LOCAL_SIGNATURE = 0x04034B50;
+/** The largest file that is read, in bytes. A few compressed bytes can become a file that fills the memory. */
+static constexpr int MAX_SIZE = 64 << 20;
 
 int ZipFile::readShort(int position) { return bytes[position] | bytes[position + 1] << 8; }
 int ZipFile::readInt(int position) { return static_cast<int>(static_cast<unsigned>(readShort(position)) | static_cast<unsigned>(readShort(position + 2)) << 16); }
@@ -38,6 +40,7 @@ List<ZipEntry*>* ZipFile::entries() { return new ArrayList<ZipEntry*>(static_cas
 ByteStream* ZipFile::getInputStream(ZipEntry* entry) {
 	try {
 		if (readInt(entry->offset) != LOCAL_SIGNATURE || entry->size < 0 || entry->compressedSize < 0) throw new IOException(entry->name + u" is damaged"_s);
+		if (entry->size > MAX_SIZE) throw new IOException(entry->name + u" is too large"_s);
 		int start = entry->offset + 30 + readShort(entry->offset + 26) + readShort(entry->offset + 28);
 		if (start > bytes.length - entry->compressedSize) throw new IOException(entry->name + u" is damaged"_s);
 		if (entry->method == 0) return new ByteStream(Arrays::copyOfRange(bytes, start, start + entry->compressedSize));

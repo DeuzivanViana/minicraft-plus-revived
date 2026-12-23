@@ -90,7 +90,7 @@ void FileHandler::deleteFolder(File* top) {
 	if (top == nullptr) {
 		return;
 	}
-	if (top->isDirectory()) {
+	if (top->isDirectory() && !top->isLink()) { // The content of a link belongs to another place.
 		Array<File*> subfiles = top->listFiles();
 		if (subfiles != nullptr) {
 			for (File* subfile : subfiles) {

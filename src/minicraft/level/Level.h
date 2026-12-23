@@ -44,6 +44,7 @@ public:
 
 private:
 	Level* parentLevel = nullptr; // reference to parent level
+	Level* childLevel = nullptr;  // The level below
 
 public:
 	Array<TreeTile::TreeType*> treeTypes; // An array of tree types
@@ -110,8 +111,10 @@ private:
 	static constexpr int64_t MAX_LINK_TIME = 3000000;
 	/** Returns whether the chunks that the links of this one can change are generated. The center is the chunk of the player. */
 	bool canLinkChunk(int x, int y, int centerX, int centerY);
-	/** Joins the stairs of a chunk with the ones of the level above. */
+	/** Joins the stairs of a chunk with the ones of the level above, and completes it. */
 	void linkChunk(int x, int y);
+	/** Joins the stairs of a chunk with the ones of the level above. The surroundings of existing stairs only change with `isNew`. */
+	void linkStairs(int x, int y, bool isNew);
 
 public:
 	void tick(bool fullTick);

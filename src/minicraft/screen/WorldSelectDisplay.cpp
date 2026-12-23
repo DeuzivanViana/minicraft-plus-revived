@@ -296,16 +296,7 @@ void WorldSelectDisplay::tick(InputHandler* input) {
 		ArrayList<PopupDisplay::PopupActionCallback*>* callbacks = new ArrayList<PopupDisplay::PopupActionCallback*>();
 		callbacks->add(new PopupDisplay::PopupActionCallback(
 			u"select"_s, lambda<PopupDisplay::PopupActionCallback::ActionCallback>([=, this](Menu* popup) -> bool {
-				// The location of the world folder on the disk.
-				File* world = new File(worldsDir + worldNames->get(menus[0]->getSelection()));
-
-				// Do the action.
-				Logging::GAMEHANDLER->debug(box(u"Deleting world: "_s + world));
-				Array<File*> list = world->listFiles();
-				for (File* file : list) {
-					file->remove();
-				}
-				world->remove();
+				deleteWorld(worldNames->get(menus[0]->getSelection()));
 
 				Sound::play(u"confirm"_s);
 				updateWorlds();
@@ -409,6 +400,13 @@ void WorldSelectDisplay::updateWorlds() {
 			}
 		}
 	}
+}
+
+void WorldSelectDisplay::deleteWorld(String name) {
+	File* world = new File(worldsDir + name);
+	Logging::GAMEHANDLER->debug(box(u"Deleting world: "_s + world));
+	SaveWriter::waitUntilIdle();
+	FileHandler::deleteFolder(world);
 }
 
 String WorldSelectDisplay::getWorldName() {

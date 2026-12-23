@@ -37,6 +37,7 @@ public:
 
 	bool exists();
 	bool isDirectory();
+	bool isLink();
 	bool mkdir();
 	bool mkdirs();
 	bool remove();

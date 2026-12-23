@@ -298,6 +298,7 @@
   "minicraft.displays.key_input.title": "Controls",
   "minicraft.displays.language_settings.title": "Language...",
   "minicraft.displays.loading.message.dungeon_regeneration": "Regenerating B4",
+  "minicraft.displays.loading.damaged_world_popup.display": "This world could not be loaded.\nIts files are damaged or missing.\nNothing was changed.",
   "minicraft.displays.loading.message.entities": "Entities",
   "minicraft.displays.loading.message.generating": "Generating",
   "minicraft.displays.loading.message.level": "Level %s",

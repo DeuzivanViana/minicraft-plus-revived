@@ -131,6 +131,9 @@ Level::Level(int w, int h, int64_t seed, int level, Level* parentLevel, bool mak
 	this->h = h;
 	this->seed = seed;
 	this->parentLevel = parentLevel;
+	if (parentLevel != nullptr) {
+		parentLevel->childLevel = this;
+	}
 	random = new Random(seed);
 	Array<Array<int16_t>> maps; // Multidimensional array (an array within a array), used for the map
 
@@ -564,31 +567,43 @@ bool Level::canLinkChunk(int x, int y, int centerX, int centerY) {
 
 void Level::linkChunk(int x, int y) {
 	if (parentLevel != nullptr) {
-		int S = ChunkManager::CHUNK_SIZE;
-		Tile* stairsUp = Tiles::get(u"Stairs Up"_s);
-		Tile* stairsDown = Tiles::get(u"Stairs Down"_s);
-		for (int i = x * S; i < x * S + S; i++) {
-			for (int j = y * S; j < y * S + S; j++) {
-				if (parentLevel->getTile(i, j) == stairsDown) {   // If the tile in the level above the current one is a stairs down then...
-					if (depth == -4) {                            /// Make the obsidian wall formation around the stair in the dungeon level
-						Structure::dungeonGate->draw(this, i, j); // Te gate should not intersect with the boss room.
-						Structure::dungeonBossRoom->draw(this, w / 2, h / 2); // Generating the boss room at the center.
-					} else if (depth == 0) {                                  // Surface
-						Logging::WORLD->trace(box(u"Setting tiles around "_s + i + u","_s + j + u" to hard rock"_s));
-						setAreaTiles(i, j, 1, Tiles::get(u"Hard Rock"_s), 0); // surround the sky stairs with hard rock
-					} else {
-						// Any other level, the up-stairs should have dirt on all sides.
-						setAreaTiles(i, j, 1, Tiles::get(u"dirt"_s), 0);
-					}
+		linkStairs(x, y, true);
+	}
+	// Normally the lower chunk made this one. In a world that was loaded, it can be alone.
+	if (childLevel != nullptr && childLevel->chunkManager->getChunkStage(x, y) == ChunkManager::CHUNK_STAGE_DONE) {
+		childLevel->linkStairs(x, y, false);
+	}
+	chunkManager->setChunkStage(x, y, ChunkManager::CHUNK_STAGE_DONE);
+}
 
-					setTile(i, j, stairsUp); // Set a stairs up tile in the same position on the current level
-				} else if (getTile(i, j) == stairsUp) {
-					parentLevel->setTile(i, j, stairsDown);
+void Level::linkStairs(int x, int y, bool isNew) {
+	int S = ChunkManager::CHUNK_SIZE;
+	Tile* stairsUp = Tiles::get(u"Stairs Up"_s);
+	Tile* stairsDown = Tiles::get(u"Stairs Down"_s);
+	for (int i = x * S; i < x * S + S; i++) {
+		for (int j = y * S; j < y * S + S; j++) {
+			bool isUp = getTile(i, j) == stairsUp;
+			if (parentLevel->getTile(i, j) == stairsDown) { // If the tile in the level above the current one is a stairs down then...
+				if (isUp && !isNew) {
+					continue;
 				}
+				if (depth == -4) {                            /// Make the obsidian wall formation around the stair in the dungeon level
+					Structure::dungeonGate->draw(this, i, j); // Te gate should not intersect with the boss room.
+					Structure::dungeonBossRoom->draw(this, w / 2, h / 2); // Generating the boss room at the center.
+				} else if (depth == 0) {                                  // Surface
+					Logging::WORLD->trace(box(u"Setting tiles around "_s + i + u","_s + j + u" to hard rock"_s));
+					setAreaTiles(i, j, 1, Tiles::get(u"Hard Rock"_s), 0); // surround the sky stairs with hard rock
+				} else {
+					// Any other level, the up-stairs should have dirt on all sides.
+					setAreaTiles(i, j, 1, Tiles::get(u"dirt"_s), 0);
+				}
+
+				setTile(i, j, stairsUp); // Set a stairs up tile in the same position on the current level
+			} else if (isUp) {
+				parentLevel->setTile(i, j, stairsDown);
 			}
 		}
 	}
-	chunkManager->setChunkStage(x, y, ChunkManager::CHUNK_STAGE_DONE);
 }
 
 bool Level::entityNearPlayer(Entity* entity) {

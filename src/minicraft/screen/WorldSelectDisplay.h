@@ -27,6 +27,8 @@ public:
 	void tick(InputHandler* input) override;
 	void render(Screen* screen) override;
 	static void updateWorlds();
+	/** Deletes the folder of a world. */
+	static void deleteWorld(String name);
 	static String getWorldName();
 	static void setWorldName(String world, bool loaded);
 	static bool hasLoadedWorld();

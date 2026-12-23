@@ -1050,9 +1050,16 @@ void Load::loadWorld(String filename) {
 	}
 }
 
+/** Makes the level join the stairs of the chunk of the tile again. */
+static void markForStairs(Level* level, Point* tile) {
+	level->chunkManager->setChunkStage(Math::floorDiv(tile->x, ChunkManager::CHUNK_SIZE), Math::floorDiv(tile->y, ChunkManager::CHUNK_SIZE),
+		ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS);
+}
+
 void Load::loadWorldInf(String filename) {
 	loadFromFile(location + u"/Game"_s + extension, extradata);
 	int64_t seed = Long::parseLong(extradata->get(1));
+	Random* random = new Random(seed); // Gives each level the seed with which it was created, see `World::initWorld`.
 	for (int l = World::maxLevelDepth; l >= World::minLevelDepth; l--) {
 		LoadingDisplay::setMessage(Level::getDepthString(l), false);
 		int lvlidx = World::lvlIdx(l);
@@ -1066,13 +1073,16 @@ void Load::loadWorldInf(String filename) {
 		ChunkManager* map = new ChunkManager();
 		Level* parent = Game::levels[World::lvlIdx(l + 1)];
 		Game::levels[lvlidx] =
-			new Level(unbox<int>(Settings::get(u"size"_s)), unbox<int>(Settings::get(u"size"_s)), seed, l, parent, false);
+			new Level(unbox<int>(Settings::get(u"size"_s)), unbox<int>(Settings::get(u"size"_s)), random->nextLong(), l, parent, false);
 
 		Level* curLevel = Game::levels[lvlidx];
 		curLevel->chunkManager = map;
 		for (Point* c : *chunks) {
 			loadFromFile(location + filename + lvlidx + u"/t."_s + c->x + u"."_s + c->y + extension, data);
 			loadFromFile(location + filename + lvlidx + u"/d."_s + c->x + u"."_s + c->y + extension, extradata);
+			if (Math::min(data->size(), extradata->size()) < ChunkManager::CHUNK_SIZE * ChunkManager::CHUNK_SIZE) {
+				throw new RuntimeException(u"The files of the chunk "_s + c->x + u", "_s + c->y + u" of the level "_s + l + u" are damaged"_s);
+			}
 			for (int x = 0; x < ChunkManager::CHUNK_SIZE; x++) {
 				for (int y = 0; y < ChunkManager::CHUNK_SIZE; y++) {
 					int tileidx =
@@ -1100,15 +1110,13 @@ void Load::loadWorldInf(String filename) {
 		/// confirm that there are stairs in all the places that should have stairs.
 		// if there isn't, mark the chunk as needing stairs
 		for (Point* p : *parent->getMatchingTiles(Tiles::get(u"Stairs Down"_s))) {
-			if (curLevel->getTile(p->x, p->y) != Tiles::get(u"Stairs Up"_s)) {
-				curLevel->chunkManager->setChunkStage(
-					p->x / ChunkManager::CHUNK_SIZE, p->y / ChunkManager::CHUNK_SIZE, ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS);
+			if (curLevel->isGenerated(p->x, p->y) && curLevel->getTile(p->x, p->y) != Tiles::get(u"Stairs Up"_s)) {
+				markForStairs(curLevel, p);
 			}
 		}
 		for (Point* p : *curLevel->getMatchingTiles(Tiles::get(u"Stairs Up"_s))) {
-			if (parent->getTile(p->x, p->y) != Tiles::get(u"Stairs Down"_s)) {
-				parent->chunkManager->setChunkStage(
-					p->x / ChunkManager::CHUNK_SIZE, p->y / ChunkManager::CHUNK_SIZE, ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS);
+			if (parent->isGenerated(p->x, p->y) && parent->getTile(p->x, p->y) != Tiles::get(u"Stairs Down"_s)) {
+				markForStairs(parent, p);
 			}
 		}
 	}

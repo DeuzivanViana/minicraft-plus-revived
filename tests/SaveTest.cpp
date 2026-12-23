@@ -124,7 +124,7 @@ TEST(loaded_world_is_equal_and_unchanged) {
 	CHECK_EQUAL(Game::player->x, 200);
 	for (Level* level : Game::levels) {
 		CHECK(!level->chunkManager->getChunk(-1, 0)->changed);
-		CHECK_EQUAL(level->chunkManager->getChunkStage(-1, 0), int(ChunkManager::CHUNK_STAGE_DONE));
+		CHECK(level->chunkManager->getChunkStage(-1, 0) != ChunkManager::CHUNK_STAGE_NONE);
 	}
 	for (Level* level : Game::levels)
 		for (int x = -1; x <= 0; x++)
@@ -176,7 +176,7 @@ TEST(interrupted_save_keeps_world_loadable) {
 
 		test::loadWorld(u"interrupted"_s);
 		CHECK(Game::player->x == 200 || Game::player->x == 480);
-		for (Level* level : Game::levels) CHECK_EQUAL(level->chunkManager->getChunkStage(-1, 0), int(ChunkManager::CHUNK_STAGE_DONE));
+		for (Level* level : Game::levels) CHECK(level->chunkManager->getChunkStage(-1, 0) != ChunkManager::CHUNK_STAGE_NONE);
 	}
 }
 

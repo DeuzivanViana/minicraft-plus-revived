@@ -31,10 +31,8 @@ public:
 	static String getSystemGameDir();
 	static String getLocalGameDir();
 
-private:
+	/** Deletes a folder with everything in it. */
 	static void deleteFolder(File* top);
-
-public:
 	static void copyFolderContents(Path* origFolder, Path* newFolder, int ifExisting, bool deleteOriginal);
 
 private:

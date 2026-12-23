@@ -5,10 +5,17 @@ namespace runtime {
 namespace {
 
 class Parser {
+	/** The limit of the original library. It keeps a file from filling the stack. */
+	static constexpr int MAX_DEPTH = 512;
+
 	const String& text;
 	int position = 0;
+	int depth = 0;
 
 	[[noreturn]] void fail(const String& message) { throw new JSONException(message + u" at "_s + position); }
+	void enter() {
+		if (++depth > MAX_DEPTH) fail(u"Too many levels"_s);
+	}
 	char16_t peek() {
 		while (position < text.length() && Character::isWhitespace(text.charAt(position))) position++;
 		return position < text.length() ? text.charAt(position) : u'\0';
@@ -36,7 +43,11 @@ class Parser {
 					case u'r': c = u'\r'; break;
 					case u'u':
 						if (position + 4 > text.length()) fail(u"Illegal escape"_s);
-						c = static_cast<char16_t>(Integer::parseInt(text.substring(position, position + 4), 16));
+						try {
+							c = static_cast<char16_t>(Integer::parseInt(text.substring(position, position + 4), 16));
+						} catch (NumberFormatException*) {
+							fail(u"Illegal escape"_s);
+						}
 						position += 4;
 						break;
 					case u'"': case u'\'': case u'\\': case u'/': break;
@@ -85,6 +96,7 @@ public:
 		}
 	}
 	void readObject(JSONObject* object) {
+		enter();
 		expect(u'{');
 		while (peek() != u'}') {
 			String key = readString();
@@ -94,14 +106,17 @@ public:
 			if (peek() != u'}') expect(u',');
 		}
 		position++;
+		depth--;
 	}
 	void readArray(JSONArray* array) {
+		enter();
 		expect(u'[');
 		while (peek() != u']') {
 			array->put(readValue());
 			if (peek() != u']') expect(u',');
 		}
 		position++;
+		depth--;
 	}
 };
 

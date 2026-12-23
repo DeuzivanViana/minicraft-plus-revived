@@ -68,6 +68,10 @@ bool File::isDirectory() {
 	std::error_code error;
 	return fs::is_directory(native(path), error);
 }
+bool File::isLink() {
+	std::error_code error;
+	return fs::is_symlink(native(path), error);
+}
 bool File::mkdir() {
 	std::error_code error;
 	return fs::create_directory(native(path), error);

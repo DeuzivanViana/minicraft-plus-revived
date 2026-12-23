@@ -116,7 +116,7 @@ void TutorialDisplayHandler::refreshAll() {
 		Settings::set(u"tutorials"_s, box(false));
 	} else {
 		ArrayList<TutorialElement*>* revertedElements = new ArrayList<TutorialElement*>(tutorialElements);
-		Collections::reverse(genericCast<List<Object*>>(revertedElements));
+		Collections::reverse(revertedElements);
 		TutorialElement* completed =
 			revertedElements->stream()
 				->filter(lambda<Predicate<TutorialElement*>>([=](TutorialElement* arg) -> bool { return arg->isCompleted(); }))

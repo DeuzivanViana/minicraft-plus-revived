@@ -319,7 +319,7 @@ ResourcePackDisplay::ResourcePack* ResourcePackDisplay::findPackByURL(Path* url)
 
 void ResourcePackDisplay::refreshResourcePacks(List<Path*>* urls) {
 	// Reverse from entry-order (default last) to priority order (default first)
-	Collections::reverse(genericCast<List<Object*>>(resourcePacks));
+	Collections::reverse(resourcePacks);
 
 	Logging::RESOURCEHANDLER_RESOURCEPACK->debug(box(u"Refreshing from "_s + urls));
 	for (Path* url : *urls) {
@@ -340,7 +340,7 @@ void ResourcePackDisplay::refreshResourcePacks(List<Path*>* urls) {
 	}
 
 	// Reverse from priority-order (default first) to entry order (default last)
-	Collections::reverse(genericCast<List<Object*>>(resourcePacks));
+	Collections::reverse(resourcePacks);
 }
 
 void ResourcePackDisplay::releaseUnloadedPacks() {
@@ -375,7 +375,7 @@ ArrayList<String>* ResourcePackDisplay::getLoadedPacks() {
 void ResourcePackDisplay::reloadResources() {
 	ArrayList<ResourcePackDisplay::ResourcePack*>* loadQuery = new ArrayList<ResourcePackDisplay::ResourcePack*>();
 	loadQuery->addAll(resourcePacks);
-	Collections::reverse(genericCast<List<Object*>>(loadQuery));
+	Collections::reverse(loadQuery);
 
 	// Clear all previously loaded resources.
 	Renderer::spriteLinker->resetSprites();
