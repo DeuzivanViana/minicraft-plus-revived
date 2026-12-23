@@ -460,7 +460,9 @@ void Level::tick(bool fullTick) {
 				i++) { // remain using tick rate based on W and H, TODO: add tickrate constant (or variable) when removing w and h, currently tick 10 tiles in surrounding chunks
 				int xt = (random->nextInt(ChunkManager::CHUNK_SIZE * 2) - ChunkManager::CHUNK_SIZE) + player->x >> 4;
 				int yt = (random->nextInt(ChunkManager::CHUNK_SIZE * 2) - ChunkManager::CHUNK_SIZE) + player->y >> 4;
-				getTile(xt, yt)->tick(this, xt, yt);
+				if (isGenerated(xt, yt)) {
+					getTile(xt, yt)->tick(this, xt, yt);
+				}
 			}
 		}
 
@@ -526,6 +528,11 @@ void Level::loadChunksAround(int tileX, int tileY) {
 			}
 		}
 	}
+}
+
+bool Level::isGenerated(int tileX, int tileY) {
+	return chunkManager->getChunkStage(Math::floorDiv(tileX, ChunkManager::CHUNK_SIZE), Math::floorDiv(tileY, ChunkManager::CHUNK_SIZE))
+		== ChunkManager::CHUNK_STAGE_DONE;
 }
 
 bool Level::isAreaReady(int tileX, int tileY) {
@@ -809,6 +816,9 @@ void Level::trySpawn() {
 			int rnd = random->nextInt(100);
 			int nx = (random->nextInt(ChunkManager::CHUNK_SIZE * 2) - ChunkManager::CHUNK_SIZE) * 16 + player->x;
 			int ny = (random->nextInt(ChunkManager::CHUNK_SIZE * 2) - ChunkManager::CHUNK_SIZE) * 16 + player->y;
+			if (!isGenerated(nx >> 4, ny >> 4)) {
+				continue;
+			}
 
 			//System.out.println("trySpawn on level " + depth + " of lvl " + lvl + " mob w/ rand " + rnd + " at tile " + nx + "," + ny);
 

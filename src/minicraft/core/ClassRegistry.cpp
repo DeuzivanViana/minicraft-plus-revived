@@ -181,6 +181,7 @@
 #include "minicraft/screen/ItemListMenu.h"
 #include "minicraft/screen/KeyInputDisplay.h"
 #include "minicraft/screen/LanguageSettingsDisplay.h"
+#include "minicraft/screen/ChunkWaitDisplay.h"
 #include "minicraft/screen/LevelTransitionDisplay.h"
 #include "minicraft/screen/LoadingDisplay.h"
 #include "minicraft/screen/Menu.h"
@@ -473,6 +474,7 @@ void registerClasses() {
 	Class::add<ItemListMenu, Menu>(u"minicraft.screen.ItemListMenu"_s, nullptr, nullptr);
 	Class::add<KeyInputDisplay, Display>(u"minicraft.screen.KeyInputDisplay"_s, nullptr, nullptr);
 	Class::add<LanguageSettingsDisplay, Display>(u"minicraft.screen.LanguageSettingsDisplay"_s, nullptr, nullptr);
+	Class::add<ChunkWaitDisplay, Display>(u"minicraft.screen.ChunkWaitDisplay"_s, nullptr, nullptr);
 	Class::add<LevelTransitionDisplay, Display>(u"minicraft.screen.LevelTransitionDisplay"_s, nullptr, nullptr);
 	Class::add<LoadingDisplay, Display>(u"minicraft.screen.LoadingDisplay"_s, nullptr, nullptr);
 	Class::add<Menu, void>(u"minicraft.screen.Menu"_s, nullptr, nullptr);

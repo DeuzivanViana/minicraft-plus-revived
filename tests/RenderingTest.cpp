@@ -5,6 +5,7 @@
 #include "minicraft/level/ChunkManager.h"
 #include "minicraft/level/Level.h"
 #include "minicraft/level/LevelGen.h"
+#include "minicraft/level/tile/Tile.h"
 #include "platform/Platform.h"
 
 using namespace minicraft;
@@ -14,6 +15,8 @@ TEST(rendering_matches_reference) {
 	LevelGen::fixedTileSeed = Long(int64_t(99));
 	LevelGen::generateChunk(new ChunkManager(), 0, 0, LevelGen::SURFACE_LEVEL, 7); // Sets the noise that chooses the trees.
 	Updater::tickCount = 0;
+	Updater::pastDay1 = true;
+	Tile::tickCount = 0;
 	for (int depth = LevelGen::DUNGEON_LEVEL; depth <= LevelGen::SKY_LEVEL; depth++) {
 		auto* level = new Level(128, 128, int64_t(7), depth, nullptr, false);
 		for (int x = 0; x < 2; x++)

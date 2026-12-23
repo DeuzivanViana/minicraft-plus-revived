@@ -14,6 +14,7 @@
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/screen/Display.h"
+#include "minicraft/screen/ChunkWaitDisplay.h"
 #include "minicraft/screen/EndGameDisplay.h"
 #include "minicraft/screen/LevelTransitionDisplay.h"
 #include "minicraft/screen/PlayerDeathDisplay.h"
@@ -54,6 +55,10 @@ void Updater::tick() {
 
 	if (input->getMappedKey(u"screenshot"_s)->isClicked()) {
 		screenshot++;
+	}
+
+	if (currentDisplay == nullptr && displayQuery->isEmpty() && ChunkWaitDisplay::isNeeded()) {
+		setDisplay(new ChunkWaitDisplay());
 	}
 
 	if (currentDisplay != displayQuery->peek() && !displayQuery->isEmpty()) {

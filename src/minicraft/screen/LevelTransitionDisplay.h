@@ -13,6 +13,7 @@ class LevelTransitionDisplay : public Display {
 	static constexpr int DURATION = 30;
 	int dir = 0;  // Direction that you are changing levels. (going up or down stairs)
 	int time = 0; // Time it spends on this menu
+	bool waiting = false; // Whether the land of the new level is not generated yet
 	SpriteLinker::LinkedSprite* hudSheet = nullptr;
 
 public:

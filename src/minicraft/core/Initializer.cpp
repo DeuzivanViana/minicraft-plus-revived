@@ -58,6 +58,8 @@ void Initializer::run() {
 	int ticks = 0;
 	int64_t lastTimer1 = System::currentTimeMillis();
 
+	constexpr double MAX_DELAY = 0.5; // In seconds
+
 	while (running) {
 		platform::Window::pollEvents();
 		platform::Timer::pollAll();
@@ -69,6 +71,7 @@ void Initializer::run() {
 		}
 		unprocessed += (now - lastTick) / nsPerTick; // Figures out the unprocessed time between now and lastTick.
 		lastTick = now;
+		unprocessed = Math::min(unprocessed, MAX_DELAY * 1E9 / nsPerTick); // The game does not run fast to catch up after a long stop.
 		while (unprocessed >= 1) { // If there is unprocessed time, then tick.
 			unprocessed--;
 			if (!ModLoader::beforeTick())

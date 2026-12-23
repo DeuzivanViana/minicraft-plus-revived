@@ -116,6 +116,8 @@ private:
 public:
 	void tick(bool fullTick);
 	void loadChunksAround(int tileX, int tileY);
+	/** Returns whether the chunk of the tile is complete. */
+	bool isGenerated(int tileX, int tileY);
 	/** Returns whether everything that the screen can show around a tile is generated. */
 	bool isAreaReady(int tileX, int tileY);
 	bool entityNearPlayer(Entity* entity);
