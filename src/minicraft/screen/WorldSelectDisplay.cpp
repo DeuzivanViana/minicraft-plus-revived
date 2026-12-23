@@ -43,6 +43,7 @@
 #include "minicraft/saveload/LegacyLoad.h"
 #include "minicraft/saveload/Load.h"
 #include "minicraft/saveload/Save.h"
+#include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/saveload/Version.h"
 #include "minicraft/screen/AchievementsDisplay.h"
 #include "minicraft/screen/Display.h"
@@ -145,6 +146,7 @@ void WorldSelectDisplay::init(Display* parent) {
 	loadedWorld = true;
 
 	// Update world list
+	SaveWriter::waitUntilIdle();
 	updateWorlds();
 	updateEntries();
 }

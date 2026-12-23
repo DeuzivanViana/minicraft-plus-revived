@@ -420,6 +420,7 @@
   "minicraft.notification.spawn_on_boss_tile": "Can only be summoned in the Boss Room",
   "minicraft.notification.tutorials_completed": "Tutorials are completed.",
   "minicraft.notification.world_saved": "World Saved!",
+  "minicraft.notification.save_failed": "The world could not be saved!",
   "minicraft.notification.wrong_level_dungeon": "Can only be summoned on the dungeon level",
   "minicraft.notification.wrong_level_sky": "Can only be summoned on the sky level",
   "minicraft.notifications.statue_tapped": "You hear echoed whispers...",

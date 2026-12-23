@@ -68,7 +68,7 @@ void LoadingDisplay::onExit() {
 		msg = u"minicraft.displays.loading.message.saving"_s;
 		progressType = u"minicraft.displays.loading.message.world"_s;
 		localizeProgressType = true;
-		new Save(WorldSelectDisplay::getWorldName());
+		new Save(WorldSelectDisplay::getWorldName(), false);
 		Game::notifications->clear();
 	}
 }

@@ -13,6 +13,7 @@
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/saveload/Save.h"
+#include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/ChunkWaitDisplay.h"
 #include "minicraft/screen/EndGameDisplay.h"
@@ -48,6 +49,8 @@ void Updater::updateFullscreen() {
 }
 
 void Updater::tick() {
+	SaveWriter::poll();
+
 	if (input->getMappedKey(u"FULLSCREEN"_s)->isClicked()) {
 		FULLSCREEN = !FULLSCREEN;
 		Updater::updateFullscreen();

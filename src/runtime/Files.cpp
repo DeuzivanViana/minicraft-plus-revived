@@ -125,6 +125,12 @@ void Files::move(Path* from, Path* to) {
 	check(error, from);
 }
 
+void Files::replace(const String& path, const String& content) {
+	String temporary = path + TEMPORARY_EXTENSION;
+	writeTextFile(temporary, content);
+	move(Path::get(temporary), Path::get(path));
+}
+
 // Text
 
 String readTextFile(const String& path) {
@@ -145,9 +151,10 @@ String BufferedReader::readLine() {
 }
 
 FileWriter::FileWriter(const String& path) : path(path), text(new StringBuilder()) { flush(); }
-void FileWriter::flush() {
+void FileWriter::flush() { writeTextFile(path, text->toString()); }
+void writeTextFile(const String& path, const String& content) {
 	std::ofstream file(native(path), std::ios::binary | std::ios::trunc);
-	std::string bytes = text->toString().toUtf8();
+	std::string bytes = content.toUtf8();
 	file.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
 	file.flush();
 	if (!file) throw new IOException(path + u" (could not be written)"_s);

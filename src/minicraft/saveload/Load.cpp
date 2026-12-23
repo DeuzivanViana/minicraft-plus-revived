@@ -58,6 +58,7 @@
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/network/Network.h"
 #include "minicraft/saveload/LegacyLoad.h"
+#include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/saveload/Version.h"
 #include "minicraft/screen/AchievementsDisplay.h"
@@ -98,6 +99,9 @@ void Load::initClass() {
 Load::Load(String worldname) : Load(worldname, true) {}
 
 Load::Load(String worldname, bool loadGame) {
+	if (loadGame) {
+		SaveWriter::waitUntilIdle();
+	}
 	location = Game::gameDir;
 	worldVer = nullptr;
 
@@ -1083,6 +1087,7 @@ void Load::loadWorldInf(String filename) {
 				}
 			}
 			map->setChunkStage(c->x, c->y, ChunkManager::CHUNK_STAGE_DONE);
+			map->getChunk(c->x, c->y)->changed = worldVer->compareTo(Game::VERSION) != 0; // The names of the tiles can change between versions.
 		}
 
 		if (Logging::logLevel) {

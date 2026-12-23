@@ -299,6 +299,7 @@
   "minicraft.notification.quest_completed": "Missão completada",
   "minicraft.notification.quest_unlocked": "Missão desbloqueada",
   "minicraft.notification.world_saved": "O mundo foi salvo!",
+  "minicraft.notification.save_failed": "O mundo não pôde ser salvo!",
   "minicraft.quest.farming.crafting_hoe": "Criar uma enxada",
   "minicraft.quest.farming.getting_wheat": "Recolher trigo",
   "minicraft.quest.iron_equipments.getting_more_iron": "Rico em ferro",

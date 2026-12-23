@@ -54,14 +54,21 @@ public:
 
 class Files {
 public:
+	/** Added to the name of a file while it is written. */
+	static constexpr String TEMPORARY_EXTENSION = u".tmp"_s;
+
 	static bool exists(Path* path) { return path->toFile()->exists(); }
 	static bool isDirectory(Path* path) { return path->toFile()->isDirectory(); }
 	static void copy(Path* from, Path* to);
 	static void move(Path* from, Path* to);
+	/** Replaces a file at once, so that a stopped write leaves the old one. */
+	static void replace(const String& path, const String& content);
 };
 
 /** Reads a whole UTF-8 text file. */
 String readTextFile(const String& path);
+
+void writeTextFile(const String& path, const String& content);
 
 class FileReader : public Object {
 public:

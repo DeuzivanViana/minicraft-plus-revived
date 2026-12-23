@@ -1,7 +1,6 @@
 #include "minicraft/saveload/Save.h"
 
 #include "minicraft/core/Game.h"
-#include "minicraft/core/Renderer.h"
 #include "minicraft/core/Updater.h"
 #include "minicraft/core/World.h"
 #include "minicraft/core/io/InputHandler.h"
@@ -40,7 +39,9 @@
 #include "minicraft/level/ChunkManager.h"
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/Tile.h"
+#include "minicraft/level/tile/Tiles.h"
 #include "minicraft/saveload/Load.h"
+#include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/saveload/Version.h"
 #include "minicraft/screen/AchievementsDisplay.h"
 #include "minicraft/screen/CraftingDisplay.h"
@@ -85,16 +86,16 @@ Save::Save(File* worldFolder) {
 	folder->mkdirs();
 }
 
-Save::Save(String worldname) : Save(new File(Game::gameDir + u"/saves/"_s + worldname + u"/"_s)) {
+Save::Save(String worldname, bool notify) : Save(new File(Game::gameDir + u"/saves/"_s + worldname + u"/"_s)) {
+	batch = new SaveBatch(worldname, notify);
 	writeGame(u"Game"_s);
 	writeWorld(u"Level"_s);
 	writePlayer(u"Player"_s, Game::player);
 	writeInventory(u"Inventory"_s, Game::player);
 	writeEntities(u"Entities"_s);
 
-	WorldSelectDisplay::updateWorlds();
+	SaveWriter::submit(batch);
 
-	Updater::notifyAll(u"minicraft.notification.world_saved"_s);
 	Updater::asTick = 0;
 	Updater::saving = false;
 }
@@ -157,56 +158,47 @@ Save::Save(Player* player, bool writePlayer) : Save(new File(Game::gameDir + u"/
 	}
 }
 
-void Save::writeFile(String filename, Array<String> lines) {
-	{
-		BufferedWriter* br = new BufferedWriter(new FileWriter(filename));
-		Finally closebr([&]() { br->close(); });
-		br->write(String::join(System::lineSeparator(), lines));
+String Save::join(String filename, List<String>* values) {
+	StringBuilder* text = new StringBuilder();
+	for (String value : *values) {
+		text->append(value)->append(u","_s);
 	}
+	if (filename.contains(u"Level5"_s) && !values->isEmpty()) {
+		text->append(u","_s);
+	}
+	return text->toString();
 }
 
 void Save::writeToFile(String filename, List<String>* savedata) {
-	try {
-		writeToFile(filename, savedata->toArray(newArray<String>(0)), true);
-	} catch (IOException* ex) {
-		(void)ex;
-		ex->printStackTrace();
+	String text = join(filename, savedata);
+	if (batch != nullptr) {
+		batch->add(filename, text);
+	} else {
+		try {
+			Files::replace(filename, text);
+		} catch (IOException* ex) {
+			ex->printStackTrace();
+		}
 	}
 
 	data->clear();
-
-	LoadingDisplay::progress(7);
-	if (LoadingDisplay::getPercentage() > 100) {
-		LoadingDisplay::setPercentage(100);
-	}
-
-	Renderer::render(); // AH HA!!! HERE'S AN IMPORTANT STATEMENT!!!!
 }
 
-void Save::writeToFile(String filename, Array<String> savedata, bool isWorldSave) {
-	{
-		BufferedWriter* bufferedWriter = new BufferedWriter(new FileWriter(filename));
-		Finally closebufferedWriter([&]() { bufferedWriter->close(); });
-		for (int i = 0; i < savedata.length; i++) {
-			bufferedWriter->write(savedata[i]);
-			if (isWorldSave) {
-				bufferedWriter->write(u","_s);
-				if (filename.contains(u"Level5"_s) && i == savedata.length - 1) {
-					bufferedWriter->write(u","_s);
-				}
-			} else {
-				bufferedWriter->write(u"\n"_s);
-			}
+void Save::writeJSON(String filename, String json) {
+	if (batch != nullptr) {
+		batch->add(location + filename, json);
+	} else {
+		try {
+			writeJSONToFile(location + filename, json);
+		} catch (IOException* e) {
+			e->printStackTrace();
+			Logging::SAVELOAD->error(box(u"Unable to write "_s + filename + u"."_s));
 		}
 	}
 }
 
 void Save::writeJSONToFile(String filename, String json) {
-	{
-		BufferedWriter* bufferedWriter = new BufferedWriter(new FileWriter(filename));
-		Finally closebufferedWriter([&]() { bufferedWriter->close(); });
-		bufferedWriter->write(json);
-	}
+	Files::replace(filename, json);
 }
 
 void Save::writeGame(String filename) {
@@ -243,12 +235,7 @@ void Save::writePrefs() {
 	json->put(u"hwa"_s, box(String::valueOf(Settings::get(u"hwa"_s))));
 
 	// Save json
-	try {
-		writeJSONToFile(location + u"Preferences.json"_s, json->toString(indent));
-	} catch (IOException* e) {
-		(void)e;
-		e->printStackTrace();
-	}
+	writeJSON(u"Preferences.json"_s, json->toString(indent));
 }
 
 void Save::writeUnlocks() {
@@ -265,12 +252,7 @@ void Save::writeUnlocks() {
 
 	json->put(u"unlockedAchievements"_s, new JSONArray(box(AchievementsDisplay::getUnlockedAchievements())));
 
-	try {
-		writeJSONToFile(location + u"Unlocks.json"_s, json->toString(indent));
-	} catch (IOException* e) {
-		(void)e;
-		e->printStackTrace();
-	}
+	writeJSON(u"Unlocks.json"_s, json->toString(indent));
 }
 
 void Save::writeWorld(String filename) {
@@ -289,7 +271,6 @@ void Save::writeWorld(String filename) {
 		}
 
 		writeToFile(location + filename + l + extension, data);*/
-		(new File(location + filename + l))->mkdir();
 		List<String>* index = new ArrayList<String>();
 		ChunkManager* c = Game::levels[l]->chunkManager;
 		for (Point* p : *c->getAllChunks()) {
@@ -298,17 +279,10 @@ void Save::writeWorld(String filename) {
 			}
 			index->add(String::valueOf(p->x));
 			index->add(String::valueOf(p->y));
-			List<String>* tiles = new ArrayList<String>();
-			for (int x = 0; x < ChunkManager::CHUNK_SIZE; x++) {
-				for (int y = 0; y < ChunkManager::CHUNK_SIZE; y++) {
-					int tX = x + p->x * ChunkManager::CHUNK_SIZE;
-					int tY = y + p->y * ChunkManager::CHUNK_SIZE;
-					tiles->add(String::valueOf(box(Game::levels[l]->getTile(tX, tY)->name)));
-					data->add(String::valueOf(Game::levels[l]->getData(tX, tY)));
-				}
+			ChunkManager::Chunk* chunk = c->getChunk(p->x, p->y);
+			if (chunk->changed) {
+				writeChunk(location + filename + l, chunk);
 			}
-			writeToFile(location + filename + l + u"/d."_s + String::valueOf(p->x) + u"."_s + String::valueOf(p->y) + extension, data);
-			writeToFile(location + filename + l + u"/t."_s + String::valueOf(p->x) + u"."_s + String::valueOf(p->y) + extension, tiles);
 		}
 		writeToFile(location + filename + l + u"/index"_s + extension, index);
 	}
@@ -319,13 +293,7 @@ void Save::writeWorld(String filename) {
 		TutorialDisplayHandler::save(fileObj);
 		AdvancementElement::saveRecipeUnlockingElements(fileObj);
 		QuestsDisplay::save(fileObj);
-		try {
-			writeJSONToFile(location + u"advancements.json"_s, fileObj->toString(4));
-		} catch (IOException* e) {
-			(void)e;
-			e->printStackTrace();
-			Logging::SAVELOAD->error(box(u"Unable to write advancements.json."_s));
-		}
+		writeJSON(u"advancements.json"_s, fileObj->toString(4));
 	}
 
 	{ // Sign Data
@@ -341,14 +309,33 @@ void Save::writeWorld(String filename) {
 						->put(u"lines"_s, value));
 			}));
 		fileObj->put(u"signs"_s, dataObj);
-		try {
-			writeJSONToFile(location + u"signs.json"_s, fileObj->toString(4));
-		} catch (IOException* e) {
-			(void)e;
-			e->printStackTrace();
-			Logging::SAVELOAD->error(box(u"Unable to write signs.json."_s));
-		}
+		writeJSON(u"signs.json"_s, fileObj->toString(4));
 	}
+}
+
+/** Returns a function that makes the text of a chunk: its tiles from top to bottom, and then from left to right. */
+template<class F> static Supplier<String>* chunkText(String path, Array<int16_t> values, F toText) {
+	return lambda<Supplier<String>>([=]() {
+		constexpr int SIZE = ChunkManager::CHUNK_SIZE;
+		List<String>* texts = new ArrayList<String>(SIZE * SIZE);
+		for (int x = 0; x < SIZE; x++) {
+			for (int y = 0; y < SIZE; y++) {
+				texts->add(toText(values[x + y * SIZE]));
+			}
+		}
+		return Save::join(path, texts);
+	});
+}
+
+void Save::writeChunk(String folder, ChunkManager::Chunk* chunk) {
+	String name = str(chunk->x) + u"."_s + chunk->y + extension;
+	String dataPath = folder + u"/d."_s + name;
+	String tilesPath = folder + u"/t."_s + name;
+	// The game goes on while the chunk is written, so the text is made from copies.
+	batch->add(dataPath, chunkText(dataPath, Arrays::copyOf(chunk->data, chunk->data.length), [](int value) { return String::valueOf(value); }));
+	batch->add(tilesPath, chunkText(tilesPath, Arrays::copyOf(chunk->ids, chunk->ids.length), [](int id) { return Tiles::get(id)->name; }));
+	batch->chunks->add(chunk);
+	chunk->changed = false;
 }
 
 void Save::writePlayer(String filename, Player* player) {

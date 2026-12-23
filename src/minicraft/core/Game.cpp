@@ -14,6 +14,7 @@
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/Mod.h"
 #include "minicraft/saveload/Load.h"
+#include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/saveload/Version.h"
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/ResourcePackDisplay.h"
@@ -135,6 +136,7 @@ void Game::main(Array<String> args) {
 	Initializer::launchWindow();
 	// Actually start the game.
 	Initializer::run();
+	SaveWriter::waitUntilIdle();
 
 	Logging::GAMEHANDLER->debug(box(u"Main game loop ended; Terminating application..."_s));
 	System::exit(0);
