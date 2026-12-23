@@ -13,6 +13,13 @@ permissions:
 jobs:
   linux:
     runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        include:
+          - name: minicraft-plus-linux-x86_64
+            dev_mod: OFF
+          - name: minicraft-plus-dev-linux-x86_64
+            dev_mod: ON
     steps:
       - uses: actions/checkout@v4
 
@@ -26,7 +33,7 @@ jobs:
 
       - name: Build
         run: |
-          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DMINICRAFT_DEV_MOD=${{ matrix.dev_mod }}
           cmake --build build
 
       - name: Package
@@ -35,10 +42,10 @@ jobs:
           strip -o minicraft-plus/minicraft-plus build/minicraft-plus
           cp -r data LICENSE Credits.md third_party/README.md minicraft-plus/
           mv minicraft-plus/README.md minicraft-plus/THIRD_PARTY.md
-          tar czf minicraft-plus-linux-x86_64.tar.gz minicraft-plus
+          tar czf ${{ matrix.name }}.tar.gz minicraft-plus
 
       - uses: actions/upload-artifact@v4
         with:
-          name: minicraft-plus-linux-x86_64
-          path: minicraft-plus-linux-x86_64.tar.gz
+          name: ${{ matrix.name }}
+          path: ${{ matrix.name }}.tar.gz
           if-no-files-found: error

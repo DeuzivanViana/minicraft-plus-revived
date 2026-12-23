@@ -8,6 +8,7 @@ static SDL_Window* window = nullptr;
 static SDL_Renderer* renderer = nullptr;
 static SDL_Texture* texture = nullptr;
 static Window::Listener* listener = nullptr;
+static WindowOverlay* overlay = nullptr;
 
 [[noreturn]] static void fail(const String& message) { throw new RuntimeException(message + u": "_s + String::fromUtf8(std::string(SDL_GetError()))); }
 
@@ -45,6 +46,7 @@ static char16_t controlCharacter(SDL_Keycode key) {
 void Window::pollEvents() {
 	SDL_Event event;
 	while (SDL_PollEvent(&event)) {
+		if (overlay && overlay->handleEvent(event)) continue;
 		switch (event.type) {
 			case SDL_EVENT_QUIT: listener->closing(); break;
 			case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: listener->resized(event.window.data1, event.window.data2); break;
@@ -90,8 +92,15 @@ void Window::present(Image* image, int x, int y, int width, int height) {
 	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
 	SDL_RenderClear(renderer);
 	SDL_FRect area { static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), static_cast<float>(height) };
+	if (overlay) overlay->placeGame(area);
 	SDL_RenderTexture(renderer, texture, nullptr, &area);
+	if (overlay) overlay->draw();
 	SDL_RenderPresent(renderer);
+}
+
+void Window::setOverlay(WindowOverlay* newOverlay) {
+	overlay = newOverlay;
+	overlay->attached(window, renderer);
 }
 
 String KeyNames::get(int keyCode) {

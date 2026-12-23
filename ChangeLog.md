@@ -18,6 +18,7 @@ but some sections are changed to compliant this project.
 * Boats
 
 ### Additions
+* Optional developer mod with an in-game editor (`-DMINICRAFT_DEV_MOD=ON`)
 * Ornate wood tiles
 * Dye vat
 * 16 new flowers

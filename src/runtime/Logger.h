@@ -33,8 +33,15 @@ private:
 	static String fill(const String& pattern, const Array<Object*>& arguments);
 };
 
+/** Receives every message that is logged, on the thread that logs it. */
+class LogListener : public Interface {
+public:
+	virtual void logged(TaggedLogger::Level level, const String& tag, const String& message) = 0;
+};
+
 class Logger {
 public:
+	static void setListener(LogListener* listener);
 	static TaggedLogger* tag(const String& tag) { return new TaggedLogger(tag); }
 	static TaggedLogger* tags(const Array<String>&) { return new TaggedLogger(nullptr); }
 };

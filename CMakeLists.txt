@@ -13,6 +13,8 @@ if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 	message(FATAL_ERROR "Please use clang: the same seed creates a different world with other compilers.")
 endif()
 
+option(MINICRAFT_DEV_MOD "Adds the developer editor (mods/dev) to the game" OFF)
+
 include(FetchContent)
 
 # SDL: window, graphics, sound, keyboard and controllers
@@ -38,6 +40,10 @@ target_include_directories(minicraft-plus SYSTEM PRIVATE third_party/stb ${bdwgc
 target_compile_options(minicraft-plus PRIVATE -fwrapv -fno-strict-aliasing -Wall -Wextra -Wno-unused-parameter)
 target_precompile_headers(minicraft-plus PRIVATE src/runtime/Runtime.h)
 target_link_libraries(minicraft-plus PRIVATE SDL3::SDL3-static gc)
+
+if(MINICRAFT_DEV_MOD)
+	add_subdirectory(mods/dev)
+endif()
 
 # The game looks for its files next to the executable.
 add_custom_command(TARGET minicraft-plus POST_BUILD

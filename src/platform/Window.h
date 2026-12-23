@@ -2,7 +2,24 @@
 
 #include "platform/Image.h"
 
+struct SDL_Renderer;
+struct SDL_Window;
+struct SDL_FRect;
+union SDL_Event;
+
 namespace platform {
+
+/** Draws on top of the game, at the full resolution of the window. */
+class WindowOverlay : public Interface {
+public:
+	/** Called once, when the overlay is attached to the window. */
+	virtual void attached(SDL_Window* window, SDL_Renderer* renderer) = 0;
+	/** Returns whether the overlay used the event, which then does not reach the game. */
+	virtual bool handleEvent(const SDL_Event& event) = 0;
+	/** Can change the area of the window in which the game is about to be drawn. */
+	virtual void placeGame(SDL_FRect& area) = 0;
+	virtual void draw() = 0;
+};
 
 /** The main game window. */
 class Window {
@@ -29,6 +46,8 @@ public:
 	static int getRefreshRate();
 	/** Shows an image scaled to the given area. The rest of the window is black. */
 	static void present(Image* image, int x, int y, int width, int height);
+	/** Attaches an overlay to the window, which must have been created. */
+	static void setOverlay(WindowOverlay* overlay);
 };
 
 class KeyNames {

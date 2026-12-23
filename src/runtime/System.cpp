@@ -358,6 +358,12 @@ String TaggedLogger::fill(const String& pattern, const Array<Object*>& arguments
 	return text->toString();
 }
 
+static LogListener* logListener = nullptr;
+
+void Logger::setListener(LogListener* listener) {
+	logListener = listener;
+}
+
 void TaggedLogger::write(Level level, Throwable* error, const String& message) {
 	static const String NAMES[] = { u"TRACE"_s, u"DEBUG"_s, u"INFO"_s, u"WARN"_s, u"ERROR"_s };
 	String content = message == nullptr ? u""_s : message;
@@ -377,6 +383,7 @@ void TaggedLogger::write(Level level, Throwable* error, const String& message) {
 	if (level != TRACE || settings.showTrace) print(level >= WARN ? stderr : stdout, (settings.showTime ? time(u"HH:mm:ss.SSS"_s) : u""_s) + line);
 	print(logFile, time(settings.fullFile ? u"yyyy-MM-dd HH:mm:ss.SSSSSSSSS"_s : u"HH:mm:ss.SSS"_s) + line);
 	if (tag != nullptr && tag.equals(u"LOC"_s)) print(unlocalizedFile, content);
+	if (logListener) logListener->logged(level, tag == nullptr ? u""_s : tag, content);
 }
 
 } // namespace runtime
