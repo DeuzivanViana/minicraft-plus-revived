@@ -1,49 +1,12 @@
-# dev savedir folder
-run/
+# Build folders
+/build*/
 
-# Compiled class file
-*.class
+# Development save folder
+/run/
 
-# Backup file
-*.java~
-
-# Text files
-/*.txt
-
-# hidden files
-/.*
-
-# Gradle
-.gradle/
-
-# build folder
-build/
-bin/
-out/
-classes/
-
-# Log files
-logs/
-
-# BlueJ files
-*.ctxt
-
-# Mobile Tools for Java (J2ME)
-.mtj.tmp/
-
-# Package Files #
-*.jar
-*.war
-*.ear
-*.zip
-*.tar.gz
-*.rar
-
-# Settings Files #
-*.iml
-
-# IntelliJ Configuration #
-.idea/
-
-# virtual machine crash logs, see http://www.java.com/en/download/help/error_hotspot.xml
-hs_err_pid*
+# Editors
+/.cache/
+/.idea/
+/.vs/
+/.vscode/
+/compile_commands.json

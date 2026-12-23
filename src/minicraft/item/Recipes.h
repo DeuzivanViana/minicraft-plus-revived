@@ -1,0 +1,24 @@
+#pragma once
+
+#include "runtime/Runtime.h"
+
+namespace minicraft {
+
+class Recipe;
+
+class Recipes : public Object {
+public:
+	static ArrayList<Recipe*>* anvilRecipes;
+	static ArrayList<Recipe*>* ovenRecipes;
+	static ArrayList<Recipe*>* furnaceRecipes;
+	static ArrayList<Recipe*>* workbenchRecipes;
+	static ArrayList<Recipe*>* enchantRecipes;
+	static ArrayList<Recipe*>* craftRecipes;
+	static ArrayList<Recipe*>* loomRecipes;
+	static ArrayList<Recipe*>* dyeVatRecipes;
+
+	/** Runs the static initializers of this class once. */
+	static void initClass();
+};
+
+} // namespace minicraft
