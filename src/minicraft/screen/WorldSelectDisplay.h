@@ -5,6 +5,7 @@
 
 namespace minicraft {
 
+class TouchAction;
 class InputHandler;
 class Screen;
 class Version;
@@ -25,6 +26,7 @@ private:
 
 public:
 	void tick(InputHandler* input) override;
+	Array<TouchAction*> getTouchActions() override;
 	void render(Screen* screen) override;
 	static void updateWorlds();
 	/** Deletes the folder of a world. */

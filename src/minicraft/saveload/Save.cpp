@@ -233,6 +233,8 @@ void Save::writePrefs() {
 	json->put(u"resourcePacks"_s, new JSONArray(ResourcePackDisplay::getLoadedPacks()));
 	json->put(u"showquests"_s, box(String::valueOf(Settings::get(u"showquests"_s))));
 	json->put(u"hwa"_s, box(String::valueOf(Settings::get(u"hwa"_s))));
+	json->put(u"touchlayout"_s, Integer(Settings::getIdx(u"touchlayout"_s)));
+	json->put(u"touchmargin"_s, Settings::get(u"touchmargin"_s));
 
 	// Save json
 	writeJSON(u"Preferences.json"_s, json->toString(indent));

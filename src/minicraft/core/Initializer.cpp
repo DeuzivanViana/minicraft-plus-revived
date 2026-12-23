@@ -7,6 +7,7 @@
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Localization.h"
 #include "minicraft/mod/Mod.h"
+#include "minicraft/touch/TouchControls.h"
 #include "minicraft/util/Logging.h"
 #include "platform/Platform.h"
 
@@ -40,6 +41,9 @@ void Initializer::parseArgs(Array<String> args) {
 			Logging::logLevel = true;
 		} else if (args[i].equalsIgnoreCase(u"--debug-filelog-full"_s)) {
 			Logging::fileLogFull = true;
+		} else if (args[i].equalsIgnoreCase(u"--touch"_s)) {
+			platform::Window::useMouseAsFinger();
+			TouchControls::setAvailable(true);
 		} else if (args[i].equalsIgnoreCase(u"--debug-locale"_s)) {
 			Localization::isDebugLocaleEnabled = true;
 		} else if (args[i].equalsIgnoreCase(u"--debug-unloc-tracing"_s)) {
@@ -127,6 +131,9 @@ void Initializer::createAndDisplayFrame() {
 }
 
 void Initializer::launchWindow() {
+	if (platform::Window::isTouchDevice()) {
+		TouchControls::setAvailable(true);
+	}
 	platform::Window::show();
 }
 
@@ -142,8 +149,12 @@ void Initializer::WindowHandler::keyTyped(char16_t c) {
 	input->keyTyped(c);
 }
 
+void Initializer::WindowHandler::touch(int64_t finger, platform::TouchPhase phase, float x, float y) {
+	TouchControls::touch(finger, phase, x, y);
+}
+
 void Initializer::WindowHandler::resized(int w, int h) {
-	Renderer::SCALE = Math::min((float)w / Renderer::WIDTH, (float)h / Renderer::HEIGHT);
+	Renderer::resize();
 }
 
 void Initializer::WindowHandler::closing() {

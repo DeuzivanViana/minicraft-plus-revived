@@ -64,6 +64,7 @@
 #include "minicraft/screen/entry/StringEntry.h"
 #include "minicraft/util/AdvancementElement.h"
 #include "minicraft/util/Logging.h"
+#include "minicraft/touch/TouchControls.h"
 
 namespace minicraft {
 
@@ -172,6 +173,10 @@ void WorldSelectDisplay::updateEntries() {
 			->setDisplayLength(5)
 			->setScrollPolicies(1, true)
 			->createMenu()};
+}
+
+Array<TouchAction*> WorldSelectDisplay::getTouchActions() {
+	return Array<TouchAction*> {new TouchAction(u"minicraft.touch.action.copy"_s, u"SHIFT-C"_s), new TouchAction(u"minicraft.touch.action.rename"_s, u"SHIFT-R"_s), new TouchAction(u"minicraft.touch.action.delete"_s, u"SHIFT-D"_s)};
 }
 
 void WorldSelectDisplay::tick(InputHandler* input) {
@@ -342,15 +347,17 @@ void WorldSelectDisplay::render(Screen* screen) {
 						   u"minicraft.displays.world_select.display.help.1"_s, Array<Object*> {box(Game::input->getMapping(u"exit"_s))}),
 		screen, Screen::h - 40, Color::GRAY);
 
-	Font::drawCentered(Localization::getLocalized(u"minicraft.displays.world_select.display.help.2"_s,
-						   Array<Object*> {box(Game::input->selectMapping(u"SHIFT-C"_s, u"LEFTBUMPER"_s))}),
-		screen, Screen::h - 24, Color::BLUE);
-	Font::drawCentered(Localization::getLocalized(u"minicraft.displays.world_select.display.help.3"_s,
-						   Array<Object*> {box(Game::input->selectMapping(u"SHIFT-R"_s, u"RIGHTBUMPER"_s))}),
-		screen, Screen::h - 16, Color::GREEN);
-	Font::drawCentered(Localization::getLocalized(u"minicraft.displays.world_select.display.help.4"_s,
-						   Array<Object*> {box(Game::input->selectMapping(u"SHIFT-D"_s, u"LEFTRIGHTTRIGGER"_s))}),
-		screen, Screen::h - 8, Color::RED);
+	if (!TouchControls::isInUse()) { // The buttons on the screen have a name.
+		Font::drawCentered(Localization::getLocalized(u"minicraft.displays.world_select.display.help.2"_s,
+							   Array<Object*> {box(Game::input->selectMapping(u"SHIFT-C"_s, u"LEFTBUMPER"_s))}),
+			screen, Screen::h - 24, Color::BLUE);
+		Font::drawCentered(Localization::getLocalized(u"minicraft.displays.world_select.display.help.3"_s,
+							   Array<Object*> {box(Game::input->selectMapping(u"SHIFT-R"_s, u"RIGHTBUMPER"_s))}),
+			screen, Screen::h - 16, Color::GREEN);
+		Font::drawCentered(Localization::getLocalized(u"minicraft.displays.world_select.display.help.4"_s,
+							   Array<Object*> {box(Game::input->selectMapping(u"SHIFT-D"_s, u"LEFTRIGHTTRIGGER"_s))}),
+			screen, Screen::h - 8, Color::RED);
+	}
 
 	Font::drawCentered(
 		Localization::getLocalized(u"minicraft.displays.world_select.select_world"_s, Array<Object*>()), screen, 0, Color::WHITE);

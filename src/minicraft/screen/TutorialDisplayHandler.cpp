@@ -19,6 +19,7 @@
 #include "minicraft/screen/RelPos.h"
 #include "minicraft/screen/entry/ListEntry.h"
 #include "minicraft/screen/entry/StringEntry.h"
+#include "minicraft/touch/TouchControls.h"
 #include "minicraft/util/AdvancementElement.h"
 #include "minicraft/util/Logging.h"
 #include "minicraft/util/TutorialElement.h"
@@ -226,7 +227,7 @@ void TutorialDisplayHandler::render(Screen* screen) {
 			}
 		} else {
 			Menu* menu = (new Menu::Builder(true, 0, RelPos::RIGHT, Array<ListEntry*>()))
-							 ->setPositioning(new Point(Screen::w - 9, 9), RelPos::BOTTOM_LEFT)
+							 ->setPositioning(new Point(Screen::w - 9 - TouchControls::getTopRightInset(), 9), RelPos::BOTTOM_LEFT)
 							 ->setSelectable(false)
 							 ->setEntries(arrayCast<ListEntry*>(StringEntry::useLines(Color::WHITE, false, lines)))
 							 ->createMenu();
@@ -242,7 +243,7 @@ void TutorialDisplayHandler::render(Screen* screen) {
 	} else if (currentOngoingElement != nullptr) { // Is ongoing.
 		Menu* menu =
 			(new Menu::Builder(true, 0, RelPos::RIGHT, Array<ListEntry*>()))
-				->setPositioning(new Point(Screen::w - 9, 9), RelPos::BOTTOM_LEFT)
+				->setPositioning(new Point(Screen::w - 9 - TouchControls::getTopRightInset(), 9), RelPos::BOTTOM_LEFT)
 				->setSelectable(false)
 				->setEntries(arrayCast<ListEntry*>(StringEntry::useLines(Color::WHITE, true, Array<String> {currentOngoingElement->key})))
 				->createMenu();

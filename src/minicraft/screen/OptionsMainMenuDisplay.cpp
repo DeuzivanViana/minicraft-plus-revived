@@ -17,24 +17,29 @@
 #include "minicraft/screen/entry/ArrayEntry.h"
 #include "minicraft/screen/entry/ListEntry.h"
 #include "minicraft/screen/entry/SelectEntry.h"
+#include "minicraft/touch/TouchControls.h"
 
 namespace minicraft {
 
+List<ListEntry*>* OptionsMainMenuDisplay::getEntries() {
+	List<ListEntry*>* entries = new ArrayList<ListEntry*>(
+		Arrays::asList<ListEntry*>(Array<ListEntry*> {Settings::getEntry(u"fps"_s), Settings::getEntry(u"sound"_s),
+			Settings::getEntry(u"showquests"_s), Settings::getEntry(u"hwa"_s),
+			new SelectEntry(u"minicraft.display.options_display.change_key_bindings"_s,
+				lambda<Action>([=]() { Game::setDisplay(new KeyInputDisplay()); })),
+			new SelectEntry(u"minicraft.displays.controls"_s, lambda<Action>([=]() { Game::setDisplay(new ControlsDisplay()); })),
+			new SelectEntry(u"minicraft.display.options_display.language"_s,
+				lambda<Action>([=]() { Game::setDisplay(new LanguageSettingsDisplay()); })),
+			new SelectEntry(u"minicraft.display.options_display.resource_packs"_s,
+				lambda<Action>([=]() { Game::setDisplay(new ResourcePackDisplay()); }))}));
+	TouchControls::addSettings(entries);
+	return entries;
+}
+
 OptionsMainMenuDisplay::OptionsMainMenuDisplay()
-	: Display(true,
-		  Array<Menu*> {(
-			  new Menu::Builder(false, 6, RelPos::LEFT,
-				  Array<ListEntry*> {Settings::getEntry(u"fps"_s), Settings::getEntry(u"sound"_s), Settings::getEntry(u"showquests"_s),
-					  Settings::getEntry(u"hwa"_s),
-					  new SelectEntry(u"minicraft.display.options_display.change_key_bindings"_s,
-						  lambda<Action>([=]() { Game::setDisplay(new KeyInputDisplay()); })),
-					  new SelectEntry(u"minicraft.displays.controls"_s, lambda<Action>([=]() { Game::setDisplay(new ControlsDisplay()); })),
-					  new SelectEntry(u"minicraft.display.options_display.language"_s,
-						  lambda<Action>([=]() { Game::setDisplay(new LanguageSettingsDisplay()); })),
-					  new SelectEntry(u"minicraft.display.options_display.resource_packs"_s,
-						  lambda<Action>([=]() { Game::setDisplay(new ResourcePackDisplay()); }))}))
-				  ->setTitle(u"minicraft.displays.options_main_menu"_s)
-				  ->createMenu()}) {
+	: Display(true, Array<Menu*> {(new Menu::Builder(false, 6, RelPos::LEFT, getEntries()))
+						->setTitle(u"minicraft.displays.options_main_menu"_s)
+						->createMenu()}) {
 	prevHwaValue = unbox<bool>(Settings::get(u"hwa"_s));
 }
 

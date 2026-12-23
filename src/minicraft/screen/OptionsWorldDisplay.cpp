@@ -21,6 +21,7 @@
 #include "minicraft/screen/entry/ListEntry.h"
 #include "minicraft/screen/entry/SelectEntry.h"
 #include "minicraft/screen/entry/StringEntry.h"
+#include "minicraft/touch/TouchControls.h"
 
 namespace minicraft {
 
@@ -62,6 +63,8 @@ OptionsWorldDisplay::OptionsWorldDisplay() : Display(true) {
 	if (TutorialDisplayHandler::inQuests()) {
 		entries->add(4, Settings::getEntry(u"showquests"_s));
 	}
+
+	TouchControls::addSettings(entries);
 
 	menus =
 		Array<Menu*> {(new Menu::Builder(false, 6, RelPos::LEFT, entries))->setTitle(u"minicraft.displays.options_world"_s)->createMenu()};

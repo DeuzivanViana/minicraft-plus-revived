@@ -39,6 +39,7 @@ private:
 
 public:
 	SignDisplay(Level* level, int x, int y);
+	bool isTyping() override { return true; }
 	class SignEditor : public Object {
 		SignDisplay* outer;
 		ClipboardHandler* clipboard = nullptr;

@@ -76,6 +76,11 @@ public:
 	bool isSelectable();
 	bool shouldRender();
 	bool isSearcherBarActive();
+	/** The selectable entry at a place of the screen, or -1. */
+	int getEntryAt(int x, int y);
+	int getRowHeight();
+	/** Moves the selection over the entries that are not selectable, and stops at the ends. */
+	void moveSelection(int rows);
 
 	/**
 	 * @noinspection SameParameterValue
@@ -84,6 +89,8 @@ public:
 	virtual void tick(InputHandler* input);
 
 private:
+	/** The top of the first entry on the screen. */
+	int getFirstRowTop();
 	void doScroll();
 
 public:

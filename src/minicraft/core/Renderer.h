@@ -39,6 +39,9 @@ public:
 	static MinicraftImage* loadDefaultSkinSheet();
 	static void initScreen();
 
+	/** Fits the game and the touch controls into the window. */
+	static void resize();
+
 	/**
 	 * Renders the current screen. Called in game loop, a bit after tick().
 	 */

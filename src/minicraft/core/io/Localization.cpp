@@ -1,6 +1,7 @@
 #include "minicraft/core/io/Localization.h"
 
 #include "minicraft/util/Logging.h"
+#include "minicraft/touch/TouchControls.h"
 
 namespace minicraft {
 
@@ -44,6 +45,12 @@ String Localization::getLocalized(String key, Array<Object*> arguments) {
 	}
 
 	String localString = localization->get(key);
+	if (TouchControls::isInUse()) { // Some texts name keys, which a phone does not have.
+		String touchKey = key + u".touch"_s;
+		if (localization->containsKey(touchKey)) {
+			localString = localization->get(touchKey);
+		}
+	}
 
 	if (localString == nullptr) {
 		if (!knownUnlocalizedStrings->containsKey(selectedLocale)) {

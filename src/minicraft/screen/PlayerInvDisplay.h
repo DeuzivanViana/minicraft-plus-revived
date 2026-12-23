@@ -6,6 +6,7 @@
 
 namespace minicraft {
 
+class TouchAction;
 class InputHandler;
 class Inventory;
 class MinicraftImage;
@@ -31,6 +32,7 @@ private:
 public:
 	OnScreenKeyboardMenu* onScreenKeyboardMenu = nullptr;
 	void tick(InputHandler* input) override;
+	Array<TouchAction*> getTouchActions() override;
 	void render(Screen* screen) override;
 
 private:

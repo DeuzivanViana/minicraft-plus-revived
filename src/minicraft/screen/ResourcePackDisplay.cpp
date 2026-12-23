@@ -26,6 +26,7 @@
 #include "minicraft/screen/entry/SelectEntry.h"
 #include "minicraft/util/BookData.h"
 #include "minicraft/util/Logging.h"
+#include "minicraft/touch/TouchControls.h"
 #include "platform/Platform.h"
 
 namespace minicraft {
@@ -149,6 +150,10 @@ void ResourcePackDisplay::onExit() {
 	if (changed) {
 		reloadResources();
 	}
+}
+
+Array<TouchAction*> ResourcePackDisplay::getTouchActions() {
+	return Array<TouchAction*> {new TouchAction(u"minicraft.touch.action.info"_s, u"MENU"_s)};
 }
 
 void ResourcePackDisplay::tick(InputHandler* input) {

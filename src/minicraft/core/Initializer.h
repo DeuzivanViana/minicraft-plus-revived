@@ -35,6 +35,7 @@ public:
 		void keyPressed(int keyCode) override;
 		void keyReleased(int keyCode) override;
 		void keyTyped(char16_t c) override;
+		void touch(int64_t finger, platform::TouchPhase phase, float x, float y) override;
 		void resized(int w, int h) override;
 		void closing() override;
 	};

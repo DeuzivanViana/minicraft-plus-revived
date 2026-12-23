@@ -20,6 +20,7 @@ public:
 	explicit LevelTransitionDisplay(int dir);
 	void tick(InputHandler* input) override;
 	void render(Screen* screen) override;
+	bool coversWideScreen() override { return true; }
 };
 
 } // namespace minicraft

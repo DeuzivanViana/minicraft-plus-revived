@@ -18,6 +18,7 @@ public:
 	static bool isNeeded();
 	void tick(InputHandler* input) override;
 	void render(Screen* screen) override;
+	bool coversWideScreen() override { return true; }
 };
 
 } // namespace minicraft

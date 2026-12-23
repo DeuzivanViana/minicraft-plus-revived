@@ -21,6 +21,7 @@
 #include "minicraft/screen/PlayerDeathDisplay.h"
 #include "minicraft/screen/TutorialDisplayHandler.h"
 #include "minicraft/screen/WorldSelectDisplay.h"
+#include "minicraft/touch/TouchControls.h"
 #include "minicraft/util/AdvancementElement.h"
 #include "minicraft/util/Logging.h"
 #include "platform/Platform.h"
@@ -148,6 +149,7 @@ void Updater::tick() {
 	if (platform::Window::hasFocus()) {
 		gameTime++;
 
+		TouchControls::tick();
 		input->tick(); // INPUT TICK; no other class should call this, I think...especially the *Menu classes.
 		TutorialDisplayHandler::tick(input);
 		AdvancementElement::AdvancementTrigger::tick();

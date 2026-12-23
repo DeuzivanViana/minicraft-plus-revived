@@ -784,6 +784,8 @@ void Load::loadPrefs(String filename, bool partialLoad) {
 	if (json->has(u"hwa"_s)) {
 		Settings::set(u"hwa"_s, box(json->getBoolean(u"hwa"_s)));
 	} // Default should have been configured
+	Settings::setIdx(u"touchlayout"_s, json->has(u"touchlayout"_s) ? json->getInt(u"touchlayout"_s) : 0);
+	Settings::set(u"touchmargin"_s, box(json->has(u"touchmargin"_s) ? json->getInt(u"touchmargin"_s) : 4));
 
 	if (partialLoad) {
 		return;

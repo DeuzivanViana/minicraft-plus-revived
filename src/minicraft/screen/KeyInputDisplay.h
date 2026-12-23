@@ -6,6 +6,7 @@
 
 namespace minicraft {
 
+class TouchAction;
 class InputHandler;
 class KeyInputEntry;
 class Screen;
@@ -18,6 +19,7 @@ class KeyInputDisplay : public Display {
 public:
 	KeyInputDisplay();
 	void tick(InputHandler* input) override;
+	Array<TouchAction*> getTouchActions() override;
 	void render(Screen* screen) override;
 };
 

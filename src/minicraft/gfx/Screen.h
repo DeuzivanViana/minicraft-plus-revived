@@ -34,6 +34,7 @@ private:
 	/// x and y offset of screen:
 	int xOffset = 0;
 	int yOffset = 0;
+	int origin = 0; // Where the drawing area starts, for displays that are narrower than the image
 
 	// Used for mirroring an image:
 	static constexpr int BIT_MIRROR_X = 0x01; // Written in hexadecimal; binary: 01
@@ -223,6 +224,9 @@ public:
 	 */
 	void setOffset(int xOffset, int yOffset);
 
+	/** Uses only a part of the width for what is drawn from now on, so that it looks the same on wider screens. */
+	void setArea(int left, int width);
+
 	/* Used for the scattered dots at the edge of the light radius underground.
 
 	These values represent the minimum light level, on a scale from 0 to 25 (255/10), 0 being no light, 25 being full light (which will be portrayed as transparent on the overlay lightScreen pixels) that a pixel must have in order to remain lit (not black).
@@ -245,8 +249,9 @@ public:
 		platform::Image* buffer = nullptr;
 		platform::Image* overlay = nullptr;
 		Array<int> olPixels;
+		int width, height;
 		HashMap<Point*, Integer>* lights = nullptr;
-		LightOverlay();
+		LightOverlay(int width, int height);
 
 		/**
 		 * Gets the overlay light darkness opacity instantly.

@@ -20,6 +20,7 @@
 #include "minicraft/screen/Menu.h"
 #include "minicraft/screen/OnScreenKeyboardMenu.h"
 #include "minicraft/screen/RelPos.h"
+#include "minicraft/touch/TouchControls.h"
 
 namespace minicraft {
 
@@ -232,6 +233,10 @@ int ContainerDisplay::fadeColor(int color) {
 	int ng = 0x32 + toInt((g - 0x32) * P);
 	int nb = 0x99 + toInt((b - 0x99) * P);
 	return 0x1000000 | (nr << 16) | (ng << 8) | nb;
+}
+
+Array<TouchAction*> ContainerDisplay::getTouchActions() {
+	return Array<TouchAction*> {new TouchAction(u"minicraft.touch.action.stack"_s, u"SHIFT ATTACK"_s), new TouchAction(u"minicraft.touch.action.drop"_s, u"DROP-ONE"_s, u"DROP-STACK"_s), new TouchAction(u"minicraft.touch.action.search"_s, u"SEARCHER-BAR"_s)};
 }
 
 void ContainerDisplay::tick(InputHandler* input) {

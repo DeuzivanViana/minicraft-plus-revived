@@ -6,7 +6,27 @@ namespace platform {
 
 static SDL_Window* window = nullptr;
 static SDL_Renderer* renderer = nullptr;
-static SDL_Texture* texture = nullptr;
+
+/** An image on the graphics card, which is created again when the size changes. */
+struct Texture {
+	SDL_Texture* texture = nullptr;
+	int width = 0, height = 0;
+
+	SDL_Texture* update(Image* image, SDL_PixelFormat format) {
+		if (!texture || width != image->getWidth() || height != image->getHeight()) {
+			if (texture) SDL_DestroyTexture(texture);
+			width = image->getWidth();
+			height = image->getHeight();
+			texture = SDL_CreateTexture(renderer, format, SDL_TEXTUREACCESS_STREAMING, width, height);
+			if (texture) SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
+		}
+		if (texture) SDL_UpdateTexture(texture, nullptr, image->getPixels().data(), width * 4);
+		return texture;
+	}
+};
+
+static Texture gameTexture, controlsTexture;
+static bool typing = false;
 static Window::Listener* listener = nullptr;
 static WindowOverlay* overlay = nullptr;
 
@@ -27,7 +47,7 @@ void Window::create(const String& title, int width, int height, Image* icon, Lis
 void Window::show() {
 	SDL_ShowWindow(window);
 	SDL_RaiseWindow(window);
-	SDL_StartTextInput(window);
+	if (!isTouchDevice()) SDL_StartTextInput(window); // Would open the keyboard of a phone
 	listener->resized(getWidth(), getHeight());
 }
 
@@ -41,6 +61,11 @@ static char16_t controlCharacter(SDL_Keycode key) {
 		case SDLK_DELETE: return u'\x7F';
 		default: return 0;
 	}
+}
+
+static void sendTouch(const SDL_TouchFingerEvent& event, TouchPhase phase) {
+	if (SDL_GetTouchDeviceType(event.touchID) != SDL_TOUCH_DEVICE_DIRECT && event.touchID != SDL_MOUSE_TOUCHID) return; // A touchpad
+	listener->touch(static_cast<int64_t>(event.fingerID), phase, event.x * Window::getWidth(), event.y * Window::getHeight());
 }
 
 void Window::pollEvents() {
@@ -58,6 +83,10 @@ void Window::pollEvents() {
 			case SDL_EVENT_TEXT_INPUT:
 				for (char16_t c : String::fromUtf8(std::string(event.text.text)).toCharArray()) listener->keyTyped(c);
 				break;
+			case SDL_EVENT_FINGER_DOWN: sendTouch(event.tfinger, TouchPhase::Down); break;
+			case SDL_EVENT_FINGER_MOTION: sendTouch(event.tfinger, TouchPhase::Move); break;
+			case SDL_EVENT_FINGER_UP: sendTouch(event.tfinger, TouchPhase::Up); break;
+			case SDL_EVENT_FINGER_CANCELED: sendTouch(event.tfinger, TouchPhase::Cancel); break;
 			default: break;
 		}
 	}
@@ -76,24 +105,57 @@ int Window::getHeight() {
 bool Window::hasFocus() { return (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) != 0; }
 void Window::setFullscreen(bool fullscreen) { SDL_SetWindowFullscreen(window, fullscreen); }
 
+bool Window::isTouchDevice() {
+#ifdef SDL_PLATFORM_ANDROID
+	return true;
+#else
+	return false;
+#endif
+}
+void Window::useMouseAsFinger() { SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1"); }
+
+Window::Area Window::getSafeArea() {
+	SDL_Rect safe {};
+	int width = 0, height = 0;
+	SDL_GetWindowSize(window, &width, &height);
+	if (!SDL_GetWindowSafeArea(window, &safe) || width <= 0 || height <= 0) return {0, 0, getWidth(), getHeight()};
+	return {safe.x * getWidth() / width, safe.y * getHeight() / height, safe.w * getWidth() / width, safe.h * getHeight() / height};
+}
+
+void Window::setTyping(bool newTyping) {
+	if (!isTouchDevice() || typing == newTyping) return;
+	typing = newTyping;
+	if (typing) showKeyboard();
+	else SDL_StopTextInput(window);
+}
+
+void Window::showKeyboard() {
+	if (!isTouchDevice()) return;
+	if (SDL_TextInputActive(window) && !SDL_ScreenKeyboardShown(window)) SDL_StopTextInput(window);
+	SDL_StartTextInput(window);
+}
+
 int Window::getRefreshRate() {
 	if (!SDL_InitSubSystem(SDL_INIT_VIDEO)) fail(u"The video system could not be started"_s);
 	const SDL_DisplayMode* mode = SDL_GetDesktopDisplayMode(SDL_GetPrimaryDisplay());
 	return mode ? static_cast<int>(mode->refresh_rate + 0.5f) : 0;
 }
 
-void Window::present(Image* image, int x, int y, int width, int height) {
-	if (!texture) {
-		texture = SDL_CreateTexture(renderer, SDL_PIXELFORMAT_XRGB8888, SDL_TEXTUREACCESS_STREAMING, image->getWidth(), image->getHeight());
-		if (!texture) fail(u"The screen could not be created"_s);
-		SDL_SetTextureScaleMode(texture, SDL_SCALEMODE_NEAREST);
-	}
-	SDL_UpdateTexture(texture, nullptr, image->getPixels().data(), image->getWidth() * 4);
-	SDL_SetRenderDrawColor(renderer, 0, 0, 0, 255);
+void Window::present(Image* image, Area place, Image* controls, int background) {
+	SDL_Texture* game = gameTexture.update(image, SDL_PIXELFORMAT_XRGB8888);
+	if (!game) fail(u"The screen could not be created"_s);
+	SDL_SetRenderDrawColor(renderer, background >> 16 & 0xFF, background >> 8 & 0xFF, background & 0xFF, 255);
 	SDL_RenderClear(renderer);
-	SDL_FRect area { static_cast<float>(x), static_cast<float>(y), static_cast<float>(width), static_cast<float>(height) };
+	SDL_FRect area {static_cast<float>(place.x), static_cast<float>(place.y), static_cast<float>(place.width), static_cast<float>(place.height)};
 	if (overlay) overlay->placeGame(area);
-	SDL_RenderTexture(renderer, texture, nullptr, &area);
+	SDL_RenderTexture(renderer, game, nullptr, &area);
+	if (controls) {
+		SDL_Texture* buttons = controlsTexture.update(controls, SDL_PIXELFORMAT_ARGB8888);
+		if (buttons) {
+			SDL_SetTextureBlendMode(buttons, SDL_BLENDMODE_BLEND);
+			SDL_RenderTexture(renderer, buttons, nullptr, nullptr);
+		}
+	}
 	if (overlay) overlay->draw();
 	SDL_RenderPresent(renderer);
 }

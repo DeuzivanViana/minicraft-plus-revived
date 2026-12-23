@@ -3,9 +3,13 @@
 #include "minicraft/core/Game.h"
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Sound.h"
+#include "minicraft/gfx/Point.h"
+#include "minicraft/gfx/Rectangle.h"
 #include "minicraft/gfx/Screen.h"
 #include "minicraft/screen/Menu.h"
 #include "minicraft/screen/entry/ArrayEntry.h"
+#include "minicraft/screen/entry/InputEntry.h"
+#include "minicraft/touch/TouchControls.h"
 #include "minicraft/screen/entry/ListEntry.h"
 
 namespace minicraft {
@@ -114,6 +118,63 @@ void Display::render(Screen* screen) {
 			menus[idx]->render(screen);
 		}
 	} while (idx != selection);
+}
+
+Array<TouchAction*> Display::getTouchActions() {
+	return newArray<TouchAction*>(0);
+}
+
+String Display::tap(int x, int y) {
+	for (int i = 0; i < menus.length; i++) {
+		int index = modulo(selection + i, menus.length); // The selected menu is on top.
+		Menu* menu = menus[index];
+		if (!menu->isSelectable() || !menu->shouldRender()) {
+			continue;
+		}
+		int entry = menu->getEntryAt(x, y);
+		if (entry < 0) {
+			continue;
+		}
+		if (index == selection && entry == menu->getSelection()) {
+			if (instanceOf<InputEntry>(menu->getCurEntry())) {
+				return nullptr;
+			}
+			if (instanceOf<ArrayEntry>(menu->getCurEntry())) {
+				return x < menu->getBounds()->getCenter()->x ? u"CURSOR-LEFT"_s : u"CURSOR-RIGHT"_s;
+			}
+			return u"SELECT ATTACK ENTER"_s; // What the enter key does
+		}
+		if (index != selection) {
+			onSelectionChange(selection, index);
+		}
+		menus[index]->setSelection(entry); // The change can replace the menu.
+		Sound::play(u"select"_s);
+		return nullptr;
+	}
+	return nullptr;
+}
+
+void Display::scroll(int rows) {
+	if (menus.length > 0 && menus[selection]->isSelectable()) {
+		menus[selection]->moveSelection(rows);
+	}
+}
+
+int Display::getTouchRowHeight() {
+	return menus.length > 0 ? menus[selection]->getRowHeight() : 8;
+}
+
+bool Display::isTyping() {
+	for (Menu* menu : menus) {
+		if (menu->isSearcherBarActive() || (menu->isSelectable() && instanceOf<InputEntry>(menu->getCurEntry()))) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool Display::coversWideScreen() {
+	return false;
 }
 
 } // namespace minicraft

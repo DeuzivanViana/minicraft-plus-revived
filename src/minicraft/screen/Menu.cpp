@@ -147,6 +147,44 @@ bool Menu::isSearcherBarActive() {
 	return searcherBarActive;
 }
 
+int Menu::getRowHeight() {
+	return ListEntry::getHeight() + spacing;
+}
+
+int Menu::getFirstRowTop() {
+	int y = entryBounds->getTop();
+	if (wrap && entries->size() < displayLength) {
+		int diff = displayLength - entries->size(); // we have to account for this many entry heights.
+		int extra = diff * getRowHeight() / 2;
+		y += extra;
+	}
+	return y;
+}
+
+int Menu::getEntryAt(int x, int y) {
+	int row = Math::floorDiv(y - getFirstRowTop() + spacing / 2, getRowHeight());
+	if (x < bounds->getLeft() || x >= bounds->getRight() || row < 0 || row >= Math::min(displayLength, entries->size())) {
+		return -1;
+	}
+	int index = wrap ? modulo(offset + row, entries->size()) : offset + row;
+	return index < entries->size() && entries->get(index)->isSelectable() ? index : -1;
+}
+
+void Menu::moveSelection(int rows) {
+	int step = rows < 0 ? -1 : 1;
+	int target = selection;
+	for (int i = selection + step; rows != 0 && i >= 0 && i < entries->size(); i += step) {
+		if (entries->get(i)->isSelectable()) {
+			target = i;
+			rows -= step;
+		}
+	}
+	if (target != selection) {
+		Sound::play(u"select"_s);
+		setSelection(target);
+	}
+}
+
 void Menu::translate(int xoff, int yoff) {
 	bounds->translate(xoff, yoff);
 	entryBounds->translate(xoff, yoff);
@@ -338,13 +376,8 @@ void Menu::render(Screen* screen) {
 	}
 
 	// render the options
-	int y = entryBounds->getTop();
+	int y = getFirstRowTop();
 	bool special = wrap && entries->size() < displayLength;
-	if (special) {
-		int diff = displayLength - entries->size(); // we have to account for this many entry heights.
-		int extra = diff * (ListEntry::getHeight() + spacing) / 2;
-		y += extra;
-	}
 	for (int i = offset; i < (wrap ? offset + displayLength : Math::min(offset + displayLength, entries->size())); i++) {
 		if (special && i - offset >= entries->size()) {
 			break;
