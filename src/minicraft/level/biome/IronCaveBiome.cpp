@@ -1,6 +1,7 @@
 #include "minicraft/level/biome/IronCaveBiome.h"
 
 #include "minicraft/level/ChunkManager.h"
+#include "minicraft/level/LevelGen.h"
 #include "minicraft/level/noise/LevelNoise.h"
 #include "minicraft/level/tile/Tiles.h"
 
@@ -23,7 +24,7 @@ void IronCaveBiome::generate(ChunkManager* map, int x, int y) {
 		map->setTile(x, y, Tiles::get(u"iron Ore"_s), 0);
 	} else if (noise->getScale32Noise(x, y, 3) > 0.8) {
 		map->setTile(x, y, Tiles::get(u"Lapis"_s), 0);
-	} else if ((new Random(System::nanoTime()))->nextDouble() < 0.003) {
+	} else if (LevelGen::tileRandom(x, y)->nextDouble() < 0.003) {
 		map->setTile(x, y, Tiles::get(u"Stairs Down"_s), 0);
 	} else {
 		map->setTile(x, y, Tiles::get(u"rock"_s), 0);

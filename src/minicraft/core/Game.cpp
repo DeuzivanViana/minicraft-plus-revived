@@ -94,7 +94,7 @@ void Game::quit() {
 	running = false;
 }
 
-void Game::main(Array<String> args) {
+void Game::load(Array<String> args) {
 	Initializer::parseArgs(args); // Parses the command line arguments
 	initializeClasses();
 	// Applying Game#debug first.
@@ -126,6 +126,10 @@ void Game::main(Array<String> args) {
 	if (Updater::FULLSCREEN) {
 		Updater::updateFullscreen();
 	}
+}
+
+void Game::main(Array<String> args) {
+	load(args);
 
 	ModLoader::startAll();
 	Initializer::launchWindow();

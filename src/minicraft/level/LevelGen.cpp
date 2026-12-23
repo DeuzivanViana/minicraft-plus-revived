@@ -16,6 +16,7 @@ namespace minicraft {
 int64_t LevelGen::worldSeed = 0;
 Random* LevelGen::random = nullptr;
 Simplex* LevelGen::noise = nullptr;
+Long LevelGen::fixedTileSeed;
 
 void LevelGen::initClass() {
 	static bool initialized = false;
@@ -595,6 +596,13 @@ void LevelGen::generateSkyChunk(ChunkManager* map, int chunkX, int chunkY) {
 		}
 	stairsLoop2Continue:;
 	}
+}
+
+Random* LevelGen::tileRandom(int x, int y) {
+	if (fixedTileSeed == nullptr) {
+		return new Random(System::nanoTime());
+	}
+	return new Random((int64_t)fixedTileSeed * 31 + x * 341873128712LL + y * 132897987541LL);
 }
 
 void LevelGen::advanceChunk(ChunkManager* chunkManager, int x, int y, int level, int64_t seed) {

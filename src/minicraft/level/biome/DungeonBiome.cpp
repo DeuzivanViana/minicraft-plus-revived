@@ -1,6 +1,7 @@
 #include "minicraft/level/biome/DungeonBiome.h"
 
 #include "minicraft/level/ChunkManager.h"
+#include "minicraft/level/LevelGen.h"
 #include "minicraft/level/Structure.h"
 #include "minicraft/level/noise/LevelNoise.h"
 #include "minicraft/level/tile/Tiles.h"
@@ -13,7 +14,7 @@ void DungeonBiome::generate(ChunkManager* map, int x, int y) {
 	LevelNoise* noise = map->getTileNoise(x, y);
 	double val = Math::abs(noise->getScale16Noise(x, y, 0) - noise->getScale16Noise(x, y, 1));
 
-	Random* r = new Random(System::nanoTime());
+	Random* r = LevelGen::tileRandom(x, y);
 
 	bool generateDecor = r->nextDouble() < 0.001;
 

@@ -1,0 +1,16 @@
+# The automated tests, in one executable. CTest runs each `TEST` on its own.
+
+file(GLOB TEST_SOURCES CONFIGURE_DEPENDS *.cpp *.h)
+add_executable(minicraft-tests ${TEST_SOURCES})
+target_link_libraries(minicraft-tests PRIVATE minicraft-core)
+target_compile_definitions(minicraft-tests PRIVATE TEST_REFERENCE_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/reference")
+add_custom_command(TARGET minicraft-tests POST_BUILD
+	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE_DIR:minicraft-tests>/data)
+
+foreach(SOURCE ${TEST_SOURCES})
+	file(STRINGS ${SOURCE} LINES REGEX "^TEST\\(")
+	foreach(LINE ${LINES})
+		string(REGEX REPLACE "^TEST\\(([a-z0-9_]+)\\).*" "\\1" NAME ${LINE})
+		add_test(NAME ${NAME} COMMAND minicraft-tests ${NAME})
+	endforeach()
+endforeach()

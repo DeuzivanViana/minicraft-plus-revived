@@ -1,6 +1,7 @@
 #include "minicraft/level/biome/SkyBiome.h"
 
 #include "minicraft/level/ChunkManager.h"
+#include "minicraft/level/LevelGen.h"
 #include "minicraft/level/noise/LevelNoise.h"
 #include "minicraft/level/tile/Tiles.h"
 
@@ -16,7 +17,7 @@ void SkyBiome::generate(ChunkManager* map, int x, int y) {
 		map->setTile(x, y, Tiles::get(u"Infinite Fall"_s), 0);
 	} else if (noise->getScale8Noise(x, y, 3) < -0.65) {
 		map->setTile(x, y, Tiles::get(u"Cloud Cactus"_s), 0);
-	} else if ((new Random(System::nanoTime()))->nextDouble() < 0.0001 * 5) {
+	} else if (LevelGen::tileRandom(x, y)->nextDouble() < 0.0001 * 5) {
 		map->setTile(x, y, Tiles::get(u"Stairs Down"_s), 0);
 	} else {
 		map->setTile(x, y, Tiles::get(u"cloud"_s), 0);

@@ -14,6 +14,7 @@ if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 endif()
 
 option(MINICRAFT_DEV_MOD "Adds the developer editor (mods/dev) to the game" OFF)
+option(MINICRAFT_TESTS "Builds the automated tests (tests)" OFF)
 
 include(FetchContent)
 
@@ -34,12 +35,23 @@ FetchContent_Declare(bdwgc URL https://github.com/ivmai/bdwgc/archive/refs/tags/
 FetchContent_MakeAvailable(SDL3 bdwgc)
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp src/*.h)
-add_executable(minicraft-plus ${SOURCES})
-target_include_directories(minicraft-plus PRIVATE src)
-target_include_directories(minicraft-plus SYSTEM PRIVATE third_party/stb ${bdwgc_SOURCE_DIR}/include)
-target_compile_options(minicraft-plus PRIVATE -fwrapv -fno-strict-aliasing -Wall -Wextra -Wno-unused-parameter)
-target_precompile_headers(minicraft-plus PRIVATE src/runtime/Runtime.h)
-target_link_libraries(minicraft-plus PRIVATE SDL3::SDL3-static gc)
+list(REMOVE_ITEM SOURCES ${CMAKE_SOURCE_DIR}/src/main.cpp)
+
+# The game without its entry point, so that the tests can use it too.
+add_library(minicraft-core OBJECT ${SOURCES})
+target_include_directories(minicraft-core PUBLIC src)
+target_include_directories(minicraft-core SYSTEM PUBLIC third_party/stb ${bdwgc_SOURCE_DIR}/include)
+target_compile_options(minicraft-core PUBLIC -fwrapv -fno-strict-aliasing -Wall -Wextra -Wno-unused-parameter)
+target_precompile_headers(minicraft-core PRIVATE src/runtime/Runtime.h)
+target_link_libraries(minicraft-core PUBLIC SDL3::SDL3-static gc)
+
+add_executable(minicraft-plus src/main.cpp)
+target_link_libraries(minicraft-plus PRIVATE minicraft-core)
+
+if(MINICRAFT_TESTS)
+	enable_testing()
+	add_subdirectory(tests)
+endif()
 
 if(MINICRAFT_DEV_MOD)
 	add_subdirectory(mods/dev)

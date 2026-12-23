@@ -1,6 +1,7 @@
 #include "minicraft/level/biome/GoldCaveBiome.h"
 
 #include "minicraft/level/ChunkManager.h"
+#include "minicraft/level/LevelGen.h"
 #include "minicraft/level/noise/LevelNoise.h"
 #include "minicraft/level/tile/Tiles.h"
 
@@ -23,7 +24,7 @@ void GoldCaveBiome::generate(ChunkManager* map, int x, int y) {
 		map->setTile(x, y, Tiles::get(u"gold Ore"_s), 0);
 	} else if (noise->getScale32Noise(x, y, 3) > 0.825) {
 		map->setTile(x, y, Tiles::get(u"Lapis"_s), 0);
-	} else if ((new Random(System::nanoTime()))->nextDouble() < 0.0025) {
+	} else if (LevelGen::tileRandom(x, y)->nextDouble() < 0.0025) {
 		map->setTile(x, y, Tiles::get(u"Stairs Down"_s), 0);
 	} else {
 		map->setTile(x, y, Tiles::get(u"rock"_s), 0);
