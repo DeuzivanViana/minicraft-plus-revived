@@ -1,0 +1,44 @@
+name: Build
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install the build tools and the libraries that SDL uses
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends clang cmake ninja-build pkg-config \
+            libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev \
+            libwayland-dev wayland-protocols libxkbcommon-dev libegl-dev libgles-dev libdecor-0-dev \
+            libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev libdrm-dev libgbm-dev
+
+      - name: Build
+        run: |
+          cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          cmake --build build
+
+      - name: Package
+        run: |
+          mkdir minicraft-plus
+          strip -o minicraft-plus/minicraft-plus build/minicraft-plus
+          cp -r data LICENSE Credits.md third_party/README.md minicraft-plus/
+          mv minicraft-plus/README.md minicraft-plus/THIRD_PARTY.md
+          tar czf minicraft-plus-linux-x86_64.tar.gz minicraft-plus
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minicraft-plus-linux-x86_64
+          path: minicraft-plus-linux-x86_64.tar.gz
+          if-no-files-found: error

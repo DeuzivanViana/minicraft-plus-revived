@@ -9,6 +9,10 @@ but some sections are changed to compliant this project.
 
 ## [2.3.0]
 
+### Port
+* Ported the game from Java to C++20 and SDL3, with the same worlds, saves and resources
+* Replaced Gradle with CMake, and the Java workflows with a build of the C++ version
+
 ### MAJOR ADDITIONS
 * Infinite terrain generation
 * Boats

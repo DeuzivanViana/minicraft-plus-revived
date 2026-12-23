@@ -1,0 +1,186 @@
+#include "minicraft/entity/mob/Creeper.h"
+
+#include "minicraft/core/Game.h"
+#include "minicraft/core/Renderer.h"
+#include "minicraft/core/io/Settings.h"
+#include "minicraft/core/io/Sound.h"
+#include "minicraft/entity/Direction.h"
+#include "minicraft/entity/Entity.h"
+#include "minicraft/entity/ExplosionTileTicker.h"
+#include "minicraft/entity/furniture/Spawner.h"
+#include "minicraft/entity/mob/Mob.h"
+#include "minicraft/entity/mob/Player.h"
+#include "minicraft/gfx/Point.h"
+#include "minicraft/gfx/Screen.h"
+#include "minicraft/gfx/SpriteLinker.h"
+#include "minicraft/item/Item.h"
+#include "minicraft/item/Items.h"
+#include "minicraft/level/Level.h"
+#include "minicraft/level/tile/Tile.h"
+
+namespace minicraft {
+
+Array<Array<Array<SpriteLinker::LinkedSprite*>>> Creeper::sprites;
+
+void Creeper::initClass() {
+	static bool initialized = false;
+	if (initialized)
+		return;
+	initialized = true;
+	Renderer::initClass();
+	SpriteLinker::SpriteType::initClass();
+
+	sprites = Array<Array<Array<SpriteLinker::LinkedSprite*>>> {
+		Array<Array<SpriteLinker::LinkedSprite*>> {Mob::compileSpriteList(0, 0, 2, 2, 0, 2, u"creeper"_s)},
+		Array<Array<SpriteLinker::LinkedSprite*>> {Mob::compileSpriteList(0, 2, 2, 2, 0, 2, u"creeper"_s)},
+		Array<Array<SpriteLinker::LinkedSprite*>> {Mob::compileSpriteList(0, 4, 2, 2, 0, 2, u"creeper"_s)},
+		Array<Array<SpriteLinker::LinkedSprite*>> {Mob::compileSpriteList(0, 6, 2, 2, 0, 2, u"creeper"_s)}};
+}
+
+Creeper::Creeper(int lvl) : EnemyMob(lvl, sprites, 10, 50) {}
+
+bool Creeper::move(int xd, int yd) {
+	bool result = EnemyMob::move(xd, yd);
+	dir = Direction::DOWN;
+	if (xd == 0 && yd == 0) {
+		walkDist = 0;
+	}
+	return result;
+}
+
+void Creeper::tick() {
+	EnemyMob::tick();
+
+	if (Game::isMode(u"minicraft.settings.mode.creative"_s)) {
+		return;
+	} // Creeper should not explode if player is in creative mode
+
+	if (fuseTime > 0) {
+		fuseTime--; // Fuse getting shorter...
+		xmov = ymov = 0;
+	} else if (
+		fuseLit) { // fuseLit is set to true when fuseTime is set to max, so this happens after fuseTime hits zero, while fuse is lit.
+		xmov = ymov = 0;
+
+		bool playerInRange = false; // Tells if any players are within the blast
+
+		// Find if the player is in range and store it in playerInRange.
+		for (Entity* e : level->getEntitiesOfClass(Class::of<Mob>())) {
+			Mob* mob = cast<Mob>(e);
+			int pdx = Math::abs(mob->x - x);
+			int pdy = Math::abs(mob->y - y);
+			if (pdx < TRIGGER_RADIUS && pdy < TRIGGER_RADIUS) {
+				if (instanceOf<Player>(mob)) {
+					playerInRange = true;
+				}
+			}
+		}
+
+		// Handles what happens when it blows up.
+		// It will only blow up if there are any players nearby.
+		if (playerInRange) {
+			// Play explosion sound
+			Sound::play(u"explode"_s);
+
+			// Figure out which tile the mob died on
+			int xt = x >> 4;
+			int yt = (y - 2) >> 4;
+
+			// Used for calculations
+			int radius = lvl;
+
+			// The total amount of damage we want to apply.
+			int lvlDamage = BLAST_DAMAGE * lvl;
+
+			// Hurt all the entities
+			List<Entity*>* entitiesInRange = level->getEntitiesInTiles(xt, yt, radius);
+			List<Entity*>* spawners = new ArrayList<Entity*>();
+			Array<Point*> tilePositions = level->getAreaTilePositions(xt, yt, radius);
+
+			for (Entity* entity : *entitiesInRange) { // Hurts entities in range
+				if (instanceOf<Mob>(entity)) {
+					Mob* mob = cast<Mob>(entity);
+					int distx = Math::abs(mob->x - x);
+					int disty = Math::abs(mob->y - y);
+					float distDiag = (float)Math::sqrt(distx * distx + disty * disty);
+					mob->hurt(this, toInt(lvlDamage * (1 / (distDiag + 1)) + Settings::getIdx(u"diff"_s)));
+				} else if (instanceOf<Spawner>(entity)) {
+					spawners->add(entity);
+				}
+
+				if (entity == this) {
+					continue;
+				}
+				Point* ePos = new Point(entity->x >> 4, entity->y >> 4);
+				for (Point* p : tilePositions) {
+					if (!p->equals(ePos)) {
+						continue;
+					}
+					if (!level->getTile(p->x, p->y)->mayPass(level, p->x, p->y, entity)) {
+						entity->die();
+					}
+				}
+			}
+			for (Point* tilePosition : tilePositions) { // Destroys tiles in range
+				bool hasSpawner = false;
+				for (Entity* spawner : *spawners) {
+					if (spawner->x >> 4 == tilePosition->x
+						&& spawner->y >> 4 == tilePosition->y) { // Check if current tile has a spawner on it
+						hasSpawner = true;
+						break;
+					}
+				}
+				if (!hasSpawner) {
+					ExplosionTileTicker::addTicker(level, tilePosition->x, tilePosition->y, 0);
+				}
+			}
+
+			die(); // Dying now kind of kills everything. the super class will take care of it.
+		} else {
+			// If there aren't any players it will defuse itself and won't blow up.
+			fuseTime = 0;
+			fuseLit = false;
+		}
+	}
+}
+
+void Creeper::render(Screen* screen) {
+	/*if (fuseLit && fuseTime % 6 == 0) {
+	super.lvlcols[lvl-1] = Color.get(-1, 252);
+	}
+	else
+	super.lvlcols[lvl-1] = Creeper.lvlcols[lvl-1];
+
+	sprites[0] = walkDist == 0 ? standing : walking;*/
+
+	EnemyMob::render(screen);
+}
+
+void Creeper::touchedBy(Entity* entity) {
+	if (Game::isMode(u"minicraft.settings.mode.creative"_s)) {
+		return;
+	}
+
+	if (instanceOf<Player>(entity)) {
+		if (fuseTime == 0 && !fuseLit) {
+			Sound::play(u"fuse"_s);
+			fuseTime = MAX_FUSE_TIME;
+			fuseLit = true;
+		}
+		cast<Player>(entity)->hurt(this, 1);
+	}
+}
+
+bool Creeper::canWool() {
+	return false;
+}
+
+void Creeper::die() {
+	// Only drop items if the creeper has not exploded
+	if (!fuseLit) {
+		dropItem(1, 4 - Settings::getIdx(u"diff"_s), Array<Item*> {Items::get(u"Gunpowder"_s)});
+	}
+	EnemyMob::die();
+}
+
+} // namespace minicraft

@@ -1,0 +1,6 @@
+# Third-party code
+
+- [SDL](https://github.com/libsdl-org/SDL) 3.4.2, zlib license (downloaded by CMake)
+- [Boehm garbage collector](https://github.com/ivmai/bdwgc) 8.2.8, MIT-style license (downloaded by CMake)
+- [stb_image and stb_image_write](https://github.com/nothings/stb), public domain or MIT license (`stb`)
+- [libc++](https://libcxx.llvm.org), Apache 2.0 license with LLVM exceptions (inside the released executable)
