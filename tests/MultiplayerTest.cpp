@@ -30,6 +30,7 @@
 #include "minicraft/screen/TitleDisplay.h"
 #include "platform/SecureConnection.h"
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <random>
@@ -51,6 +52,7 @@ struct Device {
 	bool welcome = false, saidHello = false;
 	String version = Game::VERSION->toString();
 	std::vector<std::string> sounds;
+	std::chrono::steady_clock::time_point lastPing {};
 
 	explicit Device(uint8_t id) : token(protocol::TOKEN_SIZE, id) {
 		connection = SecureConnection::connect("127.0.0.1", Host::getPort(), Host::getCode().toUtf8(), protocol::VERSION, protocol::MAX_HOST_MESSAGE);
@@ -69,6 +71,11 @@ struct Device {
 	void update() {
 		connection->update();
 		if (connection->isOpen() && !saidHello) hello();
+		const auto now = std::chrono::steady_clock::now();
+		if (welcome && now - lastPing > std::chrono::seconds(1)) { // Like the game, or the host takes the silence for a lost connection.
+			lastPing = now;
+			connection->send(MessageWriter(MessageType::Ping).get());
+		}
 		std::vector<uint8_t> message;
 		while (connection->receive(message)) {
 			MessageReader reader(message);
@@ -478,6 +485,15 @@ TEST(nonsense_of_a_guest_only_ends_its_connection) {
 	}
 	const int pictures = good.pictures;
 	tickUntil([&]() { return good.pictures > pictures + 3; });
+}
+
+TEST(quiet_guest_stays) {
+	startWorld(u"quiet"_s);
+	Device ana(1);
+	join(ana);
+	const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(11); // Longer than the host waits for a lost device
+	tickUntil([&]() { return std::chrono::steady_clock::now() > end; });
+	CHECK_EQUAL(Host::getNames()->size(), 1);
 }
 
 TEST(sounds_go_to_the_player_they_belong_to) {
