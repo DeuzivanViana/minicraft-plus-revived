@@ -51,6 +51,11 @@ FetchContent_Declare(zstd URL https://github.com/facebook/zstd/releases/download
 	URL_HASH SHA256=eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3 SOURCE_SUBDIR build/cmake)
 
 FetchContent_MakeAvailable(SDL3 bdwgc mbedtls zstd)
+if(ANDROID)
+	# Mbed TLS reads /dev/random there, which stops the game for minutes on the older kernels of many phones. Android fills the pool of urandom
+	# before it starts apps.
+	target_compile_definitions(mbedcrypto PRIVATE MBEDTLS_PLATFORM_DEV_RANDOM="/dev/urandom")
+endif()
 
 file(GLOB_RECURSE SOURCES CONFIGURE_DEPENDS src/*.cpp src/*.h)
 list(REMOVE_ITEM SOURCES ${CMAKE_SOURCE_DIR}/src/main.cpp)
