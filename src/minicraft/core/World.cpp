@@ -9,6 +9,7 @@
 #include "minicraft/entity/furniture/Bed.h"
 #include "minicraft/entity/mob/Player.h"
 #include "minicraft/level/Level.h"
+#include "minicraft/mod/WorldNotes.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Load.h"
 #include "minicraft/screen/AchievementsDisplay.h"
@@ -114,6 +115,7 @@ void World::initWorld() {
 	// This is a full reset; everything.
 	Logging::WORLD->debug(box(u"Resetting world..."_s));
 	Host::forgetWorld();
+	WorldNotes::open(WorldSelectDisplay::hasLoadedWorld() ? Game::gameDir + u"/saves/"_s + WorldSelectDisplay::getWorldName() : nullptr);
 
 	PlayerDeathDisplay::shouldRespawn = false;
 	resetGame();

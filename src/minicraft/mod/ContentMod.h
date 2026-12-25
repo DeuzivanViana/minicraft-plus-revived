@@ -1,6 +1,7 @@
 #pragma once
 
 #include "minicraft/mod/ModCreature.h"
+#include "minicraft/mod/ModOption.h"
 #include "minicraft/mod/ModProjectile.h"
 #include "minicraft/mod/ModSource.h"
 #include "minicraft/mod/chat/Chat.h"
@@ -11,6 +12,7 @@ class Item;
 class JsonReader;
 class MinicraftImage;
 class Recipe;
+class Sound;
 class Tile;
 class TouchArrangement;
 
@@ -20,7 +22,9 @@ class ContentMod : public Object {
 	HashMap<String, MinicraftImage*>* itemTextures = nullptr;
 	HashMap<String, MinicraftImage*>* tileTextures = nullptr;
 	HashMap<String, MinicraftImage*>* entityTextures = nullptr; // By the keys of the sprites
+	HashMap<String, Sound*>* sounds = nullptr; // By their keys
 	HashMap<String, String>* titles = nullptr;
+	HashMap<String, String>* texts = nullptr; // Translations, by the English text
 	HashMap<String, String>* itemNames = nullptr; // From upper case to how they are written
 	HashMap<String, String>* tileNames = nullptr;
 	HashMap<String, String>* creatureNames = nullptr;
@@ -41,6 +45,12 @@ class ContentMod : public Object {
 	String readName(JsonReader* entry, HashMap<String, String>* names);
 	MinicraftImage* readTexture(String folder, String fullName, int width, int height);
 	String findTile(String name);
+	/** The mod with this content, which is this one or one that it needs, or null. `names` are its names of this kind. */
+	ContentMod* findOwner(String name, HashMap<String, String>* ContentMod::*names, String* found);
+	String find(String name, HashMap<String, String>* ContentMod::*names, bool known, String kind);
+	void readSounds();
+	void readTexts();
+	void setNames();
 	void readItem(JsonReader* entry, String fullName);
 	void readTile(JsonReader* entry, String fullName);
 	void readRecipe(JsonReader* entry);
@@ -54,7 +64,8 @@ public:
 	/** The version of the format of mods, which each mod names. */
 	static constexpr int API_VERSION = 4;
 	static constexpr int MAX_JSON_SIZE = 1 << 20, MAX_TEXTURE_SIZE = 1 << 18;
-	static constexpr int MAX_KEYS = 16;
+	static constexpr int MAX_KEYS = 16, MAX_NEEDS = 20;
+	static constexpr int MAX_SOUND_SIZE = 1 << 20, MAX_SOUNDS = 100, MAX_SOUNDS_SIZE = 16 << 20;
 	static constexpr int MAX_ITEMS = 2000, MAX_TILES = 1000, MAX_RECIPES = 5000, MAX_CREATURES = 500, MAX_PROJECTILES = 500;
 
 	File* file = nullptr; // Null while it is imported
@@ -70,6 +81,14 @@ public:
 		String key;    // At first
 		String title;
 	};
+	/** Another mod whose content this one uses. */
+	class Need : public Object {
+	public:
+		String id, version; // The version can be empty.
+		ContentMod* mod = nullptr; // While both are loaded
+	};
+	ArrayList<Need*>* needs = new ArrayList<Need*>();
+	ArrayList<ModOption*>* options = new ArrayList<ModOption*>();
 	ArrayList<ChatCommand*>* commands = new ArrayList<ChatCommand*>();
 	ArrayList<Key*>* keys = new ArrayList<Key*>();
 	String interfaceScript = nullptr; // The script with the screens of the mod, or null
@@ -101,8 +120,19 @@ public:
 	ModCreature::Kind* findCreature(String name);
 	ModProjectile::Kind* findProjectile(String name);
 
-	/** Gives the textures to the game again, after all textures were removed. */
-	void applyTextures();
+	/** Gives the textures and sounds to the game again, after all of them were removed. */
+	void applyResources();
+
+	/** The key of a sound of this mod, or the name itself if it has no such sound. */
+	String getSoundKey(String name);
+	/** The file of a sound, for guests who do not have the mod. */
+	Array<uint8_t> readSound(String key);
+	/** A text of the mod in the language of the player, or the same text if there is no translation. */
+	String translate(String text);
+	/** The language was changed. */
+	void updateLanguage();
+	/** Whether the version is the wanted one or a newer one. */
+	bool isAtLeast(String wanted);
 
 private:
 	void createLists();

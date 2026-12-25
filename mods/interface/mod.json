@@ -2,10 +2,14 @@
 	"api": 4,
 	"id": "interface",
 	"name": "Interface+",
-	"version": "1.1",
+	"version": "1.2",
 	"author": "Minicraft+",
 	"description": "Drag items with the mouse or a finger, a quick bar, a stick for phones, and a chat with commands.",
 	"interface": "main",
+	"options": [
+		{"name": "quick-bar", "title": "Quick bar", "type": "toggle", "default": true},
+		{"name": "message-seconds", "title": "Seconds of messages", "type": "number", "min": 3, "max": 30, "default": 8}
+	],
 	"keys": [
 		{"name": "chat", "key": "T", "title": "Chat"},
 		{"name": "command", "key": "SLASH", "title": "Command"},

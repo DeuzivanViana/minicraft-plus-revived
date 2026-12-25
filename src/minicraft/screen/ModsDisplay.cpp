@@ -13,6 +13,7 @@
 #include "minicraft/mod/ContentMod.h"
 #include "minicraft/mod/ContentMods.h"
 #include "minicraft/mod/Mod.h"
+#include "minicraft/mod/ModOption.h"
 #include "minicraft/mod/ModReload.h"
 #include "minicraft/mod/ModSource.h"
 #include "minicraft/mod/ui/ModInterface.h"
@@ -20,9 +21,11 @@
 #include "minicraft/screen/Menu.h"
 #include "minicraft/screen/PopupDisplay.h"
 #include "minicraft/screen/RelPos.h"
+#include "minicraft/screen/entry/ArrayEntry.h"
 #include "minicraft/screen/entry/BlankEntry.h"
 #include "minicraft/screen/entry/BooleanEntry.h"
 #include "minicraft/screen/entry/ChangeListener.h"
+#include "minicraft/screen/entry/RangeEntry.h"
 #include "minicraft/screen/entry/SelectEntry.h"
 #include "minicraft/screen/entry/StringEntry.h"
 #include "minicraft/core/Action.h"
@@ -83,7 +86,7 @@ protected:
 
 public:
 	ModEntry(ContentMod* mod, Action* onSelect)
-		: PictureEntry(mod->name + u" "_s + mod->version, mod->error.isEmpty() ? mod->description : mod->error, mod->getIcon(), u"Book"_s, onSelect), mod(mod) {}
+		: PictureEntry(mod->name + u" "_s + mod->version, mod->error.isEmpty() ? mod->translate(mod->description) : mod->error, mod->getIcon(), u"Book"_s, onSelect), mod(mod) {}
 	int getColor(bool isSelected) override {
 		if (!mod->error.isEmpty()) {
 			return isSelected ? Color::RED : Color::get(1, 150, 40, 40);
@@ -118,15 +121,59 @@ public:
 	}
 };
 
+/** An option of a mod. What is chosen counts at once. */
+static ListEntry* createEntry(ContentMod* mod, ModOption* option) {
+	auto change = [=](int value) {
+		if (value == option->get()) {
+			return; // An entry tells its first value too.
+		}
+		option->set(value);
+		try {
+			ModOption::save(mod);
+		} catch (IOException* e) {
+			showMessage(mod->name, e->getMessage());
+		}
+	};
+	String title = mod->translate(option->title);
+	if (option->type == ModOption::Type::Toggle) {
+		auto* entry = new BooleanEntry(title, option->get() == 1);
+		entry->setChangeAction(lambda<ChangeListener>([=](Object* value) { change(unbox<bool>(value) ? 1 : 0); }));
+		return entry;
+	}
+	if (option->type == ModOption::Type::Number) {
+		auto* entry = new RangeEntry(title, option->getMin(), option->getMax(), option->get());
+		entry->setChangeAction(lambda<ChangeListener>([=](Object* value) { change(unbox<Integer>(value)); }));
+		return entry;
+	}
+	Array<Object*> choices = newArray<Object*>(option->choices.length);
+	for (int i = 0; i < choices.length; i++) {
+		choices[i] = box(mod->translate(option->choices[i]));
+	}
+	auto* entry = new ArrayEntry(title, true, choices);
+	entry->setSelection(option->get());
+	entry->setChangeAction(lambda<ChangeListener>([=](Object*) { change(entry->getSelection()); }));
+	return entry;
+}
+
 /** One mod: what it is, what is wrong with it, and what can be done with it. */
 static Display* createDetails(ContentMod* mod) {
 	auto* entries = new ArrayList<ListEntry*>();
 	entries->add(new HeaderEntry(mod));
 	entries->add(new BlankEntry());
 	entries->add(new BlankEntry());
-	String text = mod->error.isEmpty() ? mod->description : mod->error;
+	String text = mod->error.isEmpty() ? mod->translate(mod->description) : mod->error;
 	if (!text.isEmpty()) {
 		for (StringEntry* line : StringEntry::useLines(mod->error.isEmpty() ? Color::GRAY : Color::RED, false, Array<String> {text})) {
+			entries->add(line);
+		}
+		entries->add(new BlankEntry());
+	}
+	if (!mod->needs->isEmpty()) {
+		String names = u""_s;
+		for (ContentMod::Need* need : *mod->needs) {
+			names = names + (names.isEmpty() ? u""_s : u", "_s) + need->id + (need->version.isEmpty() ? u""_s : u" "_s + need->version);
+		}
+		for (StringEntry* line : StringEntry::useLines(Color::GRAY, false, Array<String> {Localization::getLocalized(u"minicraft.displays.mods.needs"_s, Array<Object*> {box(names)})})) {
 			entries->add(line);
 		}
 		entries->add(new BlankEntry());
@@ -147,6 +194,9 @@ static Display* createDetails(ContentMod* mod) {
 		}
 	}));
 	entries->add(enabled);
+	for (ModOption* option : *mod->options) {
+		entries->add(createEntry(mod, option));
+	}
 	if (!mod->file->isDirectory()) {
 		entries->add(new SelectEntry(u"minicraft.displays.mods.delete"_s, lambda<Action>([=]() {
 			auto* callbacks = new ArrayList<PopupDisplay::PopupActionCallback*>();

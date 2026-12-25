@@ -1,14 +1,15 @@
 -- Quests and achievements: a list, and what the selected one is about.
 
 local style = require("style")
+local T = mod.text -- Finds the words in lang/, or shows these
 
 local goals = {}
 
 local function progress(ui, goal)
 	if goal.completed then
-		ui:text("Completed", {color = style.good})
+		ui:text(T("Completed"), {color = style.good})
 	elseif goal.total > 1 then
-		ui:text("Progress", {value = `{goal.done}/{goal.total}`})
+		ui:text(T("Progress"), {value = `{goal.done}/{goal.total}`})
 		ui:bar(goal.done / goal.total)
 	end
 end
@@ -28,7 +29,7 @@ function goals.quests(ui, all)
 		end
 	end
 	if #rows == 0 then
-		ui:text("No quests yet", {color = style.muted})
+		ui:text(T("No quests yet"), {color = style.muted})
 		return
 	end
 	ui:columns(3, 2)
@@ -57,12 +58,12 @@ function goals.achievements(ui, all)
 		ui:text(achievement.title, {color = style.title, wrap = true, lines = 3})
 		ui:text(achievement.description, {wrap = true, lines = 5})
 		ui:space(4)
-		ui:text("Score", {value = achievement.score})
+		ui:text(T("Score"), {value = achievement.score})
 	end
 	ui:endColumns()
 	ui:hints(16, 146)
 	ui:at(16, 146, ui.width - 32, 10)
-	ui:text("", {value = `{unlocked}/{#all}  Score {score}`, valueColor = style.good})
+	ui:text("", {value = `{unlocked}/{#all}  {T("Score")} {score}`, valueColor = style.good})
 end
 
 return goals

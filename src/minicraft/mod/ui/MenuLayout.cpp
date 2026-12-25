@@ -46,9 +46,11 @@ void MenuLayout::check(JSONObject* menus) {
 
 List<ListEntry*>* MenuLayout::arrange(String menu, List<ListEntry*>* entries) {
 	JSONArray* groups = nullptr;
+	ContentMod* owner = nullptr;
 	for (ContentMod* mod : *ContentMods::getAll()) {
 		if (mod->isLoaded() && mod->getMenus() != nullptr && mod->getMenus()->has(menu)) {
 			groups = readGroups(mod->getMenus(), menu);
+			owner = mod;
 			break;
 		}
 	}
@@ -76,7 +78,7 @@ List<ListEntry*>* MenuLayout::arrange(String menu, List<ListEntry*>* entries) {
 				break;
 			}
 		}
-		addGroup(group->getText(u"title"_s, 30, u""_s), found);
+		addGroup(owner->translate(group->getText(u"title"_s, 30, u""_s)), found);
 	}
 	addGroup(u""_s, left);
 	return arranged;

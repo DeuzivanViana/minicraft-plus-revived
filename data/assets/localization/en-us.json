@@ -568,6 +568,7 @@
   "minicraft.displays.mods.import.description": "Choose a file with a mod",
   "minicraft.displays.mods.reload.description": "After changing their files",
   "minicraft.displays.mods.enabled": "Enabled",
+  "minicraft.displays.mods.needs": "Needs %s",
   "minicraft.displays.mods.delete": "Delete",
   "minicraft.displays.mods.delete.confirm": "Delete this mod? Its blocks and items in your worlds stay hidden until it is back.",
   "minicraft.displays.mods.conflicts": "Other mods already show some of its screens:",

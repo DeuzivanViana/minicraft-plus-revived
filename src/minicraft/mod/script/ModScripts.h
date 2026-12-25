@@ -45,6 +45,8 @@ private:
 	void addEntityType();
 	void addDataType();
 	void addWorld();
+	/** What the mod knows about itself: options and translations. */
+	void addMod();
 	void addPlayerMethods(script::ObjectType& type);
 	/** A field that only players have. Returns false if there is no such field. */
 	bool getPlayerField(Mob* mob, const std::string& field, script::Value& value);

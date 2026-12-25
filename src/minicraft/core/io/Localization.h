@@ -32,6 +32,9 @@ public:
 	 */
 	static String getLocalized(String key, Array<Object*> arguments);
 
+	/** Whether the selected language or the default one has a text for this. */
+	static bool has(String key) { return localization->containsKey(key); }
+
 	/** Sets how the content of a mod is shown. A translation in the files of the language wins. */
 	static void setName(String contentName, String shown);
 	static void removeNames();

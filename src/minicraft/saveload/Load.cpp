@@ -49,6 +49,7 @@
 #include "minicraft/level/tile/MissingTile.h"
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
+#include "minicraft/mod/ContentMods.h"
 #include "minicraft/mod/ContentName.h"
 #include "minicraft/mod/ModCreature.h"
 #include "minicraft/network/Network.h"
@@ -789,6 +790,7 @@ void Load::loadPrefs(String filename, bool partialLoad) {
 	if (json->has(u"lang"_s)) {
 		String lang = json->getString(u"lang"_s);
 		Localization::changeLanguage(lang);
+		ContentMods::updateLanguage();
 	}
 
 	SkinDisplay::setSelectedSkin(json->optString(u"skin"_s, u"minicraft.skin.paul"_s));

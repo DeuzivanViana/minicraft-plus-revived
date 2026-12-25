@@ -9,6 +9,7 @@ namespace minicraft {
 class PlayerInterface : public Object {
 public:
 	static PlayerInterface* current;
+	static constexpr int MAX_MUTED = 100;
 
 	ModUi* hud = nullptr; // What a mod adds to the status display, or null
 	UiMemory* hudMemory = new UiMemory();
@@ -18,6 +19,7 @@ public:
 
 	ArrayList<ChatMessage*>* messages = new ArrayList<ChatMessage*>();
 	ArrayList<Long>* messageTimes = new ArrayList<Long>(); // Of the last ones that this player wrote
+	HashMap<String, String>* muted = new HashMap<String, String>(); // Whom this player does not read: ids and names
 	bool isOperator = false; // Whether the host allowed this guest to use the commands of operators
 };
 

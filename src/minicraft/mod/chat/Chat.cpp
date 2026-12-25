@@ -41,6 +41,9 @@ ChatCommand* ChatCommand::read(JsonReader* entry) {
 	return command;
 }
 
+String ChatCommand::getHelp() { return mod->translate(help); }
+String ChatCommand::getUsage() { return mod->translate(usage); }
+
 String Chat::clean(String text) {
 	auto* clean = new StringBuilder();
 	for (char16_t c : text.toCharArray()) {
@@ -56,6 +59,43 @@ String Chat::clean(String text) {
 String Chat::getName() {
 	if (Guest* guest = Host::getCurrent()) return guest->getName();
 	return Host::getHostName();
+}
+
+String Chat::getId() {
+	if (Guest* guest = Host::getCurrent()) return guest->getId();
+	return HOST_ID;
+}
+
+/** Finds out something about another player. */
+static String readFrom(Player* player, String (*read)()) {
+	String found = nullptr;
+	Host::forEachPlayer([&] {
+		if (Game::player == player) found = read();
+	});
+	return found;
+}
+
+bool Chat::mute(Player* other) {
+	String id = readFrom(other, &Chat::getId);
+	HashMap<String, String>* muted = PlayerInterface::current->muted;
+	if (id == nullptr || other == Game::player || muted->size() >= PlayerInterface::MAX_MUTED) return false;
+	muted->put(id, readFrom(other, &Chat::getName));
+	return true;
+}
+
+bool Chat::unmute(String name) {
+	HashMap<String, String>* muted = PlayerInterface::current->muted;
+	for (auto* entry : *muted->entrySet()) {
+		if (!entry->getValue().equalsIgnoreCase(name)) continue;
+		muted->remove(entry->getKey());
+		return true;
+	}
+	return false;
+}
+
+bool Chat::hasMuted(Player* other) {
+	String id = readFrom(other, &Chat::getId);
+	return id != nullptr && PlayerInterface::current->muted->containsKey(id);
 }
 
 static void add(String name, String text, int color) {
@@ -79,7 +119,10 @@ void Chat::say(String text) {
 	String name = getName();
 	const int color = NAME_COLORS[Host::getCurrentPlace() % static_cast<int>(std::size(NAME_COLORS))];
 	Logging::NETWORK->info(u"<{}> {}"_s, Array<Object*> {box(name), box(text)});
-	Host::forEachPlayer([&] { add(name, text, color); });
+	String id = getId();
+	Host::forEachPlayer([&] {
+		if (!PlayerInterface::current->muted->containsKey(id)) add(name, text, color);
+	});
 }
 
 bool Chat::isTooFast() {
@@ -149,7 +192,7 @@ void Chat::run(String line) {
 	running = nullptr;
 	if (command->scripts->isStopped()) return tell(localize(u"minicraft.chat.failed"_s, name));
 	if (answer.kind == script::Value::Kind::Text) tell(String::fromUtf8(answer.text.substr(0, 4000)));
-	else if (answer.kind == script::Value::Kind::Boolean && !answer.boolean) tell(localize(u"minicraft.chat.usage"_s, u"/"_s + name + (command->usage.isEmpty() ? u""_s : u" "_s + command->usage)));
+	else if (answer.kind == script::Value::Kind::Boolean && !answer.boolean) tell(localize(u"minicraft.chat.usage"_s, u"/"_s + name + (command->usage.isEmpty() ? u""_s : u" "_s + command->getUsage())));
 }
 
 } // namespace minicraft

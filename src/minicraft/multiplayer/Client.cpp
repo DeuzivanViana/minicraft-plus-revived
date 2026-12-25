@@ -45,10 +45,17 @@ struct Session {
 	int displayNumber = -1;
 	std::optional<Pointer> movement; // Not sent yet
 	std::vector<std::pair<std::u16string, std::u16string>> modKeys; // Their actions and keys
+	std::u16string soundName; // The one that is coming
+	std::vector<uint8_t> soundBytes;
+	size_t allSoundBytes = 0;
+	std::u16string wantedSound; // Was played before it was here
+	std::chrono::steady_clock::time_point wantedSince {};
 };
 Session* session = nullptr;
 String playerName, error;
 Client::View view;
+/** The sounds of the mods of the host. Not in the session, because the garbage collector does not look there. */
+HashMap<String, Sound*>* hostSounds = nullptr;
 
 String localize(String key) { return Localization::getLocalized(key, Array<Object*>()); }
 
@@ -94,6 +101,7 @@ void Client::connect(String address, String code, String name) {
 		address = address.substring(0, colon);
 	}
 	session = new Session;
+	hostSounds = new HashMap<String, Sound*>();
 	session->connection = SecureConnection::connect(
 		address.trim().toUtf8(), port, code.trim().toUpperCase().toUtf8(), protocol::VERSION, protocol::MAX_HOST_MESSAGE);
 }
@@ -103,6 +111,7 @@ void Client::disconnect() {
 	session->connection->close();
 	delete session;
 	session = nullptr;
+	hostSounds = nullptr;
 	view = View();
 }
 
@@ -158,9 +167,10 @@ void Client::handle(const std::vector<uint8_t>& message) {
 		case MessageType::Refused: end(describe(static_cast<RefusalReason>(reader.readByte()))); break;
 		case MessageType::Frame: readFrame(reader); break;
 		case MessageType::Sounds:
-			for (int count = reader.readByte(); count > 0; count--) Sound::play(reader.readText(protocol::MAX_LABEL));
+			for (int count = reader.readByte(); count > 0; count--) playSound(reader.readText(protocol::MAX_SOUND_NAME));
 			reader.end();
 			break;
+		case MessageType::SoundData: readSound(reader); break;
 		case MessageType::Keys: {
 			const int count = reader.readByte();
 			if (count > actions::MAX_MOD_KEYS) throw new MessageException(u"There are too many keys"_s);
@@ -175,6 +185,38 @@ void Client::handle(const std::vector<uint8_t>& message) {
 		}
 		default: throw new MessageException(u"An unknown message came"_s);
 	}
+}
+
+void Client::playSound(String name) {
+	if (!name.contains(u"/"_s)) return Sound::play(name);
+	if (Sound* sound = hostSounds->get(name)) return sound->play();
+	session->wantedSound = std::u16string(name.data(), static_cast<size_t>(name.length()));
+	session->wantedSince = std::chrono::steady_clock::now();
+}
+
+void Client::readSound(MessageReader& reader) {
+	String text = reader.readText(protocol::MAX_SOUND_NAME);
+	const std::u16string name(text.data(), static_cast<size_t>(text.length()));
+	const int flags = reader.readByte();
+	const std::vector<uint8_t> part = reader.readRest();
+	std::vector<uint8_t>& bytes = session->soundBytes;
+	if (flags & protocol::FIRST_PART) {
+		session->soundName = name;
+		bytes.clear();
+	}
+	session->allSoundBytes += part.size();
+	if (!text.contains(u"/"_s) || name != session->soundName || bytes.size() + part.size() > protocol::MAX_SOUND_SIZE || session->allSoundBytes > protocol::MAX_SOUND_BYTES) {
+		throw new MessageException(u"A sound is wrong"_s);
+	}
+	bytes.insert(bytes.end(), part.begin(), part.end());
+	if (!(flags & protocol::LAST_PART)) return;
+	Array<uint8_t> file = newArray<uint8_t>(static_cast<int>(bytes.size()));
+	std::copy(bytes.begin(), bytes.end(), file.begin());
+	bytes.clear();
+	Sound* sound = Sound::read(new platform::ByteStream(file)); // Throws if it is damaged.
+	hostSounds->put(text, sound);
+	if (session->wantedSound == name && std::chrono::steady_clock::now() - session->wantedSince < std::chrono::seconds(2)) sound->play();
+	session->wantedSound.clear();
 }
 
 void Client::readFrame(MessageReader& reader) {

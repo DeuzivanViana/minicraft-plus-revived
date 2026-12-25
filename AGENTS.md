@@ -54,6 +54,7 @@ The code keeps the shape of the Java version, on top of the small library in `sr
 - **Static data** is filled by `initClass()`, called in a fixed order by `ClassInitializer.cpp`. A new class with static data needs a call
   there. A class whose name is saved or logged needs a line in `ClassRegistry.cpp`.
 - **Numbers of tiles** (`Tile::id`) of mods change each time the mods are loaded. Save and send names.
+- **Languages:** a new text of the game goes into `en-us.json` and `pt-br.json`, and a test compares them.
 - **Mods are loaded again while the game runs** (`ModReload`). A new list to which mods add needs a `removeMods` that `ContentMods::reloadAll` calls.
 - **Global state of one player**, such as `Game::player`, belongs to a guest while the host works for that guest. A new variable like this has
   to be added to `Guest::exchange`, or guests will change that of the host.

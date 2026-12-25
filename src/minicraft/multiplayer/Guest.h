@@ -38,6 +38,8 @@ class Guest : public Object {
 
 	struct Network; // Not an object of the garbage collector
 	Network* network;
+	class Upload;
+	ArrayList<Upload*>* uploads; // Sounds that the guest gets
 
 	// What is exchanged with the static fields
 	Player* player = nullptr;
@@ -79,6 +81,8 @@ class Guest : public Object {
 	void setActions(uint64_t down, uint64_t clicked);
 	void tap(int x, int y);
 	void sendFrame();
+	/** Sends the next part of a sound of a mod. */
+	void sendUploads();
 
 public:
 	const int place; // From 1
@@ -89,6 +93,7 @@ public:
 	bool isJoined() { return joined; }
 	bool isConnected();
 	String getName() { return name; }
+	String getId() { return id; }
 	/** Its player, unless the scope of this guest is active. */
 	Player* getPlayer() { return player; }
 

@@ -6,6 +6,7 @@
 #include "minicraft/gfx/Color.h"
 #include "minicraft/gfx/Point.h"
 #include "minicraft/gfx/Screen.h"
+#include "minicraft/mod/ContentMods.h"
 #include "minicraft/screen/Menu.h"
 #include "minicraft/screen/RelPos.h"
 #include "minicraft/screen/entry/ListEntry.h"
@@ -57,6 +58,7 @@ LanguageSettingsDisplay::LanguageSettingsDisplay() : Display(true) {
 
 void LanguageSettingsDisplay::languageSelected(Localization::LocaleInformation* locale) {
 	Localization::changeLanguage(locale->locale);
+	ContentMods::updateLanguage();
 	Game::exitDisplay();
 }
 

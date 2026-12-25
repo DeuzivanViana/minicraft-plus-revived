@@ -17,8 +17,13 @@ public:
 	static ModSource* open(platform::ByteStream* archive, String name);
 
 	virtual bool has(String path) = 0;
+	/** The names of the files in a folder that have this ending, without it, in alphabetic order. */
+	ArrayList<String>* list(String folder, String ending);
 	/** Reads a file, or throws an `IOException`. */
 	virtual platform::ByteStream* read(String path, int maxSize) = 0;
+
+protected:
+	virtual ArrayList<String>* listAll(String folder) = 0;
 };
 
 } // namespace minicraft

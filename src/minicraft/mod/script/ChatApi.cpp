@@ -52,6 +52,29 @@ void ModScripts::addChatMethods(script::ObjectType& type) {
 		if (mayAct()) as(self, [&] { Chat::tell(text); });
 		return {};
 	});
+	auto readOther = [this](const Arguments& arguments) {
+		Mob* other = mob(arguments, 1);
+		if (!instanceOf<Player>(other)) throw Error("this only works with players");
+		return cast<Player>(other);
+	};
+	add("mute", [=](Player* self, const Arguments& arguments) -> Value {
+		Player* other = readOther(arguments);
+		bool done = false;
+		as(self, [&] { done = Chat::mute(other); });
+		return done;
+	});
+	add("unmute", [](Player* self, const Arguments& arguments) -> Value {
+		String name = String::fromUtf8(arguments.text(1, api::MAX_NAME));
+		bool done = false;
+		as(self, [&] { done = Chat::unmute(name); });
+		return done;
+	});
+	add("hasMuted", [=](Player* self, const Arguments& arguments) -> Value {
+		Player* other = readOther(arguments);
+		bool found = false;
+		as(self, [&] { found = Chat::hasMuted(other); });
+		return found;
+	});
 	add("messages", [](Player* self, const Arguments& arguments) -> Value {
 		const int count = arguments.integer(1, 1, Chat::MAX_MESSAGES, Chat::MAX_MESSAGES);
 		std::vector<Value> found;
@@ -79,7 +102,7 @@ void ModScripts::addChatMethods(script::ObjectType& type) {
 		as(self, [&] {
 			for (ChatCommand* command : *Chat::getCommands()) {
 				if (!Chat::isAllowed(command)) continue;
-				found.push_back(Value::tableOf({{"name", command->name.toUtf8()}, {"usage", command->usage.toUtf8()}, {"help", command->help.toUtf8()}, {"cheat", command->isCheat}}));
+				found.push_back(Value::tableOf({{"name", command->name.toUtf8()}, {"usage", command->getUsage().toUtf8()}, {"help", command->getHelp().toUtf8()}, {"cheat", command->isCheat}}));
 			}
 		});
 		return Value::listOf(std::move(found));

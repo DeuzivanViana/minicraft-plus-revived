@@ -112,7 +112,7 @@ In `hud`, nothing has the focus, but grids can be touched: use `ui:tapped`.
 
 Players also have, besides what [modding.md](modding.md#scripts) lists: `stamina`, `maxStamina`, `hunger`, `maxHunger`, `armor`, `maxArmor`,
 `armorItem`, `held`, `slots`, `score`, `isHost`, `homeX`, `homeY`, `effects`, and `items()`, `count(name)`, `hold(index)`, `putAway()`,
-`drop(index, all)`, `drop("held")`, `swap(index, index)`, `sort("kind")` or `sort("name")`, `wear(index)`, `takeOff()`, `feed(amount)`, `teleport(x, y)`, `messages(count)`, `notifications()`, `commands()`, `submit(text)`, `tell(text)`. An item is
+`drop(index, all)`, `drop("held")`, `swap(index, index)`, `sort("kind")` or `sort("name")`, `wear(index)`, `takeOff()`, `feed(amount)`, `teleport(x, y)`, `messages(count)`, `notifications()`, `commands()`, `submit(text)`, `tell(text)`, `mute(other)`, `unmute(name)`, `hasMuted(other)`. An item is
 `{name, title, kind, count, index, durability, damage}`. Armor that was taken off keeps its damage. `take(name, all)` and `delete(index, all)` only work in creative mode.
 
 ## Keys
@@ -153,5 +153,8 @@ and `false` shows the usage. `player:submit(text)` sends what a player wrote, a 
 
 `world` has more for commands: `players()`, `mode()`, `setMode(name)`, `seed()`, `clock()`, `setTime(name)`, `findItem(name)`,
 `summon(creature, level, x, y)`, and only in commands of the host `setOperator(player, allowed)` and `kick(player)`.
+
+The world keeps the last 50 messages of each player, whom they muted, and who is an operator, in `mods.json` in its folder. Answers to commands and what
+`tell` shows are not kept. `tell` also reaches a player who muted the writer: ask `other:hasMuted(player)` first.
 
 Whatever players write is hostile: `tonumber("nan")` is a number, and `string.find` needs `true` as its last argument to search plain text.

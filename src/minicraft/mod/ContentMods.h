@@ -23,8 +23,12 @@ public:
 	 */
 	static bool applyInterfaces();
 	static ArrayList<ContentMod*>* getAll();
-	/** Gives the textures of the mods to the game again, after the resource packs replaced all textures. */
-	static void applyTextures();
+	/** Gives the textures and sounds of the mods to the game again, after the resource packs replaced them. */
+	static void applyResources();
+	/** Has to be called after the player chose another language. */
+	static void updateLanguage();
+	/** The file of a sound of a mod, or null. */
+	static Array<uint8_t> readSound(String key);
 
 	/** Turns a mod on or off, which counts after the next `reloadAll`. */
 	static void setEnabled(ContentMod* mod, bool enabled);

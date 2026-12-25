@@ -2,6 +2,8 @@
 	{"name": "help", "usage": "[command]", "help": "Lists the commands", "script": "commands"},
 	{"name": "list", "help": "Says who is playing", "script": "commands"},
 	{"name": "msg", "usage": "<player> <text>", "help": "Writes to only one player", "script": "commands"},
+	{"name": "mute", "usage": "<player>", "help": "Hides what a player writes, only for you", "script": "commands"},
+	{"name": "unmute", "usage": "<player>", "help": "Takes that back", "script": "commands"},
 	{"name": "give", "usage": "[player] <item> [amount]", "help": "Gives items", "who": "operators", "cheat": true, "script": "commands"},
 	{"name": "time", "usage": "morning|day|evening|night", "help": "Changes the time", "who": "operators", "cheat": true, "script": "commands"},
 	{"name": "tp", "usage": "<player> | <x> <y> | home", "help": "Takes you to another place", "who": "operators", "cheat": true, "script": "commands"},

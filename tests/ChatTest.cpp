@@ -12,6 +12,8 @@
 #include "minicraft/mod/ContentMods.h"
 #include "minicraft/mod/chat/Chat.h"
 #include "minicraft/mod/ui/PlayerInterface.h"
+#include "minicraft/saveload/Save.h"
+#include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/screen/ChunkWaitDisplay.h"
 
 #include <filesystem>
@@ -146,4 +148,43 @@ TEST(wrong_lists_of_commands_are_refused) {
 		CHECK(load(list, "function say() end")->error.startsWith(u"commands.json"_s));
 	}
 	CHECK(load(R"([{"name": "say", "script": "main"}])", "function say() end", 2)->error.contains(u"\"api\": 3"_s));
+}
+
+TEST(chat_is_kept_with_the_world) {
+	start();
+	const fs::path file = fs::path(test::worldFolder(u"Chat"_s).toUtf8()) / "mods.json";
+	new Save(u"Chat"_s);
+	SaveWriter::waitUntilIdle();
+	CHECK(!fs::exists(file)); // Nothing to keep
+	for (int i = 0; i < 60; i++) submit(u"Olá "_s + i);
+	Chat::tell(u"private"_s);
+	new Save(u"Chat"_s);
+	SaveWriter::waitUntilIdle();
+	test::createWorld(u"Empty"_s);
+	CHECK_EQUAL(PlayerInterface::current->messages->size(), 0);
+	test::loadWorld(u"Chat"_s);
+	CHECK_EQUAL(PlayerInterface::current->messages->size(), 50);
+	CHECK_EQUAL(last(), std::string("Olá 59"));
+	CHECK_EQUAL(PlayerInterface::current->messages->get(0)->name, u"Player"_s);
+	const int64_t age = System::currentTimeMillis() - PlayerInterface::current->messages->get(49)->time;
+	CHECK(age >= 0 && age < 60'000);
+}
+
+TEST(damaged_chat_of_a_world_is_harmless) {
+	start();
+	submit(u"Hi"_s);
+	new Save(u"Chat"_s);
+	SaveWriter::waitUntilIdle();
+	const fs::path file = fs::path(test::worldFolder(u"Chat"_s).toUtf8()) / "mods.json";
+	CHECK(fs::exists(file));
+	const std::string forged = R"({"players": {"host": {"operator": 5, "muted": {"x": 1}, "chat": [{"name": "A\n\u00a7mB", "text": "x\ny", "color": -5, "time": 1e300}, {"text": 3}]}}})";
+	for (const std::string& content : {std::string("nonsense"), std::string("[]"), std::string(R"({"players": 3})"), std::string(R"({"players": {"host": 3}})"), forged, std::string(5 << 20, ' ')}) {
+		write(file, content);
+		test::loadWorld(u"Chat"_s);
+		for (ChatMessage* message : *PlayerInterface::current->messages) {
+			CHECK_EQUAL(message->text, u"xy"_s);
+			CHECK_EQUAL(message->name, u"AmB"_s);
+			CHECK_EQUAL(message->time, int64_t(0));
+		}
+	}
 }

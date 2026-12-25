@@ -16,6 +16,7 @@
 #include "minicraft/level/Level.h"
 #include "minicraft/mod/ContentMod.h"
 #include "minicraft/mod/ModCreature.h"
+#include "minicraft/mod/ModOption.h"
 #include "minicraft/mod/ModProjectile.h"
 #include "minicraft/mod/ModSource.h"
 #include "minicraft/multiplayer/Host.h"
@@ -88,6 +89,7 @@ ModScripts::ModScripts(ContentMod* mod, ModSource* source)
 	addUiType();
 	addWorld();
 	addCommandWorld();
+	addMod();
 	environment->addFunction("", "print", guarded([this](const Arguments& arguments) -> Value {
 		if (!mayAct()) return {};
 		std::string line;
@@ -429,7 +431,7 @@ void ModScripts::addWorld() {
 	});
 	add("time", [](const Arguments&) -> Value { return Updater::getTime()->name().toLowerCase().toUtf8(); });
 	add("playSound", [this](const Arguments& arguments) -> Value {
-		String name = String::fromUtf8(arguments.text(0, MAX_NAME));
+		String name = mod->getSoundKey(String::fromUtf8(arguments.text(0, MAX_NAME)));
 		if (mayAct()) Sound::play(name);
 		return {};
 	});
@@ -445,6 +447,22 @@ void ModScripts::addWorld() {
 		const int amount = arguments.integer(4, 1, 100, 1);
 		if (level->isGenerated(x >> 4, y >> 4) && mayAct(amount)) level->dropItem(x, y, amount, Array<Item*> {Items::get(item)});
 		return {};
+	});
+}
+
+void ModScripts::addMod() {
+	environment->addFunction("mod", "option", [this](const Arguments& arguments) -> Value {
+		String name = String::fromUtf8(arguments.text(0, MAX_NAME));
+		for (ModOption* option : *mod->options) {
+			if (!option->name.equals(name)) continue;
+			if (option->type == ModOption::Type::Toggle) return option->get() == 1;
+			if (option->type == ModOption::Type::Choice) return option->choices[option->get()].toUtf8();
+			return option->get();
+		}
+		throw Error("mod.json has no option \"" + name.toUtf8() + "\"");
+	});
+	environment->addFunction("mod", "text", [this](const Arguments& arguments) -> Value {
+		return mod->translate(String::fromUtf8(arguments.text(0, 4000))).toUtf8();
 	});
 }
 

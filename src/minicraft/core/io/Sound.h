@@ -35,10 +35,18 @@ public:
 
 private:
 	explicit Sound(Array<int16_t> raw);
+	/** Returns null if this is not a format that the game plays. */
+	static Sound* convert(platform::WavFile* file);
 
 public:
 	static void resetSounds();
 	static void loadSound(String key, platform::ByteStream* in, String pack);
+	/** Reads a sound, or throws an `IOException` if it cannot be used. */
+	static Sound* read(platform::ByteStream* in);
+	/** Adds the sound of a mod, whose key has a slash. */
+	static void add(String key, Sound* sound);
+	/** Takes the sounds of all mods away. */
+	static void removeMods();
 
 	/**
 	 * Recommend `#play(String)` and `#loop(String, int)`.

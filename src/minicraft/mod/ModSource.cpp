@@ -16,6 +16,16 @@ public:
 		}
 		return platform::ByteStream::open(folder->resolve(path), maxSize);
 	}
+
+protected:
+	ArrayList<String>* listAll(String path) override {
+		auto* names = new ArrayList<String>();
+		File* file = folder->resolve(path)->toFile();
+		if (file->isDirectory()) {
+			for (String name : file->list()) names->add(name);
+		}
+		return names;
+	}
 };
 
 class ArchiveSource : public ModSource {
@@ -46,9 +56,29 @@ public:
 		}
 		return archive->getInputStream(entry);
 	}
+
+protected:
+	ArrayList<String>* listAll(String path) override {
+		auto* names = new ArrayList<String>();
+		String start = prefix + path + u"/"_s;
+		for (platform::ZipEntry* entry : *archive->entries()) {
+			String name = entry->getName();
+			if (name.startsWith(start) && name.indexOf(u"/"_s, start.length()) < 0) names->add(name.substring(start.length()));
+		}
+		return names;
+	}
 };
 
 } // namespace
+
+ArrayList<String>* ModSource::list(String folder, String ending) {
+	auto* found = new ArrayList<String>();
+	for (String name : *listAll(folder)) {
+		if (name.endsWith(ending)) found->add(name.substring(0, name.length() - ending.length()));
+	}
+	found->sort(lambda<Comparator<String>>([](String a, String b) -> int { return a.compareTo(b); }));
+	return found;
+}
 
 ModSource* ModSource::open(File* file) {
 	if (file->isDirectory()) {
