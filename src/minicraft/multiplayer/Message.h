@@ -23,6 +23,7 @@ enum class MessageType : uint8_t {
 	Refused,
 	Frame, // What the guest sees, and what its touch buttons do
 	Sounds,
+	Keys, // Those of the mods of the host
 };
 
 /** Why a guest is not or no longer in the world. */
@@ -30,12 +31,12 @@ enum class RefusalReason : uint8_t { Version = 1, Full, DamagedSave, Closed, Err
 
 namespace protocol {
 constexpr int PORT = 4225;
-constexpr int VERSION = 1; // Has to grow with each change of the messages
+constexpr int VERSION = 2; // Has to grow with each change of the messages
 constexpr size_t MAX_GUEST_MESSAGE = 4096;
 constexpr size_t MAX_HOST_MESSAGE = 1 << 20;
-constexpr int MAX_NAME = 16, MAX_TEXT = 256, MAX_LABEL = 40;
+constexpr int MAX_NAME = 16, MAX_TEXT = 256, MAX_LABEL = 40, MAX_ACTION = 60;
 constexpr int MAX_WIDTH = 680; // Of a picture. Two of them fit into the memory of the compression.
-constexpr int IN_MENU = 1, TYPING = 2; // The flags of a frame
+constexpr int IN_MENU = 1, TYPING = 2, MOUSE = 4; // The flags of a frame
 constexpr size_t TOKEN_SIZE = 16; // Tells a guest that comes back from the others
 } // namespace protocol
 

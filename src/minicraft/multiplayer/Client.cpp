@@ -42,6 +42,7 @@ struct Session {
 	uint64_t down = 0;
 	int width = 0, left = 0, right = 0, topRight = 0;
 	int displayNumber = -1;
+	std::vector<std::pair<std::u16string, std::u16string>> modKeys; // Their actions and keys
 };
 Session* session = nullptr;
 String playerName, error;
@@ -158,6 +159,18 @@ void Client::handle(const std::vector<uint8_t>& message) {
 			for (int count = reader.readByte(); count > 0; count--) Sound::play(reader.readText(protocol::MAX_LABEL));
 			reader.end();
 			break;
+		case MessageType::Keys: {
+			const int count = reader.readByte();
+			if (count > actions::MAX_MOD_KEYS) throw new MessageException(u"There are too many keys"_s);
+			session->modKeys.clear();
+			for (int i = 0; i < count; i++) {
+				String action = reader.readText(protocol::MAX_ACTION), key = reader.readText(protocol::MAX_LABEL);
+				if (!action.contains(u"/"_s) || !key.matches(u"^[A-Z0-9_-]+$"_s)) throw new MessageException(u"A key has a wrong name"_s);
+				session->modKeys.emplace_back(std::u16string(action.data(), static_cast<size_t>(action.length())), std::u16string(key.data(), static_cast<size_t>(key.length())));
+			}
+			reader.end();
+			break;
+		}
 		default: throw new MessageException(u"An unknown message came"_s);
 	}
 }
@@ -166,6 +179,7 @@ void Client::readFrame(MessageReader& reader) {
 	const int flags = reader.readByte();
 	view.inMenu = flags & protocol::IN_MENU;
 	view.isTyping = flags & protocol::TYPING;
+	view.usesMouse = flags & protocol::MOUSE;
 	const int displayNumber = reader.readByte();
 	view.typingBottom = Math::max(0, Math::min(reader.readShort(), Renderer::HEIGHT));
 	view.rowHeight = Math::max(1, reader.readByte());
@@ -244,10 +258,22 @@ void Client::sendInput(InputHandler* input) {
 		if (input->inputDown(name)) down |= uint64_t {1} << i;
 		if (input->inputPressed(name)) clicked |= uint64_t {1} << i;
 	}
+	for (size_t i = 0; !view.isTyping && i < session->modKeys.size(); i++) {
+		const auto& [action, key] = session->modKeys[i];
+		String name(action.data(), static_cast<int>(action.size()));
+		if (!input->hasAction(name)) name = String(key.data(), static_cast<int>(key.size())); // This device does not have the mod.
+		const uint64_t bit = uint64_t {1} << (actions::FIRST_MOD_KEY + static_cast<int>(i));
+		if (input->inputDown(name)) down |= bit;
+		if (input->inputPressed(name)) clicked |= bit;
+	}
 	sendActions(down, clicked);
 
 	if (!view.isTyping) return;
-	String text = input->getKeysTyped((String) nullptr);
+	auto* typed = new StringBuilder();
+	for (char16_t c : input->takeTyped().toCharArray()) {
+		if ((c >= u' ' && c != u'\x7F') || c == u'\b' || c == u'\n') typed->append(c);
+	}
+	String text = typed->toString();
 	if (input->getMappedKey(u"CTRL-V"_s)->isClicked()) text = text + (new ClipboardHandler())->getClipboardContents();
 	if (text.isEmpty()) return;
 	MessageWriter writer(MessageType::Text);

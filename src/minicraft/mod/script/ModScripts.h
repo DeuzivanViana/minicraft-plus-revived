@@ -48,6 +48,8 @@ private:
 	void addPlayerMethods(script::ObjectType& type);
 	/** A field that only players have. Returns false if there is no such field. */
 	bool getPlayerField(Mob* mob, const std::string& field, script::Value& value);
+	void addChatMethods(script::ObjectType& type);
+	void addCommandWorld();
 	void addUiType();
 	/** The `ui` with which a method was called. */
 	ModUi* requireUi(const script::Arguments& arguments);

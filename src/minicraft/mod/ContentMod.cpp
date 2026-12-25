@@ -17,6 +17,7 @@
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/ContentName.h"
 #include "minicraft/mod/JsonReader.h"
+#include "minicraft/mod/chat/Chat.h"
 #include "minicraft/mod/ModTile.h"
 #include "minicraft/mod/ScriptedItem.h"
 #include "minicraft/mod/script/ModScripts.h"
@@ -268,6 +269,24 @@ void ContentMod::readContent() {
 	for (int i = 0; i < recipeList->length(); i++) {
 		at(u"recipes.json, entry "_s + (i + 1), [&] { readRecipe(new JsonReader(recipeList->getJSONObject(i))); });
 	}
+	at(u"commands.json"_s, [&] {
+		JSONArray* list = readList(u"commands.json"_s, Chat::MAX_COMMANDS);
+		if (api < 3 && list->length() > 0) {
+			throw new IOException(u"Commands need \"api\": 3 in mod.json"_s);
+		}
+		for (int i = 0; i < list->length(); i++) {
+			ChatCommand* command = ChatCommand::read(new JsonReader(list->getJSONObject(i)));
+			if (scripts == nullptr) {
+				scripts = new ModScripts(this, source);
+			}
+			scripts->load(command->script);
+			if (!scripts->has(command->script, command->name.toUtf8().c_str())) {
+				throw new IOException(u"The script \""_s + command->script + u"\" has no function \""_s + command->name + u"\""_s);
+			}
+			command->scripts = scripts;
+			commands->add(command);
+		}
+	});
 	if (source->has(u"menus.json"_s)) {
 		at(u"menus.json"_s, [&] {
 			if (api < 3) {

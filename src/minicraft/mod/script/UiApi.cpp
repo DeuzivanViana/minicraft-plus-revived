@@ -14,6 +14,7 @@
 #include "minicraft/mod/ContentMod.h"
 #include "minicraft/mod/script/ApiValues.h"
 #include "minicraft/mod/script/ModScripts.h"
+#include "minicraft/mod/ui/ModInterface.h"
 #include "minicraft/mod/ui/ModScreen.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/screen/AchievementsDisplay.h"
@@ -262,7 +263,12 @@ void ModScripts::addUiType() {
 	add("key", [this](ModUi* ui, const Arguments& arguments) -> Value {
 		String action = api::readAction(arguments, 1);
 		String key = Game::input->getMapping(action);
-		if (key.equals(u"NO_KEY"_s)) key = action;
+		if (key.equals(u"NO_KEY"_s)) {
+			key = action;
+			for (ContentMod::Key* modKey : *ModInterface::getKeys()) { // A guest only knows those of its own mods.
+				if (modKey->action.equalsIgnoreCase(action)) key = modKey->key;
+			}
+		}
 		if (key.indexOf(u'/') > 0) key = key.substring(0, key.indexOf(u'/')); // One of its keys is enough.
 		const bool tapped = ui->hint(action, key, readLine(arguments.get(2), "label"), arguments.get(3).isNil() ? String(nullptr) : api::readAction(arguments, 3));
 		return tapped || (screen != nullptr && screen->isPressed(action));

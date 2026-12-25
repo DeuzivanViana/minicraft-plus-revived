@@ -6,6 +6,7 @@
 #include "minicraft/core/io/Localization.h"
 #include "minicraft/core/io/Sound.h"
 #include "minicraft/entity/Direction.h"
+#include "minicraft/entity/furniture/Bed.h"
 #include "minicraft/entity/mob/Player.h"
 #include "minicraft/entity/particle/TextParticle.h"
 #include "minicraft/gfx/Color.h"
@@ -53,7 +54,7 @@ static std::string nameOf(Entity* entity) {
 	if (instanceOf<ModCreature>(entity)) return cast<ModCreature>(entity)->getKind()->name.toUtf8();
 	if (instanceOf<Player>(entity)) {
 		String name = Host::getName(cast<Player>(entity));
-		return name == nullptr ? "Player" : name.toUtf8();
+		return (name == nullptr ? Host::getHostName() : name).toUtf8();
 	}
 	return Class::of(entity)->getSimpleName().toUtf8();
 }
@@ -86,6 +87,7 @@ ModScripts::ModScripts(ContentMod* mod, ModSource* source)
 	addDataType();
 	addUiType();
 	addWorld();
+	addCommandWorld();
 	environment->addFunction("", "print", guarded([this](const Arguments& arguments) -> Value {
 		if (!mayAct()) return {};
 		std::string line;
@@ -307,8 +309,16 @@ void ModScripts::addEntityType() {
 		return {};
 	});
 	add("teleport", [this](const Arguments& arguments) -> Value {
-		ModCreature* self = creature(arguments);
 		const int x = arguments.integer(1, -MAX_POSITION, MAX_POSITION), y = arguments.integer(2, -MAX_POSITION, MAX_POSITION);
+		if (Mob* target = mob(arguments, 0); instanceOf<Player>(target)) {
+			auto* player = cast<Player>(target);
+			if (Bed::inBed(player)) return false;
+			player->stopRiding();
+			player->x = x; // If the land is not there yet, the game waits for it.
+			player->y = y;
+			return true;
+		}
+		ModCreature* self = creature(arguments);
 		if (!self->getLevel()->isGenerated(x >> 4, y >> 4)) return false;
 		self->x = x;
 		self->y = y;
@@ -352,6 +362,7 @@ void ModScripts::addEntityType() {
 		return {};
 	});
 	addPlayerMethods(type);
+	addChatMethods(type);
 	entityType = environment->addType(std::move(type));
 }
 

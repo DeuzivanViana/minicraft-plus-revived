@@ -27,6 +27,7 @@ public:
 		int width = 0;
 		bool inMenu = false;
 		bool isTyping = false;
+		bool usesMouse = false;
 		int typingBottom = 0;
 		int rowHeight = 8;
 		Array<TouchAction*> buttons;

@@ -3,6 +3,7 @@
 #include "minicraft/mod/ModCreature.h"
 #include "minicraft/mod/ModProjectile.h"
 #include "minicraft/mod/ModSource.h"
+#include "minicraft/mod/chat/Chat.h"
 
 namespace minicraft {
 
@@ -66,6 +67,7 @@ public:
 		String key;    // At first
 		String title;
 	};
+	ArrayList<ChatCommand*>* commands = new ArrayList<ChatCommand*>();
 	ArrayList<Key*>* keys = new ArrayList<Key*>();
 	String interfaceScript = nullptr; // The script with the screens of the mod, or null
 

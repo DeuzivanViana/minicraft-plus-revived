@@ -16,6 +16,7 @@ public:
 	/** Forgets the kinds of mods. */
 	static void removeMods();
 	static bool contains(String name);
+	static Set<String>* getNames() { return factories->keySet(); }
 	/** Creates an entity that is not in a world yet. Returns null if the name is unknown. */
 	static Entity* create(String name, int mobLevel);
 

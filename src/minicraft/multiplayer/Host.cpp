@@ -1,4 +1,5 @@
 #include "minicraft/mod/ui/ModScreen.h"
+#include "minicraft/mod/ui/PlayerInterface.h"
 #include "minicraft/multiplayer/Host.h"
 
 #include "minicraft/core/Game.h"
@@ -14,6 +15,7 @@
 #include "minicraft/saveload/Load.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/saveload/SaveWriter.h"
+#include "minicraft/screen/MultiplayerDisplay.h"
 #include "minicraft/screen/ContainerDisplay.h"
 #include "minicraft/screen/WorldSelectDisplay.h"
 #include "minicraft/util/Logging.h"
@@ -77,6 +79,7 @@ void Host::stop() {
 void Host::forgetWorld() {
 	stop();
 	saves = new HashMap<String, GuestSave*>();
+	PlayerInterface::current = new PlayerInterface();
 }
 
 bool Host::isOpen() { return listener != nullptr; }
@@ -103,6 +106,33 @@ String Host::getName(Player* player) {
 		if (guest->isJoined() && player == (guest == current ? Game::player : guest->getPlayer())) return guest->getName();
 	}
 	return nullptr;
+}
+
+String Host::getHostName() {
+	String name = MultiplayerDisplay::savedUsername == nullptr ? u""_s : MultiplayerDisplay::savedUsername.trim();
+	return name.isEmpty() ? u"Player"_s : name;
+}
+
+String Host::makeUnique(String name) {
+	ArrayList<String>* names = getNames();
+	names->add(getHostName());
+	String unique = name;
+	for (int i = 2;; i++) {
+		bool taken = false;
+		for (String other : *names) taken |= other.equalsIgnoreCase(unique);
+		if (!taken) return unique;
+		String number = u" "_s + i;
+		unique = (name.length() + number.length() > protocol::MAX_NAME ? name.substring(0, protocol::MAX_NAME - number.length()) : name) + number;
+	}
+}
+
+bool Host::kick(Player* player) {
+	for (Guest* guest : *new ArrayList<Guest*>(getGuests())) {
+		if (guest == current || !guest->isJoined() || guest->getPlayer() != player) continue;
+		guest->leave(RefusalReason::Closed);
+		return true;
+	}
+	return false;
 }
 
 int Host::getPlayerCount() {

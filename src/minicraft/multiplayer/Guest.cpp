@@ -88,6 +88,7 @@ Guest::Guest(std::unique_ptr<SecureConnection> connection, int place) : network(
 	displayQuery = new ArrayDeque<Display*>();
 	notifications = new ArrayList<String>();
 	interface = new PlayerInterface();
+	modKeys = new ArrayList<ContentMod::Key*>();
 }
 
 void Guest::exchange() {
@@ -165,6 +166,7 @@ void Guest::join(MessageReader& reader) {
 	reader.end();
 
 	if (id.isEmpty() || !Host::makeRoom(this)) return leave(RefusalReason::Full);
+	name = Host::makeUnique(name);
 	try {
 		enterWorld(Host::load(id));
 	} catch (Throwable* error) { // Its files are kept.
@@ -173,6 +175,8 @@ void Guest::join(MessageReader& reader) {
 	}
 	joined = true;
 	network->connection->send(MessageWriter(MessageType::Welcome).get());
+	keysVersion = ModInterface::getKeysVersion();
+	sendKeys();
 	Host::announce(u"minicraft.multiplayer.joined"_s, name);
 }
 
@@ -209,10 +213,26 @@ void Guest::setView(MessageReader& reader) {
 	}
 }
 
+void Guest::sendKeys() {
+	modKeys = ModInterface::getKeys();
+	while (modKeys->size() > actions::MAX_MOD_KEYS) modKeys->remove(modKeys->size() - 1);
+	MessageWriter writer(MessageType::Keys);
+	writer.writeByte(modKeys->size());
+	for (ContentMod::Key* key : *modKeys) {
+		writer.writeText(key->action, protocol::MAX_ACTION);
+		writer.writeText(key->key, protocol::MAX_LABEL);
+	}
+	network->connection->send(writer.get());
+}
+
 void Guest::setActions(uint64_t newDown, uint64_t clicked) {
 	for (int i = 0; i < actions::COUNT; i++) {
 		const uint64_t bit = uint64_t {1} << i;
 		if ((newDown | down | clicked) & bit) input->setAction(actions::nameOf(i), (newDown & bit) != 0, (clicked & bit) != 0);
+	}
+	for (int i = 0; i < modKeys->size(); i++) {
+		const uint64_t bit = uint64_t {1} << (actions::FIRST_MOD_KEY + i);
+		if ((newDown | down | clicked) & bit) input->setAction(modKeys->get(i)->action, (newDown & bit) != 0, (clicked & bit) != 0);
 	}
 	down = newDown;
 }
@@ -273,9 +293,13 @@ void Guest::sendFrame() {
 		sentDisplay = display;
 		displayNumber++;
 	}
+	if (keysVersion != ModInterface::getKeysVersion()) {
+		keysVersion = ModInterface::getKeysVersion();
+		sendKeys();
+	}
 	const bool isTyping = display != nullptr && display->isTyping();
 	MessageWriter writer(MessageType::Frame);
-	writer.writeByte((display != nullptr ? protocol::IN_MENU : 0) | (isTyping ? protocol::TYPING : 0));
+	writer.writeByte((display != nullptr ? protocol::IN_MENU : 0) | (isTyping ? protocol::TYPING : 0) | (display != nullptr && display->usesMouse() ? protocol::MOUSE : 0));
 	writer.writeByte(displayNumber);
 	writer.writeShort(isTyping ? display->getTypingBottom() : 0);
 	writer.writeByte(display != nullptr ? display->getTouchRowHeight() : 8);

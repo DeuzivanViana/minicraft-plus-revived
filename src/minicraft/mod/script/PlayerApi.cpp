@@ -66,6 +66,8 @@ bool ModScripts::getPlayerField(Mob* mob, const std::string& field, Value& value
 	else if (field == "slots") value = self->getInventory()->getMaxSlots();
 	else if (field == "score") value = self->getScore();
 	else if (field == "isHost") value = Host::getName(self) == nullptr;
+	else if (field == "homeX") value = self->spawnx * 16 + 8;
+	else if (field == "homeY") value = self->spawny * 16 + 8;
 	else if (field == "effects") {
 		std::vector<Value> effects;
 		for (auto* effect : *self->potioneffects->entrySet()) {

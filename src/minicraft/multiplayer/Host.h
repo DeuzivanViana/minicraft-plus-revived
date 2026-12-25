@@ -52,6 +52,12 @@ public:
 	static ArrayList<String>* getNames();
 	/** The name of the player of a guest, or null. */
 	static String getName(Player* player);
+	/** The name of the player of this device. */
+	static String getHostName();
+	/** Ends the game of a guest, who can come back. Returns false if the player is not one. */
+	static bool kick(Player* player);
+	/** Changes a name until nobody else has it. */
+	static String makeUnique(String name);
 	/** The number of players that are alive, with the one of this device. */
 	static int getPlayerCount();
 

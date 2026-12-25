@@ -54,7 +54,12 @@ ArrayList<ContentMod::Key*>* ModInterface::getKeys() {
 	return keys;
 }
 
+static int keysVersion = 0;
+
+int ModInterface::getKeysVersion() { return keysVersion; }
+
 void ModInterface::updateKeys() {
+	keysVersion++;
 	if (Game::input == nullptr) return;
 	auto* keys = new HashMap<String, String>();
 	for (ContentMod::Key* key : *getKeys()) keys->put(key->action, key->key);

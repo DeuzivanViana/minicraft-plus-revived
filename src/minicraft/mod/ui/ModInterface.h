@@ -23,6 +23,8 @@ public:
 	static void updateKeys();
 	/** The keys of all mods, in a fixed order. */
 	static ArrayList<ContentMod::Key*>* getKeys();
+	/** Another number after each change of the keys. */
+	static int getKeysVersion();
 	/** Lets mods act on their keys and describe the status display of the current player. Has to be called after the tick of the input. */
 	static void tick();
 };
