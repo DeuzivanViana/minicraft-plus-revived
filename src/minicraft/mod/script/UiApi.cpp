@@ -435,7 +435,8 @@ void ModScripts::addUiType() {
 		return Value::listOf(std::move(names));
 	});
 	add("describe", [this](ModUi*, const Arguments& arguments) -> Value {
-		Item* item = Items::get(mod->findItem(String::fromUtf8(arguments.text(1, api::MAX_NAME))));
+		Item* item = mod->findItemOfAnyMod(String::fromUtf8(arguments.text(1, api::MAX_NAME)));
+		if (item == nullptr) return {};
 		Value value = api::itemOf(item, 0);
 		value.fields.emplace_back("description", item->getDescription().toUtf8());
 		return value;

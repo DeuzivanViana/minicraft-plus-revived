@@ -597,6 +597,13 @@ String ContentMod::findItem(String name) {
 	return find(name, &ContentMod::itemNames, Items::contains(name), u"item"_s);
 }
 
+Item* ContentMod::findItemOfAnyMod(String name) {
+	if (name.contains(u"/"_s) && !name.startsWith(id + u"/"_s)) {
+		return Items::contains(name) ? Items::get(name) : nullptr;
+	}
+	return Items::get(findItem(name));
+}
+
 String ContentMod::findTile(String name) {
 	return find(name, &ContentMod::tileNames, Tiles::contains(name), u"tile"_s);
 }

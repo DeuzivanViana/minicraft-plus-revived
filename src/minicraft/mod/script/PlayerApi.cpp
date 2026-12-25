@@ -110,7 +110,8 @@ void ModScripts::addPlayerMethods(script::ObjectType& type) {
 		return Value::listOf(std::move(items));
 	});
 	add("count", [this](Player* self, const Arguments& arguments) -> Value {
-		return self->getInventory()->count(Items::get(mod->findItem(String::fromUtf8(arguments.text(1, api::MAX_NAME)))));
+		Item* item = mod->findItemOfAnyMod(String::fromUtf8(arguments.text(1, api::MAX_NAME)));
+		return item == nullptr ? 0 : self->getInventory()->count(item);
 	});
 	// Each of these returns whether it did something. An index can be outdated, because the inventory changes while a screen is open.
 	add("hold", [readIndex](Player* self, const Arguments& arguments) -> Value {
@@ -199,7 +200,9 @@ void ModScripts::addPlayerMethods(script::ObjectType& type) {
 	});
 	add("take", [this](Player* self, const Arguments& arguments) -> Value {
 		if (!isCreative()) return false;
-		Item* item = Items::get(mod->findItem(String::fromUtf8(arguments.text(1, api::MAX_NAME))))->copy();
+		Item* item = mod->findItemOfAnyMod(String::fromUtf8(arguments.text(1, api::MAX_NAME)));
+		if (item == nullptr) return false;
+		item = item->copy();
 		if (instanceOf<StackableItem>(item)) {
 			auto* stack = cast<StackableItem>(item);
 			stack->count = arguments.get(2).isTrue() ? stack->maxCount : 1;

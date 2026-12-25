@@ -38,23 +38,30 @@ namespace fs = std::filesystem;
 
 namespace {
 
-ContentMod* mod() { return ContentMods::getAll()->get(0); }
+ContentMod* mod() {
+	for (ContentMod* mod : *ContentMods::getAll()) {
+		if (mod->id.equals(u"interface"_s)) return mod;
+	}
+	return nullptr;
+}
 
 void setMode(const char* name) { Settings::set(u"mode"_s, box(String::fromUtf8(std::string("minicraft.settings.mode.") + name))); }
 
-/** A survival world with an empty inventory, and the mod. */
-void start() {
+/** A survival world with an empty inventory, and the mod, alone or next to the example mod. */
+void start(bool withExample = false) {
 	const fs::path mods = fs::path(Game::gameDir.toUtf8()) / "mods";
 	fs::remove_all(mods);
 	fs::create_directories(mods);
 	fs::copy(TEST_INTERFACE_MOD, mods / "interface", fs::copy_options::recursive);
+	if (withExample) fs::copy(TEST_EXAMPLE_MOD, mods / "example", fs::copy_options::recursive);
 	test::createWorld(u"Interface"_s);
 	setMode("survival");
 	Game::player->getInventory()->clearInv();
 	Game::player->activeItem = nullptr;
 	test::tickUntil([] { return !ChunkWaitDisplay::isNeeded() && Game::currentDisplay == nullptr; });
 	ContentMods::reloadAll();
-	CHECK_EQUAL(ContentMods::getAll()->size(), 1);
+	CHECK_EQUAL(ContentMods::getAll()->size(), withExample ? 2 : 1);
+	for (ContentMod* each : *ContentMods::getAll()) CHECK_EQUAL(each->error, u""_s);
 	CHECK_EQUAL(mod()->error, u""_s);
 }
 
@@ -380,4 +387,42 @@ TEST(interface_mod_drags_items) {
 	move(middleOf("bag", 0), middleOf("all", 3)); // Deletes it
 	CHECK_EQUAL(bag->invSize(), 2);
 	press({"exit"});
+}
+
+/** Another mod must never break the interface, whatever it adds. */
+TEST(interface_mod_works_with_other_mods) {
+	start(true);
+	setMode("creative");
+	openInventory();
+	press({"searcher-bar"});
+	type(u"ruby"_s);
+	press({"select"}); // Goes to the items that were found
+	for (int i = 0; i < 12; i++) {
+		press({"cursor-right"});
+		checkScreen();
+	}
+	press({"select", "exit"});
+	bool taken = false;
+	for (int i = 0; i < Game::player->getInventory()->invSize(); i++) taken |= Game::player->getInventory()->get(i)->getName().contains(u"/"_s);
+	CHECK(taken);
+
+	// All that the other mod adds, in each tab, with the mode that shows most of it
+	setMode("survival");
+	int items = 0;
+	for (Item* item : *Items::getAll()) {
+		if (!item->getName().contains(u"/"_s)) continue;
+		items++;
+		Game::player->getInventory()->clearInv();
+		command(("/give " + item->getName().toUtf8()).c_str());
+		CHECK_EQUAL(Game::player->getInventory()->count(item), 1);
+		openInventory();
+		for (int tab = 0; tab < 4; tab++) {
+			press({"cursor-down", "page-down"});
+			checkScreen();
+		}
+		press({"exit"});
+	}
+	CHECK(items > 3);
+	CHECK_EQUAL(command("/spawn example/ruby imp"), std::string("1 example/ruby imp"));
+	CHECK_EQUAL(command("/give example/nothing"), std::string("There is no item example/nothing"));
 }

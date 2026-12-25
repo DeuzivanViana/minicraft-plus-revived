@@ -350,7 +350,8 @@ void ModScripts::addEntityType() {
 	});
 	add("give", [this](const Arguments& arguments) -> Value {
 		Player* player = requirePlayer(mob(arguments, 0));
-		Item* item = Items::get(mod->findItem(String::fromUtf8(arguments.text(1, MAX_NAME))));
+		Item* item = mod->findItemOfAnyMod(String::fromUtf8(arguments.text(1, MAX_NAME)));
+		if (item == nullptr) return {};
 		int amount = arguments.integer(2, 1, 100, 1);
 		if (instanceOf<StackableItem>(item)) {
 			cast<StackableItem>(item)->count = amount;
@@ -458,11 +459,11 @@ void ModScripts::addWorld() {
 		return {};
 	});
 	add("drop", [this](const Arguments& arguments) -> Value {
-		String item = mod->findItem(String::fromUtf8(arguments.text(0, MAX_NAME)));
+		Item* item = mod->findItemOfAnyMod(String::fromUtf8(arguments.text(0, MAX_NAME)));
 		Level* level = findLevel(arguments, 1);
 		const int x = arguments.integer(2, -MAX_POSITION, MAX_POSITION), y = arguments.integer(3, -MAX_POSITION, MAX_POSITION);
 		const int amount = arguments.integer(4, 1, 100, 1);
-		if (level->isGenerated(x >> 4, y >> 4) && mayAct(amount)) level->dropItem(x, y, amount, Array<Item*> {Items::get(item)});
+		if (item != nullptr && level->isGenerated(x >> 4, y >> 4) && mayAct(amount)) level->dropItem(x, y, amount, Array<Item*> {item});
 		return {};
 	});
 }

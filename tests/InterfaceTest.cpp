@@ -417,6 +417,41 @@ end)");
 	Game::setDisplay(nullptr);
 }
 
+TEST(scripts_use_items_of_mods_that_they_do_not_need) {
+	start("");
+	fs::copy(TEST_EXAMPLE_MOD, modsFolder() / "example", fs::copy_options::recursive);
+	Settings::set(u"mode"_s, box(u"minicraft.settings.mode.creative"_s));
+	auto check = [](const char* expected) {
+		install("test", R"(
+function inventory(ui, player)
+	if done then return end
+	done = true
+	local ruby = ui:describe("example/ruby")
+	player:give("example/ruby", 2)
+	world.drop("example/ruby", player.level, player.x, player.y)
+	ui:setText("out", `{ruby and ruby.title} {player:take("example/ruby")} {player:count("example/ruby")}`)
+end)");
+		ContentMods::reloadAll();
+		open(new PlayerInvDisplay(Game::player));
+		CHECK_EQUAL(out(), std::string(expected));
+		for (ContentMod* mod : *ContentMods::getAll()) CHECK_EQUAL(mod->error, u""_s);
+		Game::setDisplay(nullptr);
+	};
+	check("Ruby true 3");
+	fs::remove_all(modsFolder() / "example");
+	check("nil false 0"); // As if there were none of them, because that is no mistake of this mod.
+	Settings::set(u"mode"_s, box(u"minicraft.settings.mode.survival"_s));
+
+	// A name without a mod, or one of the mod itself, is a mistake.
+	for (const char* wrong : {"rubby", "test/ruby"}) {
+		install("test", std::string("function inventory(ui) ui:describe('") + wrong + "') end");
+		ContentMods::reloadAll();
+		open(new PlayerInvDisplay(Game::player));
+		CHECK(!ContentMods::getAll()->get(0)->error.isEmpty());
+		Game::setDisplay(nullptr);
+	}
+}
+
 TEST(mod_screens_craft) {
 	start(R"(
 function crafting(ui, player)

@@ -130,6 +130,11 @@ public:
 	void removeRecipes();
 	/** Finds an item of this mod or of the game. Throws an `IOException` if there is none, like the next ones. */
 	String findItem(String name);
+	/**
+	 * The item of this name for a script, which can also use the full names of mods that this one does not need. Null if such a mod is not
+	 * there or has no such item. Throws an `IOException` for other unknown names, because those are mistakes.
+	 */
+	Item* findItemOfAnyMod(String name);
 	String findTile(String name);
 	/** A biome of the surface. */
 	String findBiome(String name);

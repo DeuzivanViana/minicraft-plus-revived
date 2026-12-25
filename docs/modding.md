@@ -106,7 +106,9 @@ A `material` and a `tool` can also have a `script`.
 Recipes have `station` (hands, workbench, oven, furnace, anvil, enchanter, loom or dye vat), `makes`, `amount` (default 1) and `needs`, up to 8
 items with their amounts. Players know them from the start.
 
-Names of items and tiles are looked up in the mod first, then in the game. Those of other mods need their full name and an entry in `needs`.
+Names of items and tiles are looked up in the mod first, then in the game. Those of other mods need their full name and an entry in `needs`. Scripts
+can use the full names of items of all mods without it. If that mod is not there, `describe` returns nil, `count` 0, `take` false, and
+`give` and `drop` do nothing, so check instead of relying on it. A screen that shows items has to work with those of any mod.
 
 | Creature field | Meaning | Default |
 | --- | --- | --- |
