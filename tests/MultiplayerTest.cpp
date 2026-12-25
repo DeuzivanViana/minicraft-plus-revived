@@ -14,6 +14,9 @@
 #include "minicraft/item/Items.h"
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/Tiles.h"
+#include "minicraft/mod/ContentMod.h"
+#include "minicraft/mod/ContentMods.h"
+#include "minicraft/mod/ModCreature.h"
 #include "minicraft/multiplayer/Actions.h"
 #include "minicraft/multiplayer/Client.h"
 #include "minicraft/multiplayer/FrameCodec.h"
@@ -312,6 +315,37 @@ TEST(chest_belongs_to_one_player_at_a_time) {
 	tickUntil([&]() { return ana.flags == 0; });
 	chest->use(Game::player);
 	CHECK(Game::getDisplay() != nullptr);
+}
+
+TEST(scripts_get_the_guest_that_acts) {
+	namespace fs = std::filesystem;
+	const fs::path folder = fs::path(Game::gameDir.toUtf8()) / "mods/example";
+	fs::create_directories(folder.parent_path());
+	fs::copy(TEST_EXAMPLE_MOD, folder, fs::copy_options::recursive);
+	ContentMods::loadAll();
+	startWorld(u"guest king"_s);
+	Device ana(1);
+	join(ana);
+	Updater::changeTimeOfDay(Updater::Time::Day);
+	Player* player = guestPlayer();
+	inGuest([]() { Game::player->activeItem = Items::get(u"example/ruby crown_1"_s)->copy(); });
+	Game::notifications->clear();
+	ana.press(u"ATTACK");
+	const String refusal = u"The crown only works at night, on the surface."_s;
+	bool told = false;
+	tickUntil([&]() {
+		inGuest([&]() { told |= Game::notifications->contains(refusal); });
+		return told;
+	});
+	CHECK(!Game::notifications->contains(refusal)); // The host did not ask.
+	Updater::changeTimeOfDay(Updater::Time::Night);
+	tickTimes(20);
+	ana.press(u"ATTACK");
+	tickUntil([&]() { return ModCreature::find(player->getLevel(), nullptr) != nullptr; });
+	CHECK(player->activeItem == nullptr);
+	tickTimes(200);
+	CHECK_EQUAL(ContentMods::getAll()->get(0)->error, u""_s);
+	CHECK(Host::hasGuests());
 }
 
 TEST(guest_changes_the_level_alone) {

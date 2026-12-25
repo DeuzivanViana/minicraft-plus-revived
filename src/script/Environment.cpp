@@ -25,6 +25,13 @@ Value Value::object(int type, int64_t id) {
 	return value;
 }
 
+Value Value::listOf(std::vector<Value> values) {
+	Value value;
+	value.kind = Kind::List;
+	value.list = std::move(values);
+	return value;
+}
+
 void Arguments::refuse(size_t index, const std::string& expected) const {
 	throw Error((isMethod && index == 0 ? "it has to be called with a colon, like object:method()"
 										: "argument " + std::to_string(isMethod ? index : index + 1) + " has to be " + expected));
@@ -139,8 +146,12 @@ struct Environment::State {
 			}
 			state.expired = true;
 		}
-		lua_rawcheckstack(L, 1);
-		luaL_error(L, "the script took too long");
+		lua_rawcheckstack(L, 3);
+		luaL_where(L, 0); // The script itself, unless a function like `string.gsub` is at work
+		if (*lua_tostring(L, -1) == 0) luaL_where(L, 1);
+		lua_pushliteral(L, "the script took too long");
+		lua_concat(L, 2);
+		lua_error(L);
 	}
 
 	static Value read(lua_State* L, int index) {
@@ -174,6 +185,14 @@ struct Environment::State {
 				*object = {value.type, value.id};
 				break;
 			}
+			case Value::Kind::List:
+				luaL_checkstack(L, 2, "list");
+				lua_createtable(L, static_cast<int>(value.list.size()), 0);
+				for (size_t i = 0; i < value.list.size(); i++) {
+					push(L, value.list[i]);
+					lua_rawseti(L, -2, static_cast<int>(i) + 1);
+				}
+				break;
 			default: lua_pushnil(L); break;
 		}
 	}

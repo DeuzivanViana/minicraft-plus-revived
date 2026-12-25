@@ -18,6 +18,7 @@ class JsonReader : public Object {
 public:
 	explicit JsonReader(JSONObject* object) : object(object) {}
 
+	bool has(String key) { return object->has(key); }
 	int getInt(String key, int min, int max);
 	int getInt(String key, int min, int max, int fallback);
 	bool getBoolean(String key, bool fallback);

@@ -12,6 +12,7 @@ class Tnt;
 
 class Mob : public Entity {
 protected:
+	Mob* attacker = nullptr; // Who hurts this mob, during `doHurt`
 	Array<Array<SpriteLinker::LinkedSprite*>>
 		sprites; // This contains all the mob's sprites, sorted first by direction (index corresponding to the dir variable), and then by walk animation state.
 
@@ -74,7 +75,7 @@ public:
 	 */
 	static Array<SpriteLinker::LinkedSprite*> compileSpriteList(
 		int sheetX, int sheetY, int width, int height, int mirror, int number, String key);
-	static Array<Array<SpriteLinker::LinkedSprite*>> compileMobSpriteAnimations(int sheetX, int sheetY, String key);
+	static Array<Array<SpriteLinker::LinkedSprite*>> compileMobSpriteAnimations(int sheetX, int sheetY, String key, int size = 2);
 
 private:
 	bool isWooling();

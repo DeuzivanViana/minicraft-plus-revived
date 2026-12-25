@@ -1,0 +1,22 @@
+[
+	{
+		"name": "ruby imp",
+		"health": 20,
+		"touch damage": 1,
+		"score": 80,
+		"drops": [{ "item": "ruby", "min": 0, "max": 2 }],
+		"spawn": { "levels": ["caves"], "chance": 15 },
+		"script": "ruby imp"
+	},
+	{
+		"name": "ruby king",
+		"title": "The Ruby King",
+		"boss": true,
+		"size": 32,
+		"health": 3000,
+		"touch damage": 2,
+		"score": 50000,
+		"drops": [{ "item": "ruby", "min": 15, "max": 20 }, { "item": "Gem", "min": 5, "max": 10 }],
+		"script": "ruby king"
+	}
+]

@@ -2,6 +2,7 @@
 
 #include "minicraft/core/Renderer.h"
 #include "minicraft/core/io/Localization.h"
+#include "minicraft/entity/EntityRegistry.h"
 #include "minicraft/gfx/MinicraftImage.h"
 #include "minicraft/gfx/SpriteLinker.h"
 #include "minicraft/item/ArmorItem.h"
@@ -17,6 +18,8 @@
 #include "minicraft/mod/ContentName.h"
 #include "minicraft/mod/JsonReader.h"
 #include "minicraft/mod/ModTile.h"
+#include "minicraft/mod/ScriptedItem.h"
+#include "minicraft/mod/script/ModScripts.h"
 #include "minicraft/util/Logging.h"
 #include "platform/Image.h"
 
@@ -38,9 +41,14 @@ template<class F> static void at(String place, F action) {
 void ContentMod::createLists() {
 	itemTextures = new HashMap<String, MinicraftImage*>();
 	tileTextures = new HashMap<String, MinicraftImage*>();
+	entityTextures = new HashMap<String, MinicraftImage*>();
 	titles = new HashMap<String, String>();
 	itemNames = new HashMap<String, String>();
 	tileNames = new HashMap<String, String>();
+	creatureNames = new HashMap<String, String>();
+	projectileNames = new HashMap<String, String>();
+	creatures = new HashMap<String, ModCreature::Kind*>();
+	projectiles = new HashMap<String, ModProjectile::Kind*>();
 	items = new ArrayList<Item*>();
 	tiles = new ArrayList<Tile*>();
 	recipes = new HashMap<String, ArrayList<Recipe*>*>();
@@ -68,7 +76,7 @@ ContentMod::ContentMod(platform::ByteStream* archive) {
 void ContentMod::readInformation() {
 	at(u"mod.json"_s, [&] {
 		auto* reader = new JsonReader(new JSONObject(source->read(u"mod.json"_s, MAX_JSON_SIZE)->readString()));
-		int api = reader->getInt(u"api"_s, 1, INT32_MAX);
+		api = reader->getInt(u"api"_s, 1, INT32_MAX);
 		if (api > API_VERSION) {
 			throw new IOException(u"This mod needs a newer version of the game"_s);
 		}
@@ -90,6 +98,9 @@ void ContentMod::load() {
 		readContent();
 	} catch (Exception* e) {
 		error = e->getMessage();
+		if (scripts != nullptr) {
+			scripts->discard();
+		}
 		Logging::GAMEHANDLER->warn(u"The mod {} is off: {}"_s, Array<Object*> {box(id), box(error)});
 		return;
 	}
@@ -106,6 +117,15 @@ void ContentMod::load() {
 	for (auto* entry : *recipes->entrySet()) {
 		Recipes::getStation(entry->getKey())->addAll(entry->getValue());
 	}
+	for (ModCreature::Kind* kind : *creatures->values()) {
+		EntityRegistry::add(kind->name, lambda<Function<Integer, Entity*>>([=](Integer) -> Entity* { return new ModCreature(kind); }));
+		if (kind->spawn.chance > 0) {
+			ModCreature::addSpawn(kind);
+		}
+	}
+	if (scripts != nullptr) {
+		scripts->start();
+	}
 	applyTextures();
 	Logging::GAMEHANDLER->info(u"Mod loaded: {} {}"_s, Array<Object*> {box(id), box(version)});
 }
@@ -116,6 +136,9 @@ void ContentMod::applyTextures() {
 	}
 	for (auto* texture : *tileTextures->entrySet()) {
 		Renderer::spriteLinker->setSprite(SpriteLinker::SpriteType::Tile, texture->getKey(), texture->getValue());
+	}
+	for (auto* texture : *entityTextures->entrySet()) {
+		Renderer::spriteLinker->setSprite(SpriteLinker::SpriteType::Entity, texture->getKey(), texture->getValue());
 	}
 }
 
@@ -131,14 +154,22 @@ JSONArray* ContentMod::readList(String file, int maxEntries) {
 }
 
 void ContentMod::readContent() {
-	JSONArray *itemList = nullptr, *tileList = nullptr, *recipeList = nullptr;
+	JSONArray *itemList = nullptr, *tileList = nullptr, *recipeList = nullptr, *creatureList = nullptr, *projectileList = nullptr;
 	at(u"items.json"_s, [&] { itemList = readList(u"items.json"_s, MAX_ITEMS); });
 	at(u"tiles.json"_s, [&] { tileList = readList(u"tiles.json"_s, MAX_TILES); });
 	at(u"recipes.json"_s, [&] { recipeList = readList(u"recipes.json"_s, MAX_RECIPES); });
 
-	// All names are collected first, so that items, tiles and recipes can name each other in any order.
+	at(u"creatures.json"_s, [&] { creatureList = readList(u"creatures.json"_s, MAX_CREATURES); });
+	at(u"projectiles.json"_s, [&] { projectileList = readList(u"projectiles.json"_s, MAX_PROJECTILES); });
+	if (api < 2 && creatureList->length() + projectileList->length() > 0) {
+		throw new IOException(u"Creatures and projectiles need \"api\": 2 in mod.json"_s);
+	}
+
+	// All names are collected first, so that the content can name each other in any order.
 	auto* itemReaders = new ArrayList<JsonReader*>();
 	auto* tileReaders = new ArrayList<JsonReader*>();
+	auto* creatureReaders = new ArrayList<JsonReader*>();
+	auto* projectileReaders = new ArrayList<JsonReader*>();
 	auto readNames = [&](String file, JSONArray* list, ArrayList<JsonReader*>* readers, HashMap<String, String>* names, auto readTextureOf) {
 		for (int i = 0; i < list->length(); i++) {
 			at(file + u", entry "_s + (i + 1), [&] {
@@ -148,8 +179,12 @@ void ContentMod::readContent() {
 			});
 		}
 	};
-	readNames(u"tiles.json"_s, tileList, tileReaders, tileNames, [&](String fullName) { readTexture(u"tile"_s, fullName, 16, tileTextures); });
-	readNames(u"items.json"_s, itemList, itemReaders, itemNames, [&](String fullName) { readTexture(u"item"_s, fullName, 8, itemTextures); });
+	readNames(u"tiles.json"_s, tileList, tileReaders, tileNames, [&](String fullName) { tileTextures->put(fullName.toLowerCase(), readTexture(u"tile"_s, fullName, 16, 16)); });
+	readNames(u"items.json"_s, itemList, itemReaders, itemNames, [&](String fullName) { itemTextures->put(fullName.toLowerCase(), readTexture(u"item"_s, fullName, 8, 8)); });
+	readNames(u"projectiles.json"_s, projectileList, projectileReaders, projectileNames, [&](String fullName) {
+		entityTextures->put(ModProjectile::Kind::getSpriteKey(fullName), readTexture(u"projectile"_s, fullName, 8, 8));
+	});
+	readNames(u"creatures.json"_s, creatureList, creatureReaders, creatureNames, [](String) {}); // The size of the texture is not known yet.
 	if (Tiles::getAll()->size() + tileReaders->size() > INT16_MAX / 2) { // The other half is left for missing tiles.
 		throw new IOException(u"All mods together have too many tiles"_s);
 	}
@@ -157,6 +192,14 @@ void ContentMod::readContent() {
 	for (JsonReader* reader : *tileReaders) {
 		String fullName = id + u"/"_s + reader->getText(u"name"_s, ContentName::MAX_LENGTH);
 		at(u"tiles.json, "_s + fullName, [&] { readTile(reader, fullName); });
+	}
+	for (JsonReader* reader : *projectileReaders) {
+		String fullName = id + u"/"_s + reader->getText(u"name"_s, ContentName::MAX_LENGTH);
+		at(u"projectiles.json, "_s + fullName, [&] { readProjectile(reader, fullName); });
+	}
+	for (JsonReader* reader : *creatureReaders) {
+		String fullName = id + u"/"_s + reader->getText(u"name"_s, ContentName::MAX_LENGTH);
+		at(u"creatures.json, "_s + fullName, [&] { readCreature(reader, fullName); });
 	}
 	for (JsonReader* reader : *itemReaders) {
 		String fullName = id + u"/"_s + reader->getText(u"name"_s, ContentName::MAX_LENGTH);
@@ -188,10 +231,12 @@ String ContentMod::readName(JsonReader* entry, HashMap<String, String>* names) {
 	return fullName;
 }
 
-void ContentMod::readTexture(String folder, String fullName, int size, HashMap<String, MinicraftImage*>* textures) {
-	String key = fullName.toLowerCase(), path = u"textures/"_s + folder + u"/"_s + key.substring(id.length() + 1) + u".png"_s;
+MinicraftImage* ContentMod::readTexture(String folder, String fullName, int width, int height) {
+	String path = u"textures/"_s + folder + u"/"_s + fullName.toLowerCase().substring(id.length() + 1) + u".png"_s;
+	MinicraftImage* image = nullptr;
 	platform::ByteStream* stream = source->read(path, MAX_TEXTURE_SIZE);
-	at(path, [&] { textures->put(key, new MinicraftImage(platform::ImageFile::read(stream, size, size), size, size)); });
+	at(path, [&] { image = new MinicraftImage(platform::ImageFile::read(stream, width, height), width, height); });
+	return image;
 }
 
 static String find(String name, String id, HashMap<String, String>* own, bool known, String kind) {
@@ -214,6 +259,14 @@ String ContentMod::findTile(String name) {
 	return find(name, id, tileNames, Tiles::contains(name), u"tile"_s);
 }
 
+ModCreature::Kind* ContentMod::findCreature(String name) {
+	return creatures->get(find(name, id, creatureNames, false, u"creature"_s));
+}
+
+ModProjectile::Kind* ContentMod::findProjectile(String name) {
+	return projectiles->get(find(name, id, projectileNames, false, u"projectile"_s));
+}
+
 static ToolType* findToolType(String name) {
 	for (ToolType* type : ToolType::values()) {
 		if (type->name().equalsIgnoreCase(name) && !type->noLevel) {
@@ -221,6 +274,106 @@ static ToolType* findToolType(String name) {
 		}
 	}
 	throw new IOException(u"There is no tool \""_s + name + u"\""_s);
+}
+
+Array<ModTile::Drop> ContentMod::readDrops(JsonReader* entry) {
+	JSONArray* list = entry->getArray(u"drops"_s, 20);
+	Array<ModTile::Drop> drops(list->length());
+	for (int i = 0; i < list->length(); i++) {
+		auto* reader = new JsonReader(list->getJSONObject(i));
+		ModTile::Drop& drop = drops[i];
+		drop.item = findItem(reader->getText(u"item"_s, 100));
+		drop.min = reader->getInt(u"min"_s, 0, 100, 1);
+		drop.max = reader->getInt(u"max"_s, drop.min, 100, Math::max(drop.min, 1));
+		reader->finish();
+	}
+	return drops;
+}
+
+String ContentMod::readScript(JsonReader* entry) {
+	if (!entry->has(u"script"_s)) {
+		return nullptr;
+	}
+	if (api < 2) {
+		throw new IOException(u"Scripts need \"api\": 2 in mod.json"_s);
+	}
+	String script = entry->getText(u"script"_s, 100);
+	if (scripts == nullptr) {
+		scripts = new ModScripts(this, source);
+	}
+	scripts->load(script);
+	return script;
+}
+
+void ContentMod::readProjectile(JsonReader* entry, String fullName) {
+	auto* kind = new ModProjectile::Kind();
+	kind->name = fullName;
+	kind->damage = entry->getInt(u"damage"_s, 0, 1000, 1);
+	kind->lifetime = entry->getInt(u"lifetime"_s, 1, 1200, 120);
+	kind->throughWalls = entry->getBoolean(u"through walls"_s, false);
+	kind->sprite = new SpriteLinker::LinkedSprite(SpriteLinker::SpriteType::Entity, ModProjectile::Kind::getSpriteKey(fullName));
+	entry->finish();
+	projectiles->put(fullName, kind);
+}
+
+static ModCreature::Spawn readSpawn(JsonReader* entry) {
+	ModCreature::Spawn spawn;
+	spawn.chance = entry->getInt(u"chance"_s, 1, 100);
+	JSONArray* levels = entry->getArray(u"levels"_s, 4);
+	for (int i = 0; i < levels->length(); i++) {
+		String level = levels->getString(i);
+		bool* known = level.equals(u"sky"_s)       ? &spawn.sky
+					  : level.equals(u"surface"_s) ? &spawn.surface
+					  : level.equals(u"caves"_s)   ? &spawn.caves
+					  : level.equals(u"dungeon"_s) ? &spawn.dungeon
+												   : nullptr;
+		if (known == nullptr) {
+			throw new IOException(u"There is no level \""_s + level + u"\". Use sky, surface, caves or dungeon"_s);
+		}
+		*known = true;
+	}
+	if (levels->length() == 0) {
+		throw new IOException(u"\"levels\" has to name at least one level"_s);
+	}
+	String time = entry->getText(u"time"_s, 10, u"any"_s);
+	if (!time.equals(u"any"_s) && !time.equals(u"day"_s) && !time.equals(u"night"_s)) {
+		throw new IOException(u"\"time\" has to be day, night or any"_s);
+	}
+	spawn.day = !time.equals(u"night"_s);
+	spawn.night = !time.equals(u"day"_s);
+	entry->finish();
+	return spawn;
+}
+
+void ContentMod::readCreature(JsonReader* entry, String fullName) {
+	auto* kind = new ModCreature::Kind();
+	kind->name = fullName;
+	kind->health = entry->getInt(u"health"_s, 1, 1000000);
+	kind->size = entry->getInt(u"size"_s, 16, 48, 16);
+	if (kind->size % 16 != 0) {
+		throw new IOException(u"\"size\" has to be 16, 32 or 48"_s);
+	}
+	kind->speed = entry->getInt(u"speed"_s, 0, 4, 1);
+	kind->touchDamage = entry->getInt(u"touch damage"_s, 0, 1000, 0);
+	kind->score = entry->getInt(u"score"_s, 0, 1000000, 50);
+	kind->boss = entry->getBoolean(u"boss"_s, false);
+	kind->drops = readDrops(entry);
+	if (entry->has(u"spawn"_s)) {
+		if (kind->boss) {
+			throw new IOException(u"A boss cannot have \"spawn\". Create it with a script"_s);
+		}
+		at(u"spawn"_s, [&] { kind->spawn = readSpawn(new JsonReader(entry->getObject(u"spawn"_s))); });
+	}
+	kind->script = readScript(entry);
+	entry->finish();
+	if (kind->script != nullptr) {
+		kind->scripts = scripts;
+		kind->controlled = scripts->has(kind->script, "tick");
+	}
+	String key = ModCreature::Kind::getSpriteKey(fullName);
+	entityTextures->put(key, readTexture(u"creature"_s, fullName, kind->size * 4, kind->size));
+	kind->sprites = Mob::compileMobSpriteAnimations(0, 0, key, kind->size / 8);
+	creatures->put(fullName, kind);
 }
 
 void ContentMod::readTile(JsonReader* entry, String fullName) {
@@ -239,16 +392,7 @@ void ContentMod::readTile(JsonReader* entry, String fullName) {
 		}
 		properties.behind = behind;
 	}
-	JSONArray* drops = entry->getArray(u"drops"_s, 20);
-	properties.drops = Array<ModTile::Drop>(drops->length());
-	for (int i = 0; i < drops->length(); i++) {
-		auto* reader = new JsonReader(drops->getJSONObject(i));
-		ModTile::Drop& drop = properties.drops[i];
-		drop.item = findItem(reader->getText(u"item"_s, 100));
-		drop.min = reader->getInt(u"min"_s, 0, 100, 1);
-		drop.max = reader->getInt(u"max"_s, drop.min, 100, Math::max(drop.min, 1));
-		reader->finish();
-	}
+	properties.drops = readDrops(entry);
 	entry->finish();
 	tiles->add(new ModTile(fullName, properties));
 }
@@ -258,7 +402,12 @@ void ContentMod::readItem(JsonReader* entry, String fullName) {
 	String type = entry->getText(u"type"_s, 20);
 	Item* item = nullptr;
 	if (type.equals(u"material"_s)) {
-		item = new StackableItem(fullName, sprite);
+		String script = readScript(entry);
+		if (script == nullptr) {
+			item = new StackableItem(fullName, sprite);
+		} else {
+			item = new ScriptedItem(fullName, sprite, 1, {scripts, script});
+		}
 	} else if (type.equals(u"food"_s)) {
 		item = new FoodItem(fullName, sprite, entry->getInt(u"feed"_s, 1, 10));
 	} else if (type.equals(u"armor"_s)) {
@@ -267,7 +416,13 @@ void ContentMod::readItem(JsonReader* entry, String fullName) {
 		ToolType* tool = findToolType(entry->getText(u"tool"_s, 20));
 		int level = entry->getInt(u"level"_s, 0, 4);
 		int durability = entry->getInt(u"durability"_s, 1, 100000, tool->durability * (level + 1));
-		item = new ToolItem(fullName, sprite, tool, level, durability, entry->getInt(u"attack"_s, 0, 1000, 0));
+		int attack = entry->getInt(u"attack"_s, 0, 1000, 0);
+		String script = readScript(entry);
+		if (script == nullptr) {
+			item = new ToolItem(fullName, sprite, tool, level, durability, attack);
+		} else {
+			item = new ScriptedTool(fullName, sprite, tool, level, durability, attack, {scripts, script});
+		}
 	} else if (type.equals(u"tile"_s)) {
 		String tile = findTile(entry->getText(u"tile"_s, 100));
 		JSONArray* places = entry->getArray(u"on"_s, 100);

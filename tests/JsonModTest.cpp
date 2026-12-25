@@ -210,7 +210,7 @@ TEST(damaged_mods_are_refused_as_a_whole) {
 	writeMod("good", good, R"([{"name": "block"}])");
 	writeMod("small", good);
 	write(modsFolder() / "small/textures/item/thing.png", read(fs::path(TEST_EXAMPLE_MOD) / "textures/tile/ruby lamp.png"));
-	write(modsFolder() / "newer/mod.json", R"({"api": 2, "id": "newer", "name": "Newer", "version": "1"})");
+	write(modsFolder() / "newer/mod.json", R"({"api": 3, "id": "newer", "name": "Newer", "version": "1"})");
 	write(modsFolder() / "escape/mod.json", R"({"api": 1, "id": "../x", "name": "Escape", "version": "1"})");
 	write(modsFolder() / "noise.zip", "this is not an archive");
 	write(modsFolder() / "large/mod.json", std::string(2 << 20, ' '));

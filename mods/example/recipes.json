@@ -1,4 +1,5 @@
 [
+	{ "station": "anvil", "makes": "ruby crown", "needs": { "ruby": 5, "Gold": 5 } },
 	{ "station": "workbench", "makes": "ruby lamp", "amount": 2, "needs": { "ruby": 1, "Torch": 2 } },
 	{ "station": "oven", "makes": "ruby pie", "needs": { "ruby": 1, "Wheat": 4 } },
 	{ "station": "anvil", "makes": "ruby armor", "needs": { "ruby": 10, "Gem Armor": 1 } },

@@ -7,6 +7,7 @@ namespace minicraft {
 
 class Direction;
 class Level;
+class Mob;
 class Player;
 class Screen;
 class Tile;
@@ -68,6 +69,11 @@ public:
 	// Returns the String that should be used to display this item in a menu or list.
 	virtual String getDisplayName();
 	virtual bool interactsWithWorld();
+
+	/** Called when a player attacks or works with this item in the hand. Items of mods can do something here. */
+	virtual void onSwing(Player* player) {}
+	/** Called after a player hurt a creature with this item. */
+	virtual void onHit(Player* player, Mob* target, int damage) {}
 };
 
 } // namespace minicraft

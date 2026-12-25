@@ -566,6 +566,7 @@
   "minicraft.displays.mods.import.failed": "The mod was not imported",
   "minicraft.displays.mods.none": "No mods are installed",
   "minicraft.displays.mods.restart": "Start the game again to apply the changes",
+  "minicraft.notification.mod_stopped": "The mod %s had an error and stopped. See Options, Mods.",
   "minicraft.displays.mods.errors": "Some mods have errors and are off. See Options, Mods.",
   "minicraft.displays.multiplayer": "Multiplayer",
   "minicraft.displays.multiplayer.name": "Name",

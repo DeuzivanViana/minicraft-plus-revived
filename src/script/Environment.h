@@ -26,7 +26,7 @@ public:
  * scripts never hold pointers. Tables and functions of scripts arrive as `Other`.
  */
 struct Value {
-	enum class Kind { Nil, Boolean, Number, Text, Object, Other };
+	enum class Kind { Nil, Boolean, Number, Text, Object, List, Other };
 
 	Kind kind = Kind::Nil;
 	bool boolean = false;
@@ -34,6 +34,7 @@ struct Value {
 	std::string text;
 	int type = 0;   // Of an object
 	int64_t id = 0; // Of an object
+	std::vector<Value> list; // Only from the game to a script
 
 	Value() = default;
 	Value(bool value) : kind(Kind::Boolean), boolean(value) {}
@@ -42,6 +43,7 @@ struct Value {
 	Value(std::string value) : kind(Kind::Text), text(std::move(value)) {}
 	Value(const char* value) : Value(std::string(value)) {}
 	static Value object(int type, int64_t id);
+	static Value listOf(std::vector<Value> values);
 
 	bool isNil() const { return kind == Kind::Nil; }
 	/** Whether a script would take it for true. */

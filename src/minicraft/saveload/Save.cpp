@@ -40,6 +40,8 @@
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
+#include "minicraft/mod/ModCreature.h"
+#include "minicraft/mod/ModProjectile.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Load.h"
 #include "minicraft/saveload/SaveWriter.h"
@@ -430,7 +432,7 @@ String Save::writeEntity(Entity* e, bool isLocalSave) {
 
 	if (isLocalSave
 		&& (instanceOf<ItemEntity>(e) || instanceOf<Arrow>(e) || instanceOf<Spark>(e) || instanceOf<FireSpark>(e)
-			|| instanceOf<Particle>(e))) {
+			|| instanceOf<Particle>(e) || instanceOf<ModProjectile>(e))) {
 		// Write these only when sending a world, not writing it. (RemotePlayers are saved separately, when their info is received.)
 		return u""_s;
 	}
@@ -442,7 +444,10 @@ String Save::writeEntity(Entity* e, bool isLocalSave) {
 	if (instanceOf<Mob>(e)) {
 		Mob* m = cast<Mob>(e);
 		extradata->append(u":"_s)->append(m->health);
-		if (instanceOf<EnemyMob>(e)) {
+		if (instanceOf<ModCreature>(e)) {
+			name = cast<ModCreature>(m)->getKind()->name;
+			extradata->append(u":"_s)->append(cast<ModCreature>(m)->saveData());
+		} else if (instanceOf<EnemyMob>(e)) {
 			extradata->append(u":"_s)->append(cast<EnemyMob>(m)->lvl);
 		} else if (instanceOf<Sheep>(e)) {
 			extradata->append(u":"_s)->append(cast<Sheep>(m)->cut);

@@ -720,6 +720,7 @@ void Player::attack() {
 	if (activeItem != nullptr) {
 		attackTime = 10;
 		bool done = false;
+		activeItem->onSwing(this);
 
 		// Fire a bow if we have the stamina and an arrow.
 		if (instanceOf<ToolItem>(activeItem) && stamina - 1 >= 0) {
@@ -933,7 +934,11 @@ bool Player::hurt(Rectangle* area) {
 		if (instanceOf<Mob>(e)) {
 			int dmg = getAttackDamage(e);
 			maxDmg = Math::max(dmg, maxDmg);
+			int before = cast<Mob>(e)->health;
 			cast<Mob>(e)->hurt(this, dmg, attackDir);
+			if (activeItem != nullptr && cast<Mob>(e)->health < before) {
+				activeItem->onHit(this, cast<Mob>(e), before - cast<Mob>(e)->health);
+			}
 		} else if (instanceOf<Furniture>(e)) {
 			e->interact(this, nullptr, attackDir);
 		} else if (instanceOf<Boat>(e) && e != ride) {

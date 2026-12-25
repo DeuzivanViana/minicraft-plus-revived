@@ -1,0 +1,4 @@
+[
+	{ "name": "ruby shard", "damage": 2, "lifetime": 150 },
+	{ "name": "ruby splinter", "damage": 8, "lifetime": 40 }
+]

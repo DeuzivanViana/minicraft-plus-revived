@@ -12,6 +12,7 @@
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
+#include "minicraft/mod/script/ModScripts.h"
 #include "minicraft/multiplayer/Client.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Save.h"
@@ -98,6 +99,7 @@ void Updater::openPlayerDisplays() {
 
 void Updater::tick() {
 	SaveWriter::poll();
+	ModScripts::startTick();
 
 	if (input->getMappedKey(u"FULLSCREEN"_s)->isClicked()) {
 		FULLSCREEN = !FULLSCREEN;

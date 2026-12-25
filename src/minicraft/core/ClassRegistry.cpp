@@ -164,6 +164,8 @@
 #include "minicraft/level/tile/farming/PotatoTile.h"
 #include "minicraft/level/tile/farming/TomatoTile.h"
 #include "minicraft/level/tile/farming/WheatTile.h"
+#include "minicraft/mod/ModCreature.h"
+#include "minicraft/mod/ModProjectile.h"
 #include "minicraft/network/MinicraftProtocol.h"
 #include "minicraft/network/Network.h"
 #include "minicraft/saveload/LegacyLoad.h"
@@ -293,6 +295,8 @@ void registerClasses() {
 	Class::add<Knight, EnemyMob>(u"minicraft.entity.mob.Knight"_s, nullptr, [](int argument) -> Object* { return new Knight(argument); });
 	Class::add<Mob, Entity>(u"minicraft.entity.mob.Mob"_s, nullptr, nullptr);
 	Class::add<MobAi, Mob>(u"minicraft.entity.mob.MobAi"_s, nullptr, nullptr);
+	Class::add<ModCreature, MobAi>(u"minicraft.mod.ModCreature"_s, nullptr, nullptr);
+	Class::add<ModProjectile, Entity>(u"minicraft.mod.ModProjectile"_s, nullptr, nullptr);
 	Class::add<ObsidianKnight, EnemyMob>(
 		u"minicraft.entity.mob.ObsidianKnight"_s, nullptr, [](int argument) -> Object* { return new ObsidianKnight(argument); });
 	Class::add<ObsidianKnight::AttackPhase, void>(u"minicraft.entity.mob.ObsidianKnight$AttackPhase"_s, nullptr, nullptr);

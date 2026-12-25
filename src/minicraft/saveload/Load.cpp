@@ -50,6 +50,7 @@
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/ContentName.h"
+#include "minicraft/mod/ModCreature.h"
 #include "minicraft/network/Network.h"
 #include "minicraft/saveload/LegacyLoad.h"
 #include "minicraft/saveload/SaveWriter.h"
@@ -1574,7 +1575,7 @@ Entity* Load::loadEntity(String entityData, Version* worldVer, bool isLocalSave)
 		}
 	} else {
 		int mobLvl = 1;
-		if (!Crafter::names->contains(entityName)) { // Entity missing debugging
+		if (!Crafter::names->contains(entityName) && !ContentName::isFromMod(entityName)) { // Entity missing debugging
 			try {
 				Class::forName(u"minicraft.entity.mob."_s + entityName);
 			} catch (ClassNotFoundException* ignored) {
@@ -1605,7 +1606,9 @@ Entity* Load::loadEntity(String entityData, Version* worldVer, bool isLocalSave)
 		return nullptr;
 	}
 
-	if (instanceOf<Mob>(newEntity)) { // This is structured the same way as in Save.java.
+	if (instanceOf<ModCreature>(newEntity)) {
+		cast<ModCreature>(newEntity)->load(info->get(2), info->size() > 4 ? info->get(3) : u"-"_s);
+	} else if (instanceOf<Mob>(newEntity)) { // This is structured the same way as in Save.java.
 		Mob* mob = cast<Mob>(newEntity);
 		mob->health = Integer::parseInt(info->get(2));
 

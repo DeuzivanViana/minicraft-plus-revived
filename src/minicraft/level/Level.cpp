@@ -39,6 +39,7 @@
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/level/tile/TorchTile.h"
 #include "minicraft/level/tile/TreeTile.h"
+#include "minicraft/mod/ModCreature.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/util/Logging.h"
 #include "minicraft/util/MyUtils.h"
@@ -899,6 +900,8 @@ void Level::trySpawn() {
 			}
 		}
 	}
+
+	ModCreature::trySpawn(this);
 }
 
 void Level::removeAllEnemies() {

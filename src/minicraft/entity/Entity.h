@@ -62,6 +62,15 @@ public:
 	 * @param yr Y radius of entity.
 	 */
 	Entity(int xr, int yr);
+
+protected:
+	/** Changes the size of the body, which is twice the radius. */
+	void setRadius(int xr, int yr) {
+		this->xr = xr;
+		this->yr = yr;
+	}
+
+public:
 	virtual void render(Screen* screen) = 0;
 	void tick() override = 0;
 

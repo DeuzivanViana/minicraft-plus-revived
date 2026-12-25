@@ -152,16 +152,16 @@ Array<SpriteLinker::LinkedSprite*> Mob::compileSpriteList(
 	return sprites;
 }
 
-Array<Array<SpriteLinker::LinkedSprite*>> Mob::compileMobSpriteAnimations(int sheetX, int sheetY, String key) {
+Array<Array<SpriteLinker::LinkedSprite*>> Mob::compileMobSpriteAnimations(int sheetX, int sheetY, String key, int size) {
 	Array<Array<SpriteLinker::LinkedSprite*>> sprites = newArray<Array<SpriteLinker::LinkedSprite*>>(4, 2);
 	// dir numbers: 0=down, 1=up, 2=left, 3=right.
 	/// On the spritesheet, most mobs have 4 sprites there, first facing down, then up, then right 1, then right 2. The first two get flipped to animate them, but the last two get flipped to change direction.
 
 	// Contents: down 1, up 1, right 1, right 2
-	Array<SpriteLinker::LinkedSprite*> set1 = compileSpriteList(sheetX, sheetY, 2, 2, 0, 4, key);
+	Array<SpriteLinker::LinkedSprite*> set1 = compileSpriteList(sheetX, sheetY, size, size, 0, 4, key);
 
 	// Contents: down 2, up 2, left 1, left 2
-	Array<SpriteLinker::LinkedSprite*> set2 = compileSpriteList(sheetX, sheetY, 2, 2, 1, 4, key);
+	Array<SpriteLinker::LinkedSprite*> set2 = compileSpriteList(sheetX, sheetY, size, size, 1, 4, key);
 
 	// Down
 	sprites[0][0] = set1[0];
@@ -222,12 +222,14 @@ void Mob::hurt(Mob* mob, int damage) {
 
 void Mob::hurt(Mob* mob, int damage, Direction* attackDir) {
 	// Hurt the mob, when the source is another mob
+	attacker = mob;
 	if (instanceOf<Player>(mob) && Game::isMode(u"minicraft.settings.mode.creative"_s) && mob != this) {
 		doHurt(health, attackDir);
 	} else {
 		// Kill the mob instantly
 		doHurt(damage, attackDir);
 	} // Call the method that actually performs damage, and use our provided attackDir
+	attacker = nullptr;
 }
 
 void Mob::burn(int sec) {

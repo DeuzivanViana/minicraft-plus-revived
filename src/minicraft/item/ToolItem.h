@@ -49,6 +49,7 @@ public:
 	bool canAttack() override;
 	bool payDurability();
 	int getDamage();
+	int getExtraAttack() { return extraAttack; }
 
 	/**
 	 * Gets the attack damage bonus from an item/tool (sword/axe)

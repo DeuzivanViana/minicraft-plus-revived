@@ -29,6 +29,7 @@
 #include "minicraft/item/WateringCanItem.h"
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/Tile.h"
+#include "minicraft/mod/ModCreature.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Version.h"
 #include "minicraft/screen/Display.h"
@@ -477,6 +478,9 @@ void Renderer::renderGui() {
 		} else if (ObsidianKnight::active && (player->getLevel()->depth == -4)) {
 			ObsidianKnight* boss = ObsidianKnight::entity;
 			renderBossbar(toInt((((float)boss->health) / boss->maxHealth) * 100), u"Obsidian Knight"_s);
+		} else if (ModCreature* boss = ModCreature::find(player->getLevel(), nullptr)) {
+			int percent = Math::max(0, toInt(static_cast<float>(boss->health) / boss->maxHealth * 100));
+			renderBossbar(percent, Localization::getLocalized(boss->getKind()->name, Array<Object*>()));
 		}
 	}
 
