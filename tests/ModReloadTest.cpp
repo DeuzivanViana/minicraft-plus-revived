@@ -22,6 +22,8 @@
 #include "minicraft/mod/Mod.h"
 #include "minicraft/mod/ModCreature.h"
 #include "minicraft/mod/ModReload.h"
+#include "minicraft/mod/ui/ModScreen.h"
+#include "minicraft/screen/ChunkWaitDisplay.h"
 #include "minicraft/screen/ModsDisplay.h"
 #include "platform/Timer.h"
 
@@ -222,4 +224,45 @@ TEST(built_in_mod_that_was_on_starts_with_the_game) {
 	ModLoader::setEnabled(counting, false);
 	std::ifstream file(modsFolder() / "built-in.json");
 	CHECK_EQUAL(std::string(std::istreambuf_iterator<char>(file), {}), std::string(R"(["of another build"])"));
+}
+
+TEST(changed_screens_count_while_the_world_goes_on) {
+	installExample();
+	auto writeScreen = [](const std::string& title) {
+		fs::create_directories(modsFolder() / "screens/scripts");
+		std::ofstream(modsFolder() / "screens/mod.json") << R"({"api": 4, "id": "screens", "name": "Screens", "version": "1", "interface": "main"})";
+		std::ofstream(modsFolder() / "screens/scripts/main.luau") << title;
+	};
+	writeScreen("function inventory(ui) ui:text('one') end");
+	ContentMods::reloadAll();
+	test::createWorld(u"Live"_s);
+	test::tickUntil([] { return !ChunkWaitDisplay::isNeeded() && Game::currentDisplay == nullptr; });
+	Player* player = Game::player;
+	press(u"MENU"_s);
+	Updater::tick();
+	CHECK(instanceOf<ModScreen>(Game::getDisplay()));
+	Display* before = Game::getDisplay();
+
+	writeScreen("function inventory(ui) ui:text('two') end");
+	CHECK(ModReload::run(u"screens"_s) == ModReload::Result::Applied);
+	CHECK_EQUAL(Game::player, player); // The world was not closed.
+	Updater::tick();
+	Updater::tick();
+	CHECK(instanceOf<ModScreen>(Game::getDisplay())); // The new screen took the place of the old one.
+	CHECK(Game::getDisplay() != before);
+
+	writeScreen("function inventory(ui end");
+	CHECK(ModReload::run(u"screens"_s) == ModReload::Result::Applied);
+	Updater::tick();
+	Updater::tick();
+	CHECK(!instanceOf<ModScreen>(Game::getDisplay())); // That of the game
+	CHECK(Game::getDisplay() != nullptr);
+	writeScreen("function inventory(ui) ui:text('three') end");
+	CHECK(ModReload::run(u"screens"_s) == ModReload::Result::Applied);
+	for (ContentMod* mod : *ContentMods::getAll()) CHECK_EQUAL(mod->error, u""_s);
+
+	CHECK(ModReload::run(u"example"_s) == ModReload::Result::Reopening); // The world is full of its content.
+	fs::remove_all(modsFolder());
+	waitForWorld();
+	ContentMods::reloadAll();
 }

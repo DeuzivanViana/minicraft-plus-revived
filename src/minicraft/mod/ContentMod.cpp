@@ -605,6 +605,10 @@ String ContentMod::findBiome(String name) {
 	return find(name, &ContentMod::biomeNames, Biomes::getLayerBiomes(LevelGen::SURFACE_LEVEL)->getBiome(name) != nullptr, u"biome of the surface"_s);
 }
 
+ArrayList<ModCreature::Kind*>* ContentMod::getCreatures() {
+	return new ArrayList<ModCreature::Kind*>(creatures->values());
+}
+
 ModCreature::Kind* ContentMod::findCreature(String name) {
 	String found = find(name, &ContentMod::creatureNames, false, u"creature"_s);
 	return findOwner(name, &ContentMod::creatureNames, &found)->creatures->get(found);

@@ -1,7 +1,8 @@
 # Mods
 
 **State:** mods can add items, tiles, recipes, creatures and bosses with JSON files, say in Luau scripts what they do, and replace the screens of
-the game, with a chat and commands. World generation and rules come later. The reasons are in the designs of the
+the game, with a chat and commands. They can also change new land and the rules, and start events ([modding-world.md](modding-world.md)).
+The reasons are in the designs of the
 [foundation](superpowers/specs/2026-12-25-mod-foundation-design.md), of the [JSON mods](superpowers/specs/2026-12-25-json-mods-design.md) and
 of the [behavior](superpowers/specs/2026-12-25-luau-behavior-design.md). Screens, commands and keys have a guide of their own:
 [modding-interface.md](modding-interface.md).
@@ -14,12 +15,15 @@ Android, alone and in multiplayer.
 | 1 | Registries, missing content, guides | done |
 | 2 | Folder of mods, `mod.json`, items, tiles and recipes in JSON, screen to turn mods on and off, import button | done |
 | 3 | Scripts in Luau: creatures, bosses, projectiles, items | done |
-| 3b | Events of the world, such as an invasion at night | planned |
+| 3b | Events of the world, such as an invasion at night | done |
 | 4 | Loading again without a restart, screens, status display, keys, menus, chat, commands | done |
-| 4b | World generation, rules | planned |
+| 4b | World generation, rules | done |
 
 `mods/dev` is something else: the Developer Mode, a tool in C++ that is compiled into the PC version through `minicraft::Mod`. Players turn it
-on in the same screen. It helps to make mods: F10, Mods shows their errors and can load them again whenever one of their files changes.
+on in the same screen. It helps to make mods: F10, Mods shows their errors and can load them again whenever one of their files changes. F10, Mod editor creates a mod,
+adds items, blocks and creatures through forms, with a first picture to paint over, and edits the text files. It only writes into mods that
+are folders. A mod without content for worlds, such as one with only screens, is loaded again while the world goes on. For others the world is
+saved and opened again.
 
 ## Installing
 

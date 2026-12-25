@@ -134,6 +134,8 @@ public:
 	/** A biome of the surface. */
 	String findBiome(String name);
 	ModCreature::Kind* findCreature(String name);
+	/** All kinds of creatures that this mod adds. */
+	ArrayList<ModCreature::Kind*>* getCreatures();
 	ModProjectile::Kind* findProjectile(String name);
 	ModEvent::Kind* findEvent(String name);
 	/** A list of items, how many of each, in the field of an entry. */

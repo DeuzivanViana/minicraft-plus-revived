@@ -131,6 +131,45 @@ void ContentMods::loadAll() {
 	ModInterface::updateKeys();
 }
 
+/** Puts a mod without content for worlds in the place of its older self. */
+static void replace(int index, ContentMod* next) {
+	ContentMod* mod = mods->get(index);
+	if (mod->isLoaded()) {
+		mod->unload();
+	}
+	next->enabled = next->wasEnabled = mod->enabled;
+	for (ContentMod* other : *mods) {
+		if (other != mod && other->id.equals(next->id) && next->error.isEmpty()) {
+			next->error = u"Another mod has the same id: "_s + next->id;
+		}
+	}
+	mods->set(index, next);
+	if (next->enabled && next->error.isEmpty() && !next->hasWorldContent()) {
+		ModOption::load(next);
+		next->load();
+	}
+}
+
+bool ContentMods::reloadInterface(String id) {
+	if (hasChanges()) {
+		return false;
+	}
+	for (int i = 0; i < getAll()->size(); i++) {
+		ContentMod* mod = mods->get(i);
+		if (!mod->id.equals(id) || mod->hasWorldContent() || isConnected(mod)) {
+			continue;
+		}
+		auto* next = new ContentMod(mod->file);
+		if ((next->error.isEmpty() && !next->id.equals(id)) || !next->needs->isEmpty()) {
+			return false;
+		}
+		replace(i, next);
+		ModInterface::updateKeys();
+		return true;
+	}
+	return false;
+}
+
 bool ContentMods::applyInterfaces() {
 	bool possible = hasChanges() && !changed;
 	for (ContentMod* mod : *getAll()) {
@@ -141,23 +180,8 @@ bool ContentMods::applyInterfaces() {
 	}
 	for (int i = 0; i < mods->size(); i++) {
 		ContentMod* mod = mods->get(i);
-		if (mod->enabled == mod->wasEnabled) {
-			continue;
-		}
-		if (mod->isLoaded()) {
-			mod->unload();
-		}
-		ContentMod* next = new ContentMod(mod->file); // Its files can have changed.
-		next->enabled = next->wasEnabled = mod->enabled;
-		for (ContentMod* other : *mods) {
-			if (other != mod && other->id.equals(next->id) && next->error.isEmpty()) {
-				next->error = u"Another mod has the same id: "_s + next->id;
-			}
-		}
-		mods->set(i, next);
-		if (next->enabled && next->error.isEmpty() && !next->hasWorldContent()) {
-			ModOption::load(next);
-			next->load();
+		if (mod->enabled != mod->wasEnabled) {
+			replace(i, new ContentMod(mod->file)); // Its files can have changed.
 		}
 	}
 	ModInterface::updateKeys();

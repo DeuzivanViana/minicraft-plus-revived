@@ -58,6 +58,11 @@ void start(const std::function<void()>& prepare) {
 	CHECK_EQUAL(ContentMods::getAll()->get(0)->error, u""_s);
 	test::createWorld(u"Rules"_s);
 	test::tickUntil([] { return !ChunkWaitDisplay::isNeeded() && Game::currentDisplay == nullptr; });
+	// The player of a random world can start in the sea, where no creature of an event has a place.
+	Level* level = Game::levels[Game::currentLevel];
+	for (int y = -15; y <= 15; y++) {
+		for (int x = -15; x <= 15; x++) level->setTile((Game::player->x >> 4) + x, (Game::player->y >> 4) + y, Tiles::get(u"Grass"_s));
+	}
 }
 
 void stop() {

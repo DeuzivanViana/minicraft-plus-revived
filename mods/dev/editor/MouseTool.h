@@ -20,7 +20,7 @@ public:
 	int mode = SELECT;
 	minicraft::Tile* tile = nullptr; // The block that is placed
 	int brushRadius = 0;             // In blocks
-	int creature = 0;                // Its index in `Creatures`
+	std::string creature = "Cow";    // Its name in `Creatures`
 	int creatureLevel = 1;
 
 	void drawChoice();

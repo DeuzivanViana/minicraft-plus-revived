@@ -18,6 +18,8 @@ public:
 	static bool canRun();
 	/** Only between two ticks or from the menus of the player of this device. Guests have to leave. */
 	static Result run();
+	/** Loads one mod again, whose files changed. The world stays open if the mod adds nothing to it, and guests can stay. */
+	static Result run(String id);
 };
 
 } // namespace minicraft

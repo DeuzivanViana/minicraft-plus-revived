@@ -74,7 +74,8 @@ The percentages of several mods are multiplied, within these limits. For the oth
 `time` (morning, day, evening or night) and `chance` in percent say when it starts by itself, but not before the first night is over. Without them, only
 scripts start it. A wave has up to 60 creatures, and the next one comes when nobody is left. Each player in the level gets the `prize` after the last
 wave. The event is lost, and its creatures go, after `seconds` (10 to 3600, default 300), or when nobody was in the level for half a minute. A bar shows how
-many are left. An event is over when the world is closed.
+many are left. An event is over when the world is closed. Creatures only appear on
+land where they can stand, so an event on the open sea waits for the player to come ashore, until its time is over.
 
 ## The script of the world
 
