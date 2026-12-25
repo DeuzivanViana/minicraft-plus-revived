@@ -173,7 +173,8 @@ void TutorialDisplayHandler::turnOffGuides() {
 }
 
 void TutorialDisplayHandler::tick(InputHandler* input) {
-	if (currentGuide != nullptr) {
+	ControlGuide* guide = currentGuide; // While a world is loading, another thread can take it away at any moment.
+	if (guide != nullptr) {
 		if (TutorialDisplayHandler::ControlGuide::animation > 0) {
 			TutorialDisplayHandler::ControlGuide::animation--;
 		}
@@ -183,9 +184,9 @@ void TutorialDisplayHandler::tick(InputHandler* input) {
 			return;
 		}
 
-		if (currentGuide->interactedDuration >= currentGuide->duration) {
-			if (controlGuides->indexOf(currentGuide) < controlGuides->size() - 1) {
-				currentGuide = controlGuides->get(controlGuides->indexOf(currentGuide) + 1);
+		if (guide->interactedDuration >= guide->duration) {
+			if (controlGuides->indexOf(guide) < controlGuides->size() - 1) {
+				currentGuide = controlGuides->get(controlGuides->indexOf(guide) + 1);
 				TutorialDisplayHandler::ControlGuide::animation = 60;
 			} else {
 				turnOffGuides(); // Completed guide.
@@ -195,7 +196,7 @@ void TutorialDisplayHandler::tick(InputHandler* input) {
 		}
 
 		if (Game::getDisplay() == nullptr) {
-			currentGuide->tick();
+			guide->tick();
 		}
 	}
 
