@@ -117,6 +117,23 @@ void SpriteLinker::updateLinkedSheets() {
 	linkedSheets->forEach(lambda<Consumer<SpriteLinker::LinkedSprite*>>([=, this](SpriteLinker::LinkedSprite* s) { s->reload(); }));
 }
 
+void SpriteLinker::removeMods() {
+	for (HashMap<String, MinicraftImage*>* sheets : {entitySheets, itemSheets, tileSheets}) {
+		for (String key : *new ArrayList<String>(sheets->keySet())) {
+			if (key.contains(u"/"_s)) {
+				sheets->remove(key);
+			}
+		}
+	}
+	auto* kept = new ArrayList<SpriteLinker::LinkedSprite*>();
+	for (SpriteLinker::LinkedSprite* sprite : *linkedSheets) {
+		if (!sprite->isFromMod()) {
+			kept->add(sprite);
+		}
+	}
+	linkedSheets = kept;
+}
+
 void SpriteLinker::linkSpriteSheet(SpriteLinker::LinkedSprite* sheet, SpriteLinker::SpriteType* type) {
 	// Because of the private access.
 	switch (type->ordinal()) {

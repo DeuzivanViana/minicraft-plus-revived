@@ -45,6 +45,13 @@ private:
 
 public:
 	static void resetRecipeUnlocks();
+	static bool isUnlocked(Recipe* recipe);
+	/** Crafts it, if the player has what it needs. Also counts for the achievements. */
+	static bool craft(Recipe* recipe, Player* player);
+	/** All recipes of the station, also those that are not unlocked yet. */
+	List<Recipe*>* getAvailableRecipes() { return availableRecipes; }
+	String getTitle() { return title; }
+	bool isPersonal() { return isPersonalCrafter; }
 	static void unlockRecipe(Recipe* recipe);
 	static Set<Recipe*>* getUnlockedRecipes();
 	static void loadUnlockedRecipes(Collection<Recipe*>* recipes);

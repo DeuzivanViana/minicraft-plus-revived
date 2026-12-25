@@ -13,7 +13,12 @@ if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
 	message(FATAL_ERROR "Please use clang: the same seed creates a different world with other compilers.")
 endif()
 
-option(MINICRAFT_DEV_MOD "Adds the developer editor (mods/dev) to the game" OFF)
+if(ANDROID) # The editor needs a mouse and a keyboard.
+	set(HAS_KEYBOARD OFF)
+else()
+	set(HAS_KEYBOARD ON)
+endif()
+option(MINICRAFT_DEV_MOD "Adds the developer mode (mods/dev), which the player turns on in the screen of the mods" ${HAS_KEYBOARD})
 option(MINICRAFT_TESTS "Builds the automated tests (tests)" OFF)
 
 include(FetchContent)

@@ -165,6 +165,17 @@ void Initializer::WindowHandler::touch(int64_t finger, platform::TouchPhase phas
 	TouchControls::touch(finger, phase, x, y);
 }
 
+void Initializer::WindowHandler::mousePressed(float x, float y) {
+	TouchControls::mousePressed(x, y);
+}
+
+void Initializer::WindowHandler::mouseWheel(int lines) {
+	Display* display = getDisplay();
+	if (display != nullptr && display->usesMouse()) {
+		display->scroll(lines);
+	}
+}
+
 void Initializer::WindowHandler::resized(int w, int h) {
 	Renderer::resize();
 }

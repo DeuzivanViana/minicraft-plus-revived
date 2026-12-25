@@ -61,6 +61,8 @@ void Window::show() {
 	listener->resized(getWidth(), getHeight());
 }
 
+static bool mouseIsFinger = false;
+
 /** Returns the character that a key without text types, or zero. */
 static char16_t controlCharacter(SDL_Keycode key) {
 	switch (key) {
@@ -93,6 +95,18 @@ void Window::pollEvents() {
 			case SDL_EVENT_TEXT_INPUT:
 				for (char16_t c : String::fromUtf8(std::string(event.text.text)).toCharArray()) listener->keyTyped(c);
 				break;
+			case SDL_EVENT_MOUSE_BUTTON_DOWN:
+				if (event.button.which != SDL_TOUCH_MOUSEID && event.button.button == SDL_BUTTON_LEFT && !mouseIsFinger) {
+					const float density = SDL_GetWindowPixelDensity(window);
+					listener->mousePressed(event.button.x * density, event.button.y * density);
+				}
+				break;
+			case SDL_EVENT_MOUSE_WHEEL:
+				if (event.wheel.which != SDL_TOUCH_MOUSEID) {
+					const float up = event.wheel.direction == SDL_MOUSEWHEEL_FLIPPED ? -event.wheel.y : event.wheel.y;
+					if (up != 0) listener->mouseWheel(up > 0 ? -1 : 1);
+				}
+				break;
 			case SDL_EVENT_FINGER_DOWN: sendTouch(event.tfinger, TouchPhase::Down); break;
 			case SDL_EVENT_FINGER_MOTION: sendTouch(event.tfinger, TouchPhase::Move); break;
 			case SDL_EVENT_FINGER_UP: sendTouch(event.tfinger, TouchPhase::Up); break;
@@ -122,7 +136,10 @@ bool Window::isTouchDevice() {
 	return false;
 #endif
 }
-void Window::useMouseAsFinger() { SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1"); }
+void Window::useMouseAsFinger() {
+	mouseIsFinger = true;
+	SDL_SetHint(SDL_HINT_MOUSE_TOUCH_EVENTS, "1");
+}
 
 Window::Area Window::getSafeArea() {
 	SDL_Rect safe {};
@@ -173,8 +190,9 @@ void Window::present(Image* image, Area place, Image* controls, int background) 
 }
 
 void Window::setOverlay(WindowOverlay* newOverlay) {
+	if (overlay) overlay->detached();
 	overlay = newOverlay;
-	overlay->attached(window, renderer);
+	if (overlay) overlay->attached(window, renderer);
 }
 
 String KeyNames::get(int keyCode) {

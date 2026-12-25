@@ -116,6 +116,15 @@ void Items::add(Item* item) {
 	addVanilla(item);
 }
 
+void Items::removeMods() {
+	for (int i = items->size() - 1; i >= 0; i--) {
+		if (ContentName::isFromMod(items->get(i)->getName())) {
+			itemsByName->remove(items->get(i)->getName().toUpperCase());
+			items->remove(i);
+		}
+	}
+}
+
 bool Items::contains(String name) {
 	return itemsByName->containsKey(name.toUpperCase());
 }

@@ -15,6 +15,7 @@
 #include "minicraft/gfx/SpriteLinker.h"
 #include "minicraft/item/BookItem.h"
 #include "minicraft/level/Level.h"
+#include "minicraft/mod/ui/MenuLayout.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/network/Network.h"
 #include "minicraft/saveload/Version.h"
@@ -70,11 +71,23 @@ void TitleDisplay::initClass() {
 		u"Death before dishonor!"_s};
 }
 
+/** A mod can arrange the entries, but not the two lines above them, which `checkVersion` changes. */
+static Array<ListEntry*> arrange(Array<ListEntry*> entries) {
+	List<ListEntry*>* menu = new ArrayList<ListEntry*>();
+	for (int i = 2; i < entries.length; i++) {
+		menu->add(entries[i]);
+	}
+	menu = MenuLayout::arrange(u"title"_s, menu);
+	menu->add(0, entries[0]);
+	menu->add(1, entries[1]);
+	return menu->toArray(newArray<ListEntry*>(0));
+}
+
 TitleDisplay::TitleDisplay()
 	: Display(true, false,
 		  Array<Menu*> {
 			  (new Menu::Builder(false, 2, RelPos::CENTER,
-				   Array<ListEntry*> {new StringEntry(u"minicraft.displays.title.display.checking"_s, Color::BLUE), new BlankEntry(),
+				   arrange(Array<ListEntry*> {new StringEntry(u"minicraft.displays.title.display.checking"_s, Color::BLUE), new BlankEntry(),
 					   new SelectEntry(u"minicraft.displays.title.play"_s, lambda<Action>([=]() {
 						   if (WorldSelectDisplay::getWorldNames()->size() > 0) {
 							   Game::setDisplay(new Display(true,
@@ -115,7 +128,7 @@ TitleDisplay::TitleDisplay()
 									   ->setTitle(u"minicraft.displays.title.help"_s)
 									   ->createMenu()}));
 					   })),
-					   new SelectEntry(u"minicraft.displays.title.quit"_s, lambda<Action>([=]() { Game::quit(); }))}))
+					   new SelectEntry(u"minicraft.displays.title.quit"_s, lambda<Action>([=]() { Game::quit(); }))})))
 				  ->setPositioning(new Point(Screen::w / 2, Screen::h * 3 / 5), RelPos::CENTER)
 				  ->createMenu()}) {}
 

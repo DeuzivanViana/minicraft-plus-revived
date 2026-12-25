@@ -19,6 +19,7 @@ class ImGuiOverlay : public Object, public platform::WindowOverlay {
 public:
 	explicit ImGuiOverlay(Editor* editor) : editor(editor) {}
 	void attached(SDL_Window* newWindow, SDL_Renderer* newRenderer) override;
+	void detached() override;
 	bool handleEvent(const SDL_Event& event) override;
 	void placeGame(SDL_FRect& area) override;
 	void draw() override;

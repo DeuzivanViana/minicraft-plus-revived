@@ -12,24 +12,31 @@ public:
 	static constexpr int MAX_MODS = 100;
 
 	static File* getFolder();
-	/** Loads the mods that are on. Called once, after the content of the game itself exists and before a world is open. */
+	/** Loads the mods that are on, when the content of the game itself exists, no other mods are loaded and no world is open. */
 	static void loadAll();
+	/** Forgets all mods and loads those that are on, as their files are now. No world may be open. */
+	static void reloadAll();
 	/** All mods that were found, also those that are off or have an error. */
+	/**
+	 * Turns mods on and off without touching the world, if all changes are in mods that add nothing to worlds.
+	 * Returns false if that is not possible, and then does nothing.
+	 */
+	static bool applyInterfaces();
 	static ArrayList<ContentMod*>* getAll();
 	/** Gives the textures of the mods to the game again, after the resource packs replaced all textures. */
 	static void applyTextures();
 
-	/** Turns a mod on or off for the next start of the game. */
+	/** Turns a mod on or off, which counts after the next `reloadAll`. */
 	static void setEnabled(ContentMod* mod, bool enabled);
 	/**
-	 * Keeps an archive in the folder of mods, for the next start of the game. It replaces an older version that was imported.
+	 * Keeps an archive in the folder of mods. It is loaded by the next `reloadAll`. It replaces an older version that was imported.
 	 * Throws an `IOException` if this is not a mod.
 	 */
 	static ContentMod* importArchive(Array<uint8_t> archive);
 	/** Deletes the archive of a mod. Mods in folders belong to the player, who deletes them. */
 	static void remove(ContentMod* mod);
-	/** Whether something changed that only counts after the game starts again. */
-	static bool needsRestart();
+	/** Whether something was changed here that only counts after `reloadAll`. */
+	static bool hasChanges();
 };
 
 } // namespace minicraft

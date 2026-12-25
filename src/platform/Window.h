@@ -14,6 +14,8 @@ class WindowOverlay : public Interface {
 public:
 	/** Called once, when the overlay is attached to the window. */
 	virtual void attached(SDL_Window* window, SDL_Renderer* renderer) = 0;
+	/** Called once, when it is taken off again. */
+	virtual void detached() = 0;
 	/** Returns whether the overlay used the event, which then does not reach the game. */
 	virtual bool handleEvent(const SDL_Event& event) = 0;
 	/** Can change the area of the window in which the game is about to be drawn. */
@@ -38,6 +40,10 @@ public:
 		virtual void keyTyped(char16_t c) = 0;
 		/** A finger on the touch screen, in pixels of the window. */
 		virtual void touch(int64_t finger, TouchPhase phase, float x, float y) = 0;
+		/** A click of the main button of a real mouse, in pixels of the window. */
+		virtual void mousePressed(float x, float y) = 0;
+		/** Lines that the wheel moved, down is positive. */
+		virtual void mouseWheel(int lines) = 0;
 		virtual void resized(int width, int height) = 0;
 		virtual void closing() = 0;
 		/** The game is about to be hidden and can be ended by the system from the return of this function. */
@@ -70,7 +76,7 @@ public:
 	 * @param background The color of the rest of the window
 	 */
 	static void present(Image* image, Area area, Image* controls, int background);
-	/** Attaches an overlay to the window, which must have been created. */
+	/** Attaches an overlay to the window, which must have been created, in the place of the one before. With null there is none. */
 	static void setOverlay(WindowOverlay* overlay);
 };
 

@@ -10,6 +10,7 @@ struct Cheats {
 	static inline bool stopTime = false;
 	static inline bool noclip = false;
 
+	static void turnOff();
 	static void beforeTick();
 	static void afterTick();
 };

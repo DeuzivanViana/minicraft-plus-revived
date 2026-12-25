@@ -30,6 +30,8 @@
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/mod/ModCreature.h"
+#include "minicraft/mod/ui/HudPart.h"
+#include "minicraft/mod/ui/PlayerInterface.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Version.h"
 #include "minicraft/screen/Display.h"
@@ -266,10 +268,11 @@ void Renderer::renderLevel() {
 	}
 }
 
-void Renderer::renderGui() {
-	// This draws the black square where the selected item would be if you were holding it
-	// It is in the middle, between the hearts and the hunger, also when the screen is wider than on a PC.
-	const int bar = (Screen::w - ITEM_BAR_WIDTH) / 2;
+void Renderer::renderHeldItem(int bar) {
+	const HudPart part("held");
+	if (!part.isVisible()) {
+		return;
+	}
 	if (!isMode(u"minicraft.settings.mode.creative"_s) || player->activeItem != nullptr) {
 		for (int x = 0; x < ITEM_BAR_WIDTH; x += 8) {
 			screen->render(bar + x, Screen::h - 8, 5, 2, 0, hudSheet->getSheet());
@@ -295,6 +298,31 @@ void Renderer::renderGui() {
 			screen->render(bar + 4, Screen::h - 16, 4, 1, 0, hudSheet->getSheet());
 		}
 	}
+
+	// TOOL DURABILITY STATUS
+	if (instanceOf<ToolItem>(player->activeItem)) {
+		// Draws the text
+		ToolItem* tool = cast<ToolItem>(player->activeItem);
+		int dura = divide(tool->dur * 100, tool->maxDur);
+		int green = toInt(dura * 2.55f); // Let duration show as normal.
+		Font::drawBackground(dura + u"%"_s, screen, bar + 84, Screen::h - 16, Color::get(1, 255 - green, green, 0));
+	}
+
+	// WATERING CAN CONTAINER STATUS
+	if (instanceOf<WateringCanItem>(player->activeItem)) {
+		// Draws the text
+		WateringCanItem* tin = cast<WateringCanItem>(player->activeItem);
+		int dura = divide(tin->content * 100, tin->CAPACITY);
+		int green = toInt(dura * 2.55f); // Let duration show as normal.
+		Font::drawBackground(dura + u"%"_s, screen, bar + 84, Screen::h - 16, Color::get(1, 255 - green, green, 0));
+	}
+}
+
+void Renderer::renderGui() {
+	// This draws the black square where the selected item would be if you were holding it
+	// It is in the middle, between the hearts and the hunger, also when the screen is wider than on a PC.
+	const int bar = (Screen::w - ITEM_BAR_WIDTH) / 2;
+	renderHeldItem(bar);
 
 	ArrayList<String>* permStatus = new ArrayList<String>();
 	if (Updater::saving) {
@@ -341,11 +369,13 @@ void Renderer::renderGui() {
 							   ->setShadowType(Color::DARK_GRAY, false)
 							   ->setYPos(Screen::h * 2 / 5)
 							   ->setRelTextPos(RelPos::TOP, false);
-		Font::drawParagraph(print, screen, style, 0);
+		if (const HudPart part("notifications"); part.isVisible()) {
+			Font::drawParagraph(print, screen, style, 0);
+		}
 	}
 
 	// SCORE MODE ONLY:
-	if (isMode(u"minicraft.settings.mode.score"_s)) {
+	if (const HudPart part("score"); part.isVisible() && isMode(u"minicraft.settings.mode.score"_s)) {
 		int seconds = toInt(Math::ceil(Updater::scoreTime / (double)Updater::normSpeed));
 		int minutes = seconds / 60;
 		int hours = minutes / 60;
@@ -376,26 +406,8 @@ void Renderer::renderGui() {
 		}
 	}
 
-	// TOOL DURABILITY STATUS
-	if (instanceOf<ToolItem>(player->activeItem)) {
-		// Draws the text
-		ToolItem* tool = cast<ToolItem>(player->activeItem);
-		int dura = divide(tool->dur * 100, tool->maxDur);
-		int green = toInt(dura * 2.55f); // Let duration show as normal.
-		Font::drawBackground(dura + u"%"_s, screen, bar + 84, Screen::h - 16, Color::get(1, 255 - green, green, 0));
-	}
-
-	// WATERING CAN CONTAINER STATUS
-	if (instanceOf<WateringCanItem>(player->activeItem)) {
-		// Draws the text
-		WateringCanItem* tin = cast<WateringCanItem>(player->activeItem);
-		int dura = divide(tin->content * 100, tin->CAPACITY);
-		int green = toInt(dura * 2.55f); // Let duration show as normal.
-		Font::drawBackground(dura + u"%"_s, screen, bar + 84, Screen::h - 16, Color::get(1, 255 - green, green, 0));
-	}
-
 	// This renders the potions overlay
-	if (player->showpotioneffects && player->potioneffects->size() > 0) {
+	if (const HudPart part("effects"); part.isVisible() && player->showpotioneffects && player->potioneffects->size() > 0) {
 		Array<MapEntry<PotionType*, Integer>*> effects = player->potioneffects->entrySet()->toArray();
 
 		// The key is potion type, value is remaining potion duration.
@@ -423,29 +435,34 @@ void Renderer::renderGui() {
 
 	// This is the status icons, like health hearts, stamina bolts, and hunger "burgers".
 	if (!isMode(u"minicraft.settings.mode.creative"_s)) {
-		for (int i = 1; i <= 30; i++) {
-			// Renders your current red default hearts, golden hearts for 20 HP, obsidian hearts for 30 HP, or black hearts for damaged health.
-			if (i < 11) {
-				screen->render((i - 1) * 8, Screen::h - 16, 0, 1, 0, hudSheet->getSheet()); // Empty Hearts
-			}
-			if (i < player->health + 1 && i < 11) {
-				screen->render((i - 1) * 8, Screen::h - 16, 0, 0, 0, hudSheet->getSheet()); // Red Hearts
-			}
-			if (i < player->health + 1 && i < 21 && i >= 11) {
-				screen->render((i - 11) * 8, Screen::h - 16, 0, 2, 0, hudSheet->getSheet()); // Yellow Hearts
-			}
-			if (i < player->health + 1 && i >= 21) {
-				screen->render((i - 21) * 8, Screen::h - 16, 0, 3, 0, hudSheet->getSheet()); // Obsidian Hearts
+		{
+			const HudPart part("hearts");
+			for (int i = 1; i <= 30 && part.isVisible(); i++) {
+				// Renders your current red default hearts, golden hearts for 20 HP, obsidian hearts for 30 HP, or black hearts for damaged health.
+				if (i < 11) {
+					screen->render((i - 1) * 8, Screen::h - 16, 0, 1, 0, hudSheet->getSheet()); // Empty Hearts
+				}
+				if (i < player->health + 1 && i < 11) {
+					screen->render((i - 1) * 8, Screen::h - 16, 0, 0, 0, hudSheet->getSheet()); // Red Hearts
+				}
+				if (i < player->health + 1 && i < 21 && i >= 11) {
+					screen->render((i - 11) * 8, Screen::h - 16, 0, 2, 0, hudSheet->getSheet()); // Yellow Hearts
+				}
+				if (i < player->health + 1 && i >= 21) {
+					screen->render((i - 21) * 8, Screen::h - 16, 0, 3, 0, hudSheet->getSheet()); // Obsidian Hearts
+				}
 			}
 		}
 		for (int i = 0; i < Player::maxStat; i++) {
 			// Renders armor
 			int armor = player->armor * Player::maxStat / Player::maxArmor;
-			if (i <= armor && player->curArmor != nullptr) {
+			if (const HudPart part("armor"); part.isVisible() && i <= armor && player->curArmor != nullptr) {
 				screen->render(i * 8, Screen::h - 24, player->curArmor->sprite);
 			}
 
-			if (player->staminaRechargeDelay > 0) {
+			if (const HudPart part("stamina"); !part.isVisible()) {
+				// A mod shows it in another way.
+			} else if (player->staminaRechargeDelay > 0) {
 				// Creates the white/gray blinking effect when you run out of stamina.
 				if (player->staminaRechargeDelay / 4 % 2 == 0) {
 					screen->render(i * 8, Screen::h - 8, 1, 2, 0, hudSheet->getSheet());
@@ -462,7 +479,9 @@ void Renderer::renderGui() {
 			}
 
 			// Renders hunger
-			if (i < player->hunger) {
+			if (const HudPart part("hunger"); !part.isVisible()) {
+				// A mod shows it in another way.
+			} else if (i < player->hunger) {
 				screen->render(i * 8 + (Screen::w - 80), Screen::h - 16, 2, 0, 0, hudSheet->getSheet());
 			} else {
 				screen->render(i * 8 + (Screen::w - 80), Screen::h - 16, 2, 1, 0, hudSheet->getSheet());
@@ -471,7 +490,7 @@ void Renderer::renderGui() {
 	}
 
 	// Renders the bossbar
-	if (!player->isRemoved()) {
+	if (const HudPart part("boss"); part.isVisible() && !player->isRemoved()) {
 		if (AirWizard::active && (player->getLevel()->depth == 1)) {
 			AirWizard* boss = AirWizard::entity;
 			renderBossbar(toInt((((float)boss->health) / boss->maxHealth) * 100), u"Air wizard"_s);
@@ -485,7 +504,13 @@ void Renderer::renderGui() {
 	}
 
 	TutorialDisplayHandler::render(screen);
-	renderQuestsDisplay();
+	if (const HudPart part("quests"); part.isVisible()) {
+		renderQuestsDisplay();
+	}
+	PlayerInterface::current->hudWidth = Screen::w;
+	if (PlayerInterface::current->hud != nullptr) {
+		PlayerInterface::current->hud->render(screen);
+	}
 	renderDebugInfo();
 }
 

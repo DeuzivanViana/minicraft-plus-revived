@@ -19,6 +19,7 @@
 #include "minicraft/saveload/Load.h"
 #include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/saveload/Version.h"
+#include "minicraft/mod/ui/ModInterface.h"
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/ModsDisplay.h"
 #include "minicraft/screen/ResourcePackDisplay.h"
@@ -58,7 +59,7 @@ void Game::setDisplay(Display* display) {
 	if (display == nullptr) {
 		displayQuery->clear();
 	} else {
-		displayQuery->add(display);
+		displayQuery->add(ModInterface::replace(display));
 	}
 }
 
@@ -107,7 +108,7 @@ void Game::load(Array<String> args) {
 	new Load(true, true);                          // This loads basic saved preferences.
 	MAX_FPS = unbox<int>(Settings::get(u"fps"_s)); // DO NOT put this above.
 
-	input = new InputHandler();
+	input = new InputHandler(); // Before the mods, which add keys
 
 	ResourcePackDisplay::initPacks();
 	ResourcePackDisplay::reloadResources();

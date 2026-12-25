@@ -4,7 +4,7 @@ Minicraft+ is a port of a Java game to C++20 and SDL3, for Linux and Android. It
 Portuguese, but keep code, comments, commits and guides in English.
 
 Read [docs/architecture.md](docs/architecture.md) before changing how parts work together, and [docs/modding.md](docs/modding.md) before
-anything about mods. Designs and plans of past work are in `docs/superpowers`.
+anything about mods ([docs/modding-interface.md](docs/modding-interface.md) for their screens and commands). Designs and plans of past work are in `docs/superpowers`.
 
 ## Rules that must not be broken
 
@@ -28,8 +28,8 @@ anything about mods. Designs and plans of past work are in `docs/superpowers`.
     ctest --test-dir build --output-on-failure -R missing # only the tests with this in their name
 
 No screen is needed for the tests. A test that measures time needs a name that ends with `_is_short`, to run alone. Check that the build
-succeeded before reading the test results, because CTest runs the old executable after a failed build. Changes to `mods/dev` need a build
-with `-DMINICRAFT_DEV_MOD=ON`. Packages: [platforms/README.md](platforms/README.md).
+succeeded before reading the test results, because CTest runs the old executable after a failed build. The PC version
+contains `mods/dev`, which players turn on in Options, Mods. Packages: [platforms/README.md](platforms/README.md).
 
 ## How to work
 
@@ -49,11 +49,13 @@ The code keeps the shape of the Java version, on top of the small library in `sr
 - **Exceptions** are thrown and caught as pointers: `throw new IOException(...)`, `catch (IOException* e)`.
 - **Strings** are written `u"text"_s`. Null is a valid `String`.
 - **Lambdas** become interfaces with `lambda<Consumer<Item*>>([=](Item* item) { ... })`.
+- **`Array<T*> x {0}` has one null element.** An empty array is `newArray<T*>(0)`.
 - **Casts:** use `instanceOf<T>(object)` and `cast<T>(object)`, never a C cast. Do not cast a container to one with other elements.
 - **Static data** is filled by `initClass()`, called in a fixed order by `ClassInitializer.cpp`. A new class with static data needs a call
   there. A class whose name is saved or logged needs a line in `ClassRegistry.cpp`.
-- **Numbers of tiles** (`Tile::id`) of mods change each time the game starts. Save and send names.
+- **Numbers of tiles** (`Tile::id`) of mods change each time the mods are loaded. Save and send names.
+- **Mods are loaded again while the game runs** (`ModReload`). A new list to which mods add needs a `removeMods` that `ContentMods::reloadAll` calls.
 - **Global state of one player**, such as `Game::player`, belongs to a guest while the host works for that guest. A new variable like this has
   to be added to `Guest::exchange`, or guests will change that of the host.
 - **Separators of the saves:** `_ , : ; [ ]` cannot be part of a name.
-- **CMake finds new source files** by itself when building.
+- **CMake finds new source files** by itself when building, but not new tests in old files: run the first command again for those.

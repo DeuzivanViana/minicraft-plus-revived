@@ -195,6 +195,11 @@ void ModCreature::addSpawn(Kind* kind) {
 	spawning->add(kind);
 }
 
+void ModCreature::removeSpawns() {
+	spawning = nullptr;
+	hasBosses = false;
+}
+
 void ModCreature::trySpawn(Level* level) {
 	if (spawning == nullptr) {
 		return;

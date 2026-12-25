@@ -13,6 +13,9 @@
 #include "minicraft/gfx/Screen.h"
 #include "minicraft/level/ChunkGenerator.h"
 #include "minicraft/level/Level.h"
+#include "minicraft/mod/ui/ModInterface.h"
+#include "minicraft/mod/ui/ModScreen.h"
+#include "minicraft/mod/ui/PlayerInterface.h"
 #include "minicraft/multiplayer/Actions.h"
 #include "minicraft/multiplayer/FrameCodec.h"
 #include "minicraft/multiplayer/Host.h"
@@ -51,6 +54,10 @@ constexpr size_t MAX_SOUNDS = 16;
 
 /** What a guest can open. Anything else, such as the settings of the host, is closed at once. */
 bool isAllowed(Display* display) {
+	if (instanceOf<ModScreen>(display)) {
+		Display* original = cast<ModScreen>(display)->getOriginal();
+		return original == nullptr || isAllowed(original);
+	}
 	return instanceOf<PlayerInvDisplay>(display) || instanceOf<CraftingDisplay>(display) || instanceOf<ContainerDisplay>(display)
 		   || instanceOf<SignDisplay>(display) || instanceOf<BookDisplay>(display) || instanceOf<InfoDisplay>(display)
 		   || instanceOf<PopupDisplay>(display) || instanceOf<PlayerDeathDisplay>(display) || instanceOf<LevelTransitionDisplay>(display)
@@ -80,6 +87,8 @@ Guest::Guest(std::unique_ptr<SecureConnection> connection, int place) : network(
 	network->connection = std::move(connection);
 	displayQuery = new ArrayDeque<Display*>();
 	notifications = new ArrayList<String>();
+	interface = new PlayerInterface();
+	modKeys = new ArrayList<ContentMod::Key*>();
 }
 
 void Guest::exchange() {
@@ -101,6 +110,7 @@ void Guest::exchange() {
 	std::swap(Renderer::signDisplayMenu, signDisplayMenu);
 	std::swap(Renderer::potionRenderOffset, potionRenderOffset);
 	std::swap(Player::extraHealth, extraHealth);
+	std::swap(PlayerInterface::current, interface);
 }
 
 bool Guest::isConnected() { return network != nullptr && !network->connection->isClosed(); }
@@ -156,6 +166,7 @@ void Guest::join(MessageReader& reader) {
 	reader.end();
 
 	if (id.isEmpty() || !Host::makeRoom(this)) return leave(RefusalReason::Full);
+	name = Host::makeUnique(name);
 	try {
 		enterWorld(Host::load(id));
 	} catch (Throwable* error) { // Its files are kept.
@@ -164,6 +175,8 @@ void Guest::join(MessageReader& reader) {
 	}
 	joined = true;
 	network->connection->send(MessageWriter(MessageType::Welcome).get());
+	keysVersion = ModInterface::getKeysVersion();
+	sendKeys();
 	Host::announce(u"minicraft.multiplayer.joined"_s, name);
 }
 
@@ -200,10 +213,26 @@ void Guest::setView(MessageReader& reader) {
 	}
 }
 
+void Guest::sendKeys() {
+	modKeys = ModInterface::getKeys();
+	while (modKeys->size() > actions::MAX_MOD_KEYS) modKeys->remove(modKeys->size() - 1);
+	MessageWriter writer(MessageType::Keys);
+	writer.writeByte(modKeys->size());
+	for (ContentMod::Key* key : *modKeys) {
+		writer.writeText(key->action, protocol::MAX_ACTION);
+		writer.writeText(key->key, protocol::MAX_LABEL);
+	}
+	network->connection->send(writer.get());
+}
+
 void Guest::setActions(uint64_t newDown, uint64_t clicked) {
 	for (int i = 0; i < actions::COUNT; i++) {
 		const uint64_t bit = uint64_t {1} << i;
 		if ((newDown | down | clicked) & bit) input->setAction(actions::nameOf(i), (newDown & bit) != 0, (clicked & bit) != 0);
+	}
+	for (int i = 0; i < modKeys->size(); i++) {
+		const uint64_t bit = uint64_t {1} << (actions::FIRST_MOD_KEY + i);
+		if ((newDown | down | clicked) & bit) input->setAction(modKeys->get(i)->action, (newDown & bit) != 0, (clicked & bit) != 0);
 	}
 	down = newDown;
 }
@@ -224,6 +253,7 @@ void Guest::tick() {
 	Updater::updateDisplays();
 	if (Updater::updateNoteTick) Updater::notetick++;
 	Game::input->tick();
+	ModInterface::tick();
 	if (Game::currentDisplay != nullptr) {
 		Game::player->tick();
 		Game::currentDisplay->tick(Game::input);
@@ -263,9 +293,13 @@ void Guest::sendFrame() {
 		sentDisplay = display;
 		displayNumber++;
 	}
+	if (keysVersion != ModInterface::getKeysVersion()) {
+		keysVersion = ModInterface::getKeysVersion();
+		sendKeys();
+	}
 	const bool isTyping = display != nullptr && display->isTyping();
 	MessageWriter writer(MessageType::Frame);
-	writer.writeByte((display != nullptr ? protocol::IN_MENU : 0) | (isTyping ? protocol::TYPING : 0));
+	writer.writeByte((display != nullptr ? protocol::IN_MENU : 0) | (isTyping ? protocol::TYPING : 0) | (display != nullptr && display->usesMouse() ? protocol::MOUSE : 0));
 	writer.writeByte(displayNumber);
 	writer.writeShort(isTyping ? display->getTypingBottom() : 0);
 	writer.writeByte(display != nullptr ? display->getTouchRowHeight() : 8);

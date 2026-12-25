@@ -22,6 +22,7 @@
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/ContentMod.h"
 #include "minicraft/mod/ContentMods.h"
+#include "minicraft/mod/Mod.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/screen/CraftingDisplay.h"
@@ -210,7 +211,7 @@ TEST(damaged_mods_are_refused_as_a_whole) {
 	writeMod("good", good, R"([{"name": "block"}])");
 	writeMod("small", good);
 	write(modsFolder() / "small/textures/item/thing.png", read(fs::path(TEST_EXAMPLE_MOD) / "textures/tile/ruby lamp.png"));
-	write(modsFolder() / "newer/mod.json", R"({"api": 3, "id": "newer", "name": "Newer", "version": "1"})");
+	write(modsFolder() / "newer/mod.json", R"({"api": 4, "id": "newer", "name": "Newer", "version": "1"})");
 	write(modsFolder() / "escape/mod.json", R"({"api": 1, "id": "../x", "name": "Escape", "version": "1"})");
 	write(modsFolder() / "noise.zip", "this is not an archive");
 	write(modsFolder() / "large/mod.json", std::string(2 << 20, ' '));
@@ -271,13 +272,13 @@ TEST(archives_are_imported) {
 	CHECK_EQUAL(ContentMods::getAll()->size(), 1);
 }
 
-TEST(mods_are_turned_off_for_the_next_start) {
+TEST(mods_are_turned_off) {
 	removeMods();
 	writeMod("off", R"([{"name": "thing", "type": "material"}])");
 	ContentMods::loadAll();
-	CHECK(!ContentMods::needsRestart());
+	CHECK(!ContentMods::hasChanges());
 	ContentMods::setEnabled(find(u"off"_s), false);
-	CHECK(ContentMods::needsRestart());
+	CHECK(ContentMods::hasChanges());
 	CHECK_EQUAL(read(modsFolder() / "disabled.json"), std::string("[\"off\"]"));
 }
 
@@ -305,7 +306,7 @@ TEST(mods_screen_shows_every_mod) {
 	writeMod("broken", "[");
 	ContentMods::loadAll();
 	auto* display = new ModsDisplay();
-	CHECK_EQUAL(display->menus[0]->getNumOptions(), 3); // And the button to import
+	CHECK_EQUAL(display->menus[0]->getNumOptions(), 2 + 2 + ModLoader::getAll()->size()); // And the buttons to import and reload
 	platform::Window::show();
 	Game::setDisplay(display);
 	Renderer::render();

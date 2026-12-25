@@ -53,6 +53,8 @@ public:
 	virtual Array<TouchAction*> getTouchActions();
 	/** Selects what is at a place. Returns the actions to press if it was already selected, or null. */
 	virtual String tap(int x, int y);
+	/** Whether clicks and the wheel of a mouse act like taps and drags. The menus of the game are only for keys, like in the Java version. */
+	virtual bool usesMouse() { return false; }
 	/** Moves the selection by a number of rows. */
 	virtual void scroll(int rows);
 	/** The height of the rows of `scroll`. */

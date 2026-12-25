@@ -90,6 +90,14 @@ void EntityRegistry::add(String name, Function<Integer, Entity*>* factory) {
 	factories->put(name, factory);
 }
 
+void EntityRegistry::removeMods() {
+	for (String name : *new ArrayList<String>(factories->keySet())) {
+		if (ContentName::isFromMod(name)) {
+			factories->remove(name);
+		}
+	}
+}
+
 bool EntityRegistry::contains(String name) {
 	return factories->containsKey(name);
 }

@@ -19,13 +19,13 @@ class ArrayEntry : public ListEntry {
 
 public:
 	ArrayEntry(String label, Array<Object*> options);
+	String getLabel();
 	ArrayEntry(String label, bool wrap, Array<Object*> options);
 	ArrayEntry(String label, bool wrap, bool localize, Array<Object*> options);
 	void setSelection(int idx);
 	virtual void setValue(Object* value);
 
 protected:
-	String getLabel();
 	virtual String getLocalizationOption(Object* option);
 
 public:

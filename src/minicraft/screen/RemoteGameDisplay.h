@@ -15,6 +15,7 @@ public:
 	Array<TouchAction*> getTouchActions() override;
 	String tap(int x, int y) override;
 	void scroll(int rows) override;
+	bool usesMouse() override;
 	int getTouchRowHeight() override;
 	bool isTyping() override;
 	int getTypingBottom() override;

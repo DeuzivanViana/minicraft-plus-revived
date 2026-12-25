@@ -105,6 +105,12 @@ void SaveWriter::waitUntilIdle() {
 	shared.finished.wait(lock, [] { return waiting == nullptr || (waiting->isEmpty() && !shared.writing); });
 }
 
+bool SaveWriter::waitUntilSaved() {
+	waitUntilIdle();
+	std::lock_guard lock(shared.mutex);
+	return !shared.failed;
+}
+
 void SaveWriter::poll() {
 	ArrayList<SaveBatch*>* ended = nullptr;
 	{

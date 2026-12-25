@@ -18,9 +18,11 @@ inline constexpr std::u16string_view NAMES[] = {u"MOVE-UP", u"MOVE-DOWN", u"MOVE
 	u"CURSOR-RIGHT", u"SELECT", u"EXIT", u"ATTACK", u"MENU", u"CRAFT", u"PICKUP", u"DROP-ONE", u"DROP-STACK", u"SEARCHER-BAR", u"PAGE-UP",
 	u"PAGE-DOWN", u"POTIONEFFECTS", u"SIMPPOTIONEFFECTS", u"EXPANDQUESTDISPLAY", u"TOGGLEHUD", u"INFO", u"SHIFT", u"ALT", u"ENTER", u"HOME",
 	u"END", u"SHIFT-ENTER", u"SHIFT-SELECT", u"SHIFT+CURSOR-UP", u"SHIFT+CURSOR-DOWN", u"SHIFT+CURSOR-LEFT", u"SHIFT+CURSOR-RIGHT", u"D",
-	u"SHIFT-D"};
+	u"SHIFT-D", u"TAB"};
 inline constexpr int COUNT = static_cast<int>(std::size(NAMES));
-static_assert(COUNT <= 64);
+/** The last bits are for the keys of mods, in the order in which the host sent them. */
+inline constexpr int FIRST_MOD_KEY = 48, MAX_MOD_KEYS = 16;
+static_assert(COUNT <= FIRST_MOD_KEY);
 /** Only these have a name that a player can read, on their keyboard or touch screen. */
 inline constexpr int LABELED = 24;
 

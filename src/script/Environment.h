@@ -23,10 +23,11 @@ public:
 
 /**
  * A value that goes into or out of a script. An object is only a type and a number, which the game looks up each time it is used:
- * scripts never hold pointers. Tables and functions of scripts arrive as `Other`.
+ * scripts never hold pointers. A table of a script arrives as a `List`, if its keys are 1, 2, 3 and so on, or else as a `Table`. Functions,
+ * and tables that are too large or too deep, arrive as `Other`.
  */
 struct Value {
-	enum class Kind { Nil, Boolean, Number, Text, Object, List, Other };
+	enum class Kind { Nil, Boolean, Number, Text, Object, List, Table, Other };
 
 	Kind kind = Kind::Nil;
 	bool boolean = false;
@@ -34,7 +35,8 @@ struct Value {
 	std::string text;
 	int type = 0;   // Of an object
 	int64_t id = 0; // Of an object
-	std::vector<Value> list; // Only from the game to a script
+	std::vector<Value> list;
+	std::vector<std::pair<std::string, Value>> fields; // Of a table
 
 	Value() = default;
 	Value(bool value) : kind(Kind::Boolean), boolean(value) {}
@@ -44,6 +46,9 @@ struct Value {
 	Value(const char* value) : Value(std::string(value)) {}
 	static Value object(int type, int64_t id);
 	static Value listOf(std::vector<Value> values);
+	static Value tableOf(std::vector<std::pair<std::string, Value>> fields);
+	/** A field of a table, or null. */
+	const Value* find(const std::string& name) const;
 
 	bool isNil() const { return kind == Kind::Nil; }
 	/** Whether a script would take it for true. */

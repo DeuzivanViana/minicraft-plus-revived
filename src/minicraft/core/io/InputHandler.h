@@ -82,6 +82,18 @@ private:
 public:
 	void resetKeyBindings();
 
+private:
+	HashMap<String, String>* modKeys = new HashMap<String, String>();   // The actions of mods with their first keys
+	HashMap<String, String>* unusedKeys = new HashMap<String, String>(); // What players chose for mods that are not there now
+
+public:
+	/** Replaces the actions that mods add. The keys that players chose stay, also while a mod is off. */
+	void setModKeys(HashMap<String, String>* keys);
+	/** Whether there is a key for an action. */
+	bool hasAction(String action) { return keymap->containsKey(action); }
+	/** Also has the keys of mods that are off, unlike `getKeyPrefs`. */
+	Array<String> getSavedKeys();
+
 	/**
 	 * Processes each key one by one, in keyboard.
 	 */
@@ -284,6 +296,8 @@ public:
 	String getKeysTyped(String pattern);
 	String getKeysTyped(String typing, String pattern);
 	String getKeysTyped(String typing, String pattern, bool multiline);
+	/** All that was typed, also letters with accents. `\b` and other invisible characters are not handled. */
+	String takeTyped();
 	static String handleBackspaceChars(String typing);
 	/**
 	 * This handles and erases backspace control characters `\b` from the given string.

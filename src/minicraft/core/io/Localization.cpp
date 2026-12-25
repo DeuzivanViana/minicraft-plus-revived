@@ -40,6 +40,10 @@ void Localization::setName(String contentName, String shown) {
 	modNames->put(contentName.toLowerCase(), shown);
 }
 
+void Localization::removeNames() {
+	modNames->clear();
+}
+
 String Localization::getLocalized(String key, Array<Object*> arguments) {
 	if (key.matches(u"^ *$"_s)) {
 		return key;

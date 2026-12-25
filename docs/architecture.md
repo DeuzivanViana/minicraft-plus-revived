@@ -6,7 +6,7 @@ Each layer only uses the ones below it. Scripts and platform do not know each ot
 
 | Layer | Folder | Contents |
 | --- | --- | --- |
-| Mods | `mods/dev` | The optional developer editor, compiled into the game |
+| Mods | `mods/dev` | The developer mode, compiled into the PC version and off until the player turns it on |
 | Game | `src/minicraft` | Rules, world, screens and saves |
 | Scripts | `src/script` | Luau in a sandbox. Nothing else knows Luau |
 | Platform | `src/platform` | Window, sound, controllers, network and files of the package, on top of SDL |
@@ -78,8 +78,22 @@ the values of that guest into them. Nothing of this runs in a game that is not o
 | The API of the scripts, and what happens when one fails | `mod/script/ModScripts` |
 | What exists in the world | `mod/ModCreature`, `mod/ModProjectile`, `mod/ScriptedItem`, `mod/ModTile` |
 
+| Screens and the status display that scripts describe | `mod/ui/ModUi` (the parts), `mod/ui/ModScreen`, `mod/ui/ModInterface` (which mod shows what) |
+| Chat and commands | `mod/chat/Chat` |
+| What scripts can do with screens, players and commands | `mod/script/UiApi`, `mod/script/PlayerApi`, `mod/script/ChatApi` |
+
+A script describes a screen anew in each tick, and `ModUi` records what has to be drawn. So drawing never waits for a script, and the screens
+of guests are ordinary pictures. What belongs to one player, such as the messages, is in `mod/ui/PlayerInterface`. When a script fails, the
+screen of the game opens instead.
+
 A script knows a creature only by its `eid`, which is looked up at each use. So scripts cannot reach memory that is gone, and the garbage
 collector does not have to look into Luau. Everything happens on the game thread.
+
+## Loading mods again
+
+`ContentMods::reloadAll` takes everything of mods out of the lists of the game and loads the mods as their files are now. A world is full of
+their content, so `ModReload` saves it, closes it, and opens it again after that. If the save fails, nothing changes. Mods that were compiled
+into the game (`mod/Mod.h`) only have to be started and stopped.
 
 ## Tests
 
@@ -90,8 +104,11 @@ collector does not have to look into Luau. Everything happens on the game thread
 | `SaveTest` | The bytes of the saves, and interrupted or failed saves |
 | `RobustnessTest` | Damaged and hostile files |
 | `JsonModTest` | Mods in the folder `mods`, also damaged ones |
+| `ModReloadTest` | Loading mods again, also with a world open, and turning compiled mods on and off |
 | `ScriptTest` | The sandbox: endless loops, memory, forbidden functions |
 | `ScriptedModTest` | Creatures, projectiles, items and the API of scripts, and the whole fight against the Ruby King |
+| `InterfaceTest`, `ChatTest` | The parts of screens, keys, menus, messages and commands of mods |
+| `InterfaceModTest` | Interface+ in `mods/interface`, as a player uses it |
 | `ModContentTest` | Worlds whose mods are gone, and the registries |
 | `PlayTest`, `TouchTest`, `ChunkWaitTest` | Playing at random, the phone controls, waiting for land |
 | `ConnectionTest`, `MessageTest` | The encrypted connection, and damaged or hostile messages |

@@ -8,6 +8,7 @@ namespace minicraft {
 class TouchAction;
 class Chest;
 class InputHandler;
+class Inventory;
 class ItemHolder;
 class MinicraftImage;
 class OnScreenKeyboardMenu;
@@ -23,6 +24,8 @@ class ContainerDisplay : public Display {
 public:
 	ContainerDisplay(Player* player, Chest* chest);
 	Chest* getChest() { return chest; }
+	/** Moves one of a stack or everything, as far as there is space. Returns whether something may have changed. */
+	static bool transfer(Inventory* from, int index, Inventory* to, bool all);
 	OnScreenKeyboardMenu* onScreenKeyboardMenu = nullptr;
 	void onSelectionChange(int oldSel, int newSel) override;
 

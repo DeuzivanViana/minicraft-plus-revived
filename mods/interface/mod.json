@@ -1,0 +1,12 @@
+{
+	"api": 3,
+	"id": "interface",
+	"name": "Interface+",
+	"version": "1.0",
+	"description": "One window with tabs for the inventory, crafting, quests and achievements, tidy menus, and a chat with commands.",
+	"interface": "main",
+	"keys": [
+		{"name": "chat", "key": "T", "title": "Chat"},
+		{"name": "command", "key": "SLASH", "title": "Command"}
+	]
+}

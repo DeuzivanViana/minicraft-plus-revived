@@ -19,6 +19,8 @@ public:
 
 	/** Returns the one with this name, which is created on the first use. Only for the thread of the game, while a world is loaded. */
 	static Tile* get(String name);
+	/** The missing tiles were removed from the list of tiles. */
+	static void forgetAll();
 };
 
 } // namespace minicraft

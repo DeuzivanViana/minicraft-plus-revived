@@ -6,6 +6,7 @@
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Localization.h"
 #include "minicraft/gfx/Color.h"
+#include "minicraft/mod/ui/MenuLayout.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/screen/AchievementsDisplay.h"
 #include "minicraft/screen/Display.h"
@@ -31,7 +32,7 @@ PauseDisplay::PauseDisplay() {
 	String selectString = Localization::getLocalized(
 		u"minicraft.displays.pause.display.help.choose"_s, Array<Object*> {box(Game::input->getMapping(u"select"_s))});
 
-	ArrayList<ListEntry*>* entries = new ArrayList<ListEntry*>(Arrays::asList<ListEntry*>(Array<ListEntry*> {new BlankEntry(),
+	List<ListEntry*>* entries = new ArrayList<ListEntry*>(Arrays::asList<ListEntry*>(Array<ListEntry*> {new BlankEntry(),
 		new SelectEntry(u"minicraft.displays.pause.return"_s, lambda<Action>([=, this]() { Game::setDisplay(nullptr); })),
 		new SelectEntry(
 			u"minicraft.display.options_display"_s, lambda<Action>([=, this]() { Game::setDisplay(new OptionsWorldDisplay()); })),
@@ -69,6 +70,7 @@ PauseDisplay::PauseDisplay() {
 		})),
 		new BlankEntry(), new StringEntry(upString, Color::GRAY, false), new StringEntry(selectString, Color::GRAY, false)}));
 
+	entries = MenuLayout::arrange(u"pause"_s, entries);
 	menus = Array<Menu*> {
 		(new Menu::Builder(true, 4, RelPos::CENTER, entries))->setTitle(u"minicraft.displays.pause"_s, Color::YELLOW)->createMenu()};
 }

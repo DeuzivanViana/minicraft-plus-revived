@@ -13,6 +13,7 @@
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/script/ModScripts.h"
+#include "minicraft/mod/ui/ModInterface.h"
 #include "minicraft/multiplayer/Client.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Save.h"
@@ -178,6 +179,7 @@ void Updater::tick() {
 		TouchControls::tick();
 		input->tick(); // INPUT TICK; no other class should call this, I think...especially the *Menu classes.
 		TutorialDisplayHandler::tick(input);
+		ModInterface::tick();
 		AdvancementElement::AdvancementTrigger::tick();
 
 		if (currentDisplay != nullptr) {

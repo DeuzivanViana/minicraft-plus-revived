@@ -5,6 +5,7 @@
 #include "minicraft/core/Renderer.h"
 #include "minicraft/core/Updater.h"
 #include "minicraft/core/World.h"
+#include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Settings.h"
 #include "minicraft/entity/Direction.h"
 #include "minicraft/entity/furniture/Bed.h"
@@ -17,6 +18,10 @@
 #include "minicraft/mod/ContentMod.h"
 #include "minicraft/mod/ContentMods.h"
 #include "minicraft/mod/ModCreature.h"
+#include "minicraft/mod/ModReload.h"
+#include "minicraft/mod/chat/Chat.h"
+#include "minicraft/mod/ui/ModScreen.h"
+#include "minicraft/mod/ui/PlayerInterface.h"
 #include "minicraft/multiplayer/Actions.h"
 #include "minicraft/multiplayer/Client.h"
 #include "minicraft/multiplayer/FrameCodec.h"
@@ -25,6 +30,7 @@
 #include "minicraft/saveload/Save.h"
 #include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/saveload/Version.h"
+#include "minicraft/screen/ModsDisplay.h"
 #include "minicraft/screen/PauseDisplay.h"
 #include "minicraft/screen/PlayerInvDisplay.h"
 #include "minicraft/screen/TitleDisplay.h"
@@ -51,7 +57,7 @@ struct Device {
 	int width = 320, flags = 0, pictures = 0, refusal = 0;
 	bool welcome = false, saidHello = false;
 	String version = Game::VERSION->toString();
-	std::vector<std::string> sounds;
+	std::vector<std::string> sounds, keys;
 	std::chrono::steady_clock::time_point lastPing {};
 
 	explicit Device(uint8_t id) : token(protocol::TOKEN_SIZE, id) {
@@ -98,9 +104,27 @@ struct Device {
 					pictures++;
 					break;
 				}
+				case MessageType::Keys:
+					keys.clear();
+					for (int i = reader.readByte(); i > 0; i--) {
+						keys.push_back(reader.readText(protocol::MAX_ACTION).toUtf8());
+						reader.readText(protocol::MAX_LABEL);
+					}
+					break;
 				default: CHECK(false);
 			}
 		}
+	}
+	void pressModKey(int index) {
+		MessageWriter writer(MessageType::Input);
+		writer.writeLong(0);
+		writer.writeLong(uint64_t {1} << (actions::FIRST_MOD_KEY + index));
+		connection->send(writer.get());
+	}
+	void type(const String& text) {
+		MessageWriter writer(MessageType::Text);
+		writer.writeText(text, protocol::MAX_TEXT);
+		connection->send(writer.get());
 	}
 	void press(const char16_t* names, bool clicked = true) {
 		const uint64_t bits = actions::bitsOf(String(names, static_cast<int>(std::u16string_view(names).size())));
@@ -355,6 +379,148 @@ TEST(scripts_get_the_guest_that_acts) {
 	CHECK(Host::hasGuests());
 }
 
+/** The last message that a player sees: 0 is the host, and then the guests. */
+static std::string lastMessage(int place) {
+	std::string found;
+	Host::forEachPlayer([&]() {
+		ArrayList<ChatMessage*>* messages = PlayerInterface::current->messages;
+		if (Host::getCurrentPlace() == place && !messages->isEmpty()) {
+			ChatMessage* message = messages->get(messages->size() - 1);
+			found = (message->name == nullptr ? message->text : message->name + u": "_s + message->text).toUtf8();
+		}
+		PlayerInterface::current->messageTimes->clear();
+	});
+	return found;
+}
+
+TEST(guests_chat_and_use_commands) {
+	namespace fs = std::filesystem;
+	const fs::path folder = fs::path(Game::gameDir.toUtf8()) / "mods/chat";
+	fs::create_directories(folder / "scripts");
+	std::ofstream(folder / "mod.json") << R"({"api": 3, "id": "chat", "name": "Chat", "version": "1", "interface": "main", "keys": [{"name": "chat", "key": "T", "title": "Chat"}]})";
+	std::ofstream(folder / "commands.json") << R"([{"name": "who", "script": "main"}, {"name": "gift", "who": "operators", "script": "main"},
+		{"name": "allow", "who": "host", "script": "main"}, {"name": "kick", "who": "host", "script": "main"}])";
+	std::ofstream(folder / "scripts/main.luau") << R"(
+function key(ui, player, name) ui:open("chat") end
+function chat(ui, player)
+	ui:at(8, 170, 200, 20)
+	local text = ui:field("text")
+	if ui:activated("text") then player:submit(text) ui:close() end
+end
+local function find(name) for _, player in world.players() do if player.name == name then return player end end error("nobody") end
+function who(player) return player.name end
+function gift(player) player:give("Torch", 1) end
+function allow(player, words) return `{world.setOperator(find(words[1]), true)}` end
+function kick(player, words) return `{world.kick(find(words[1]))}` end)";
+	ContentMods::loadAll();
+	CHECK_EQUAL(ContentMods::getAll()->get(0)->error, u""_s);
+	startWorld(u"guest chat"_s);
+	Device ana(1), bob(1);
+	bob.token[1] = 9; // Another device whose player has the same name
+	join(ana);
+	join(bob);
+	CHECK_EQUAL(Host::getNames()->get(1), u"Ana1 2"_s);
+	CHECK_EQUAL(ana.keys.size(), size_t(1));
+
+	auto say = [&](Device& device, const String& text) {
+		device.pressModKey(0);
+		tickUntil([&]() { return device.flags & protocol::TYPING; });
+		CHECK(device.flags & protocol::MOUSE);
+		device.type(text);
+		device.press(u"SELECT");
+		tickUntil([&]() { return device.flags == 0; });
+	};
+	say(ana, u"Olá, pessoal"_s);
+	for (int place : {0, 1, 2}) CHECK_EQUAL(lastMessage(place), std::string("Ana1: Olá, pessoal"));
+	Chat::submit(u"Hi"_s);
+	CHECK_EQUAL(lastMessage(1), std::string("Player: Hi"));
+	say(bob, u"/who"_s);
+	CHECK_EQUAL(lastMessage(2), std::string("Ana1 2"));
+	CHECK_EQUAL(lastMessage(1), std::string("Player: Hi"));
+
+	say(ana, u"/gift"_s);
+	CHECK_EQUAL(lastMessage(1), std::string("You may not use /gift. The host can allow it."));
+	Chat::submit(u"/allow Ana1"_s);
+	CHECK_EQUAL(lastMessage(0), std::string("true"));
+	say(ana, u"/gift"_s);
+	CHECK_EQUAL(guestPlayer(0)->getInventory()->count(Items::get(u"Torch"_s)), 1);
+	CHECK_EQUAL(guestPlayer(1)->getInventory()->count(Items::get(u"Torch"_s)), 0);
+	say(ana, u"/kick Ana1"_s); // Never for guests
+	CHECK_EQUAL(lastMessage(1), std::string("You may not use /kick. The host can allow it."));
+	say(bob, u"/gift"_s);
+	CHECK_EQUAL(guestPlayer(1)->getInventory()->count(Items::get(u"Torch"_s)), 0);
+	Chat::submit(u"/kick Ana1"_s);
+	tickUntil([&]() { return ana.refusal != 0; });
+	tickTimes(3);
+	CHECK_EQUAL(Host::getNames()->size(), 1);
+	CHECK_EQUAL(ContentMods::getAll()->get(0)->error, u""_s);
+
+	ContentMods::setEnabled(ContentMods::getAll()->get(0), false); // The guests learn that the key is gone, and stay.
+	CHECK(ModReload::run() == ModReload::Result::Applied);
+	tickUntil([&]() { return bob.keys.empty(); });
+	bob.pressModKey(0);
+	tickTimes(5);
+	CHECK_EQUAL(bob.flags, 0);
+}
+
+TEST(guests_use_the_interface_mod) {
+	namespace fs = std::filesystem;
+	const fs::path folder = fs::path(Game::gameDir.toUtf8()) / "mods/interface";
+	fs::create_directories(folder.parent_path());
+	fs::copy(TEST_INTERFACE_MOD, folder, fs::copy_options::recursive);
+	ContentMods::loadAll();
+	startWorld(u"guest interface"_s);
+	Device ana(1);
+	join(ana);
+	CHECK_EQUAL(ana.keys.size(), size_t(2));
+	auto checkMod = [&]() { CHECK_EQUAL(ContentMods::getAll()->get(0)->error, u""_s); };
+	auto open = [&](const char16_t* key) {
+		ana.press(key);
+		tickUntil([&]() { return ana.flags & protocol::IN_MENU; });
+		inGuest([]() { CHECK(instanceOf<ModScreen>(Game::getDisplay())); });
+	};
+	inGuest([]() {
+		Game::player->getInventory()->clearInv();
+		Game::player->getInventory()->add(Items::get(u"Torch"_s)->copy());
+	});
+	open(u"MENU");
+	for (int tab = 0; tab < 3; tab++) { // At the third press, the first tab is open again, or it was a tab more.
+		ana.press(u"PAGE-DOWN");
+		tickTimes(5);
+		checkMod();
+	}
+	ana.press(u"EXIT");
+	tickUntil([&]() { return ana.flags == 0; });
+	open(u"MENU");
+	ana.press(u"SELECT");
+	tickUntil([&]() { return ana.flags == 0; });
+	CHECK_EQUAL(guestPlayer()->activeItem->getName(), u"Torch"_s);
+	CHECK(Game::player->activeItem == nullptr);
+
+	auto say = [&](const String& text) {
+		ana.pressModKey(0);
+		tickUntil([&]() { return ana.flags & protocol::TYPING; });
+		ana.type(text);
+		ana.press(u"SELECT");
+		tickUntil([&]() { return ana.flags == 0; });
+		checkMod();
+	};
+	say(u"/list"_s);
+	CHECK_EQUAL(lastMessage(1), std::string("2 playing: Player, Ana1"));
+	say(u"/give Wood 5"_s);
+	CHECK_EQUAL(lastMessage(1), std::string("You may not use /give. The host can allow it."));
+	Chat::submit(u"/allow Ana1"_s);
+	say(u"/give Wood 5"_s);
+	CHECK_EQUAL(guestPlayer()->getInventory()->count(Items::get(u"Wood"_s)), 5);
+	say(u"/msg Player hi"_s);
+	CHECK_EQUAL(lastMessage(0), std::string("Ana1 to you: hi"));
+	say(u"/tp Player"_s);
+	CHECK_EQUAL(guestPlayer()->x, Game::player->x);
+	Chat::submit(u"/kick Ana1"_s);
+	tickUntil([&]() { return ana.refusal != 0; });
+	checkMod();
+}
+
 TEST(guest_changes_the_level_alone) {
 	startWorld(u"two levels"_s);
 	Device ana(1);
@@ -516,4 +682,28 @@ TEST(title_closes_the_world_to_the_network) {
 	tickUntil([&]() { return ana.refusal != 0; });
 	CHECK_EQUAL(ana.refusal, static_cast<int>(RefusalReason::Closed));
 	CHECK(!Host::isOpen());
+}
+
+TEST(guests_are_not_sent_away_by_a_reload_without_a_question) {
+	namespace fs = std::filesystem;
+	const fs::path mods = fs::path(Game::gameDir.toUtf8()) / "mods";
+	fs::remove_all(mods);
+	fs::create_directories(mods);
+	fs::copy(TEST_EXAMPLE_MOD, mods / "example", fs::copy_options::recursive);
+	ContentMods::reloadAll();
+	startWorld(u"asked"_s);
+	Device ana(1);
+	join(ana);
+	Level* level = Game::levels[Game::currentLevel];
+	Game::setDisplay(new ModsDisplay());
+	tickTimes(2);
+	ContentMods::setEnabled(ContentMods::getAll()->get(0), false);
+	Game::input->setAction(u"EXIT"_s, false, true);
+	tickTimes(3);
+	CHECK(Host::hasGuests());
+	CHECK(Game::levels[Game::currentLevel] == level);
+	CHECK(Game::getDisplay() != nullptr && !instanceOf<ModsDisplay>(Game::getDisplay()));
+	Game::input->setAction(u"SELECT"_s, false, true); // "Reload now"
+	tickUntil([&] { return !Host::hasGuests(); });
+	CHECK(Game::levels[Game::currentLevel] != level);
 }

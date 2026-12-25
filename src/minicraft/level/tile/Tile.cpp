@@ -25,6 +25,12 @@ Tile::Tile(String name, SpriteAnimation* sprite) {
 	this->sprite = sprite;
 }
 
+void Tile::removeSprite() {
+	if (sprite != nullptr) {
+		sprite->destroy();
+	}
+}
+
 int Tile::getDefaultData() {
 	return 0;
 }

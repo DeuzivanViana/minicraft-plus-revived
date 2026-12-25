@@ -94,6 +94,8 @@ public:
 	 * Updating all existing LinkedSheet for resource pack application.
 	 */
 	void updateLinkedSheets();
+	/** Forgets the sheets of mods, whose keys have a slash, and the sprites that use them. */
+	void removeMods();
 
 	/**
 	 * The metadata of the sprite sheet.
@@ -210,6 +212,8 @@ public:
 		 * @param key The resource key of the sprite.
 		 */
 		LinkedSprite(SpriteLinker::SpriteType* t, String key);
+		/** Whether it uses the sheet of a mod. */
+		bool isFromMod() { return key.contains(u"/"_s); }
 
 		/**
 		 * Getting the sprite sheet of the linked sprite.

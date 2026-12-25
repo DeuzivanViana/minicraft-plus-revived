@@ -17,9 +17,11 @@
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/ContentName.h"
 #include "minicraft/mod/JsonReader.h"
+#include "minicraft/mod/chat/Chat.h"
 #include "minicraft/mod/ModTile.h"
 #include "minicraft/mod/ScriptedItem.h"
 #include "minicraft/mod/script/ModScripts.h"
+#include "minicraft/mod/ui/MenuLayout.h"
 #include "minicraft/util/Logging.h"
 #include "platform/Image.h"
 
@@ -86,6 +88,29 @@ void ContentMod::readInformation() {
 		}
 		String givenName = reader->getText(u"name"_s, 40), givenVersion = reader->getText(u"version"_s, 20);
 		description = reader->getText(u"description"_s, 300, u""_s);
+		if (reader->has(u"interface"_s)) {
+			if (api < 3) {
+				throw new IOException(u"\"interface\" needs \"api\" 3"_s);
+			}
+			interfaceScript = reader->getText(u"interface"_s, 100);
+		}
+		JSONArray* givenKeys = reader->getArray(u"keys"_s, MAX_KEYS);
+		if (givenKeys->length() > 0 && interfaceScript == nullptr) {
+			throw new IOException(u"\"keys\" need an \"interface\""_s);
+		}
+		for (int i = 0; i < givenKeys->length(); i++) {
+			auto* entry = new JsonReader(givenKeys->getJSONObject(i));
+			auto* key = new Key();
+			key->name = entry->getText(u"name"_s, 20);
+			key->key = entry->getText(u"key"_s, 20).toUpperCase();
+			key->title = entry->getText(u"title"_s, 24);
+			entry->finish();
+			if (!isId(key->name) || !key->key.matches(u"^[A-Z0-9_-]+$"_s)) {
+				throw new IOException(u"Entry "_s + (i + 1) + u" of \"keys\" has a wrong name or key"_s);
+			}
+			key->action = (givenId + u"/"_s + key->name).toUpperCase();
+			keys->add(key);
+		}
 		reader->finish();
 		id = givenId;
 		name = givenName;
@@ -108,6 +133,9 @@ void ContentMod::load() {
 	for (auto* title : *titles->entrySet()) {
 		Localization::setName(title->getKey(), title->getValue());
 	}
+	for (Key* key : *keys) {
+		Localization::setName(key->action, key->title);
+	}
 	for (Tile* tile : *tiles) {
 		Tiles::add(tile);
 	}
@@ -126,8 +154,41 @@ void ContentMod::load() {
 	if (scripts != nullptr) {
 		scripts->start();
 	}
+	loaded = true;
 	applyTextures();
 	Logging::GAMEHANDLER->info(u"Mod loaded: {} {}"_s, Array<Object*> {box(id), box(version)});
+}
+
+bool ContentMod::hasWorldContent() {
+	if (source == nullptr) {
+		return false; // It cannot be loaded.
+	}
+	for (String file : Array<String> {u"items.json"_s, u"tiles.json"_s, u"recipes.json"_s, u"creatures.json"_s, u"projectiles.json"_s}) {
+		if (source->has(file)) {
+			return true;
+		}
+	}
+	return false;
+}
+
+void ContentMod::unload() {
+	loaded = false;
+	if (scripts != nullptr) {
+		scripts->remove();
+	}
+}
+
+void ContentMod::removeRecipes() {
+	for (auto* entry : *recipes->entrySet()) {
+		for (Recipe* recipe : *entry->getValue()) {
+			ArrayList<Recipe*>* station = Recipes::getStation(entry->getKey());
+			for (int i = station->size() - 1; i >= 0; i--) { // By the object, because two mods can have the same recipe
+				if (station->get(i) == recipe) {
+					station->remove(i);
+				}
+			}
+		}
+	}
 }
 
 void ContentMod::applyTextures() {
@@ -207,6 +268,41 @@ void ContentMod::readContent() {
 	}
 	for (int i = 0; i < recipeList->length(); i++) {
 		at(u"recipes.json, entry "_s + (i + 1), [&] { readRecipe(new JsonReader(recipeList->getJSONObject(i))); });
+	}
+	at(u"commands.json"_s, [&] {
+		JSONArray* list = readList(u"commands.json"_s, Chat::MAX_COMMANDS);
+		if (api < 3 && list->length() > 0) {
+			throw new IOException(u"Commands need \"api\": 3 in mod.json"_s);
+		}
+		for (int i = 0; i < list->length(); i++) {
+			ChatCommand* command = ChatCommand::read(new JsonReader(list->getJSONObject(i)));
+			if (scripts == nullptr) {
+				scripts = new ModScripts(this, source);
+			}
+			scripts->load(command->script);
+			if (!scripts->has(command->script, command->name.toUtf8().c_str())) {
+				throw new IOException(u"The script \""_s + command->script + u"\" has no function \""_s + command->name + u"\""_s);
+			}
+			command->scripts = scripts;
+			commands->add(command);
+		}
+	});
+	if (source->has(u"menus.json"_s)) {
+		at(u"menus.json"_s, [&] {
+			if (api < 3) {
+				throw new IOException(u"Menus need \"api\": 3 in mod.json"_s);
+			}
+			menus = new JSONObject(source->read(u"menus.json"_s, MAX_JSON_SIZE)->readString());
+			MenuLayout::check(menus);
+		});
+	}
+	if (interfaceScript != nullptr) {
+		at(u"The interface"_s, [&] {
+			if (scripts == nullptr) {
+				scripts = new ModScripts(this, source);
+			}
+			scripts->load(interfaceScript);
+		});
 	}
 }
 

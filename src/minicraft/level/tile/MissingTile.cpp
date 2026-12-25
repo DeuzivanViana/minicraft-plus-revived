@@ -13,8 +13,13 @@ bool MissingTile::mayPass(Level* level, int x, int y, Entity* e) {
 	return false;
 }
 
+static int count = 0;
+
+void MissingTile::forgetAll() {
+	count = 0;
+}
+
 Tile* MissingTile::get(String name) {
-	static int count = 0;
 	if (!Tiles::contains(name)) {
 		if (count >= MAX_COUNT) {
 			throw new RuntimeException(u"The world has too many tiles of missing mods"_s);

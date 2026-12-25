@@ -34,6 +34,8 @@ public:
 	static void submit(SaveBatch* batch);
 	/** Waits until all the files are on the disk. Any thread can call it. */
 	static void waitUntilIdle();
+	/** Waits like `waitUntilIdle`, and returns whether everything since the last `poll` was saved. */
+	static bool waitUntilSaved();
 	/** Tells the player how the saves ended. Only for the thread of the game. */
 	static void poll();
 };

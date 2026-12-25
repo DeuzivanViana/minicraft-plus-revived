@@ -180,6 +180,11 @@ void Screen::drawRect(int xp, int yp, int w, int h, int color) {
 	queue(new Screen::DrawRectRendering(origin + xp, yp, w, h, color));
 }
 
+void Screen::blendRect(int xp, int yp, int w, int h, int color, float opacity) {
+	const int left = origin + xp;
+	queue(lambda<Screen::Rendering>([=](platform::Image* target) { target->blendRect(left, yp, w, h, color, opacity); }));
+}
+
 void Screen::drawAxisLine(int xp, int yp, int axis, int l, int color) {
 	switch (axis) {
 		case 0:

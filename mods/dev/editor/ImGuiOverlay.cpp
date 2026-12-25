@@ -38,6 +38,14 @@ void ImGuiOverlay::attached(SDL_Window* newWindow, SDL_Renderer* newRenderer) {
 	ImGui::GetPlatformIO().Platform_SetImeDataFn = nullptr;
 }
 
+void ImGuiOverlay::detached() {
+	if (open)
+		setOpen(false);
+	ImGui_ImplSDLRenderer3_Shutdown();
+	ImGui_ImplSDL3_Shutdown();
+	ImGui::DestroyContext(); // Also writes the layout of the panels.
+}
+
 bool ImGuiOverlay::handleEvent(const SDL_Event& event) {
 	if (event.type == SDL_EVENT_KEY_DOWN && event.key.key == SDLK_F10) {
 		if (!event.key.repeat)

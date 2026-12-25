@@ -1,5 +1,6 @@
 #pragma once
 
+#include "minicraft/mod/ContentMod.h"
 #include "minicraft/multiplayer/Message.h"
 #include "platform/Image.h"
 #include "runtime/Runtime.h"
@@ -16,6 +17,7 @@ class Action;
 class Display;
 class InputHandler;
 class Player;
+class PlayerInterface;
 class Screen;
 class SignDisplayMenu;
 
@@ -56,6 +58,9 @@ class Guest : public Object {
 	SignDisplayMenu* signDisplayMenu = nullptr;
 	int potionRenderOffset = 0;
 	int extraHealth = 0;
+	PlayerInterface* interface = nullptr;
+	ArrayList<ContentMod::Key*>* modKeys = nullptr; // Those that the guest knows, in the order of their bits
+	int keysVersion = 0;
 
 	String name;
 	bool joined = false;
@@ -70,6 +75,7 @@ class Guest : public Object {
 	void join(MessageReader& reader);
 	void enterWorld(GuestSave* save);
 	void setView(MessageReader& reader);
+	void sendKeys();
 	void setActions(uint64_t down, uint64_t clicked);
 	void tap(int x, int y);
 	void sendFrame();

@@ -100,6 +100,7 @@ public:
 	};
 
 	static HashSet<Quest*>* getDisplayableQuests();
+	static HashSet<Quest::QuestSeries*>* getSeries() { return series; }
 	static void resetGameQuests();
 
 private:

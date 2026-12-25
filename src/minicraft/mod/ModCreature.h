@@ -70,6 +70,8 @@ public:
 	static ModCreature* find(Level* level, Kind* kind);
 	/** Adds a kind to those that appear by themselves. */
 	static void addSpawn(Kind* kind);
+	/** Forgets all kinds that were added. */
+	static void removeSpawns();
 	/** Lets creatures of mods appear, after those of the game. Does nothing without such mods. */
 	static void trySpawn(Level* level);
 

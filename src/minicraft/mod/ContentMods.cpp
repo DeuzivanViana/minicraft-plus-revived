@@ -1,7 +1,18 @@
 #include "minicraft/mod/ContentMods.h"
 
 #include "minicraft/core/Game.h"
+#include "minicraft/core/Renderer.h"
+#include "minicraft/core/io/Localization.h"
+#include "minicraft/entity/EntityRegistry.h"
+#include "minicraft/gfx/SpriteAnimation.h"
+#include "minicraft/item/Items.h"
+#include "minicraft/level/ChunkGenerator.h"
+#include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/ContentMod.h"
+#include "minicraft/mod/script/ModScripts.h"
+#include "minicraft/mod/ui/ModInterface.h"
+#include "minicraft/mod/ui/ModUi.h"
+#include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/util/Logging.h"
 #include "platform/Resources.h"
 #include "runtime/Json.h"
@@ -9,7 +20,7 @@
 namespace minicraft {
 
 static ArrayList<ContentMod*>* mods = nullptr;
-static bool changed = false;
+static bool changed = false; // An archive was added or deleted.
 
 File* ContentMods::getFolder() {
 	return new File(Game::gameDir, u"mods"_s);
@@ -60,7 +71,7 @@ void ContentMods::loadAll() {
 		}
 		ContentMod* mod = new ContentMod(file);
 		mods->add(mod);
-		mod->enabled = !disabled->contains(mod->id);
+		mod->enabled = mod->wasEnabled = !disabled->contains(mod->id);
 		if (!mod->error.isEmpty()) {
 			continue;
 		}
@@ -70,6 +81,58 @@ void ContentMods::loadAll() {
 			mod->load();
 		}
 	}
+	ModInterface::updateKeys();
+}
+
+bool ContentMods::applyInterfaces() {
+	bool possible = hasChanges() && !changed;
+	for (ContentMod* mod : *getAll()) {
+		possible &= mod->enabled == mod->wasEnabled || !mod->hasWorldContent();
+	}
+	if (!possible) {
+		return false;
+	}
+	for (int i = 0; i < mods->size(); i++) {
+		ContentMod* mod = mods->get(i);
+		if (mod->enabled == mod->wasEnabled) {
+			continue;
+		}
+		if (mod->isLoaded()) {
+			mod->unload();
+		}
+		ContentMod* next = new ContentMod(mod->file); // Its files can have changed.
+		next->enabled = next->wasEnabled = mod->enabled;
+		for (ContentMod* other : *mods) {
+			if (other != mod && other->id.equals(next->id) && next->error.isEmpty()) {
+				next->error = u"Another mod has the same id: "_s + next->id;
+			}
+		}
+		mods->set(i, next);
+		if (next->enabled && next->error.isEmpty() && !next->hasWorldContent()) {
+			next->load();
+		}
+	}
+	ModInterface::updateKeys();
+	return true;
+}
+
+void ContentMods::reloadAll() {
+	ChunkGenerator::waitUntilIdle(); // Its threads read the list of tiles.
+	SaveWriter::waitUntilIdle();     // So does the thread that writes chunks.
+	for (ContentMod* mod : *getAll()) {
+		mod->removeRecipes();
+	}
+	ModScripts::discardAll();
+	ModCreature::removeSpawns();
+	EntityRegistry::removeMods();
+	Items::removeMods();
+	Tiles::removeMods();
+	Localization::removeNames();
+	Renderer::spriteLinker->removeMods();
+	ModUi::forgetIcons();
+	loadAll();
+	SpriteAnimation::refreshAnimations();
+	Renderer::spriteLinker->updateLinkedSheets();
 }
 
 ArrayList<ContentMod*>* ContentMods::getAll() {
@@ -90,7 +153,6 @@ void ContentMods::setEnabled(ContentMod* mod, bool enabled) {
 		return;
 	}
 	mod->enabled = enabled;
-	changed = true;
 	HashSet<String>* disabled = readDisabled(); // Keeps mods that are not installed at the moment
 	if (enabled) {
 		disabled->removeElement(mod->id);
@@ -141,7 +203,12 @@ void ContentMods::remove(ContentMod* mod) {
 	changed = true;
 }
 
-bool ContentMods::needsRestart() {
+bool ContentMods::hasChanges() {
+	for (ContentMod* mod : *getAll()) {
+		if (mod->enabled != mod->wasEnabled) {
+			return true;
+		}
+	}
 	return changed;
 }
 

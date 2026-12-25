@@ -6,12 +6,14 @@
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Settings.h"
 #include "minicraft/gfx/Color.h"
+#include "minicraft/mod/ui/MenuLayout.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/screen/ControlsDisplay.h"
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/KeyInputDisplay.h"
 #include "minicraft/screen/LanguageSettingsDisplay.h"
 #include "minicraft/screen/Menu.h"
+#include "minicraft/screen/ModsDisplay.h"
 #include "minicraft/screen/PopupDisplay.h"
 #include "minicraft/screen/RelPos.h"
 #include "minicraft/screen/ResourcePackDisplay.h"
@@ -65,6 +67,7 @@ OptionsWorldDisplay::OptionsWorldDisplay() : Display(true) {
 	}
 
 	TouchControls::addSettings(entries);
+	entries = MenuLayout::arrange(u"options"_s, entries);
 
 	menus =
 		Array<Menu*> {(new Menu::Builder(false, 6, RelPos::LEFT, entries))->setTitle(u"minicraft.displays.options_world"_s)->createMenu()};
@@ -97,7 +100,8 @@ List<ListEntry*>* OptionsWorldDisplay::getEntries() {
 		new SelectEntry(u"minicraft.display.options_display.language"_s,
 			lambda<Action>([=, this]() { Game::setDisplay(new LanguageSettingsDisplay()); })),
 		new SelectEntry(u"minicraft.display.options_display.resource_packs"_s,
-			lambda<Action>([=, this]() { Game::setDisplay(new ResourcePackDisplay()); }))}));
+			lambda<Action>([=, this]() { Game::setDisplay(new ResourcePackDisplay()); })),
+		new SelectEntry(u"minicraft.displays.mods"_s, lambda<Action>([=, this]() { Game::setDisplay(new ModsDisplay()); }))}));
 }
 
 void OptionsWorldDisplay::onExit() {
