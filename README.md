@@ -86,6 +86,9 @@ Other compilers are refused, because the order in which they evaluate arguments 
 | `data` | Textures, sounds, translations, books and structures |
 | `third_party` | stb_image, to read and write PNG files |
 
+[AGENTS.md](AGENTS.md) has the rules and traps for everyone who changes the code, people or AI models. [docs/architecture.md](docs/architecture.md)
+explains how the parts work together, and [docs/modding.md](docs/modding.md) the plans for mods.
+
 Objects are created with `new` and freed by the garbage collector, so there is no `delete`. Threads must be started through
 `runtime::Thread`, which registers them with the collector.
 

@@ -1,0 +1,64 @@
+# Architecture
+
+## Layers
+
+Each layer only uses the ones below it.
+
+| Layer | Folder | Contents |
+| --- | --- | --- |
+| Mods | `mods/dev` | The optional developer editor, compiled into the game |
+| Game | `src/minicraft` | Rules, world, screens and saves |
+| Platform | `src/platform` | Window, sound, controllers, network and files of the package, on top of SDL |
+| Runtime | `src/runtime` | Strings, collections, JSON, files, threads and memory |
+
+Inside the game, the packages of the Java version use each other in circles (`entity`, `item`, `level`, `core`, `screen`). That is kept on
+purpose: the same names and places make it possible to compare both versions. New code should not add to it: put it in its own folder, like
+`touch` and `mod`, and let the game know as little of it as possible.
+
+## From start to frame
+
+1. `src/main.cpp` starts the memory, `registerClasses()` and `initializeCoreClasses()`.
+2. `Game::main` loads the preferences, the tiles, the biomes and the resources, and starts the mods.
+3. `Initializer::run` repeats: read the input, run the due ticks (60 per second at normal speed), draw.
+4. `Updater::tick` runs one tick: the open screen or the world, then the saves that are due.
+
+`Game` holds the global state: `player`, `levels`, `currentLevel` and the open display.
+
+## Content
+
+| What | Where it is listed | Name in the saves |
+| --- | --- | --- |
+| Tiles | `Tiles` | name in upper case |
+| Items | `Items` | name, and `_` with the amount or durability |
+| Entities | `EntityRegistry` creates them for the loader | name of the class |
+| Recipes | `Recipes`, one list for each station; `data/resources/recipes.json` says when they are unlocked | product and costs |
+| Biomes | `Biomes`, one collection for each level | not saved |
+
+To add a creature or furniture that is saved: write the class, add it to `ClassRegistry.cpp` and `EntityRegistry.cpp`, and write what is
+particular to it in `Save::writeEntity` and `Load::loadEntity`.
+
+## World
+
+A `Level` has a `ChunkManager` with chunks of 64 x 64 tiles, each tile with an id and a number of data. `ChunkGenerator` creates chunks on
+worker threads from the seed and the position alone. The game thread puts them in place and links the stairs between levels. Until the area
+around the player is ready, `ChunkWaitDisplay` covers the screen.
+
+## Saves
+
+`Save` copies the data on the game thread. `SaveWriter` writes it on another thread to new files, which replace the old ones when complete.
+Only changed chunks are written. `Load` reads worlds since 1.9.2, and `LegacyLoad` the older ones, whose format never changes again.
+
+Damaged files make `Load` throw, and `LoadingDisplay` shows it as a message. Content of mods that are not installed is kept, see
+[modding.md](modding.md#missing-content).
+
+## Tests
+
+| File | Protects |
+| --- | --- |
+| `WorldGenerationTest` | The land that a seed creates |
+| `RenderingTest` | Frames and light |
+| `SaveTest` | The bytes of the saves, and interrupted or failed saves |
+| `RobustnessTest` | Damaged and hostile files |
+| `ModContentTest` | Worlds whose mods are gone, and the registries |
+| `PlayTest`, `TouchTest`, `ChunkWaitTest` | Playing at random, the phone controls, waiting for land |
+| `CheckLayers.cmake` | The layers above |
