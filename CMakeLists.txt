@@ -50,7 +50,14 @@ set(ZSTD_MULTITHREAD_SUPPORT OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(zstd URL https://github.com/facebook/zstd/releases/download/v1.5.7/zstd-1.5.7.tar.gz
 	URL_HASH SHA256=eb33e51f49a15e023950cd7825ca74a4a2b43db8354825ac24fc1b7ee09e6fa3 SOURCE_SUBDIR build/cmake)
 
-FetchContent_MakeAvailable(SDL3 bdwgc mbedtls zstd)
+# Luau: the scripts of mods. Only the compiler and the virtual machine are built.
+set(LUAU_BUILD_CLI OFF CACHE BOOL "" FORCE)
+set(LUAU_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(luau URL https://github.com/luau-lang/luau/archive/refs/tags/0.751.tar.gz
+	URL_HASH SHA256=d3646b335c301c2a178ebf4569d4e850941a98ae0a48c53e23d60ce002302112)
+
+FetchContent_MakeAvailable(SDL3 bdwgc mbedtls zstd luau)
+set_property(DIRECTORY ${luau_SOURCE_DIR} PROPERTY EXCLUDE_FROM_ALL ON) # Its analysis and generator of machine code are not used.
 if(ANDROID)
 	# Mbed TLS reads /dev/random there, which stops the game for minutes on the older kernels of many phones. Android fills the pool of urandom
 	# before it starts apps.
@@ -67,7 +74,7 @@ target_include_directories(minicraft-core SYSTEM PUBLIC third_party/stb ${bdwgc_
 # The last two options make ARM calculate like x86, so that the same seed creates the same world.
 target_compile_options(minicraft-core PUBLIC -fwrapv -fno-strict-aliasing -fsigned-char -ffp-contract=off -Wall -Wextra -Wno-unused-parameter)
 target_precompile_headers(minicraft-core PRIVATE src/runtime/Runtime.h)
-target_link_libraries(minicraft-core PUBLIC SDL3::SDL3-static gc mbedtls mbedcrypto libzstd_static)
+target_link_libraries(minicraft-core PUBLIC SDL3::SDL3-static gc mbedtls mbedcrypto libzstd_static Luau.Compiler Luau.VM)
 
 if(ANDROID)
 	add_library(minicraft-plus SHARED src/main.cpp) # Loaded by platforms/android
