@@ -11,6 +11,8 @@ class ZipEntry : public Object {
 
 public:
 	String getName() { return name; }
+	/** The size when it is not compressed. */
+	int getSize() { return size; }
 	bool isDirectory() { return name.endsWith(u"/"_s); }
 };
 
@@ -24,6 +26,8 @@ class ZipFile : public Object {
 
 public:
 	explicit ZipFile(File* file);
+	/** Reads an archive that is already in the memory. The name is only used in messages. */
+	ZipFile(ByteStream* archive, const String& name);
 	List<ZipEntry*>* entries();
 	/** Finds a file by its path, or returns null. */
 	ZipEntry* getEntry(const String& name) { return index->get(name); }

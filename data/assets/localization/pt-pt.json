@@ -390,5 +390,14 @@
   "minicraft.touch.button.select": "OK",
   "minicraft.control_guide.attack.touch": "Use o botão grande para atacar e destruir blocos.",
   "minicraft.control_guide.move.touch": "Use as setas para andar.",
-  "minicraft.displays.resource_packs.display.help.info.touch": "INFO para ver os detalhes."
+  "minicraft.displays.resource_packs.display.help.info.touch": "INFO para ver os detalhes.",
+  "minicraft.displays.mods": "Mods",
+  "minicraft.displays.mods.enabled": "Ativado",
+  "minicraft.displays.mods.delete": "Excluir",
+  "minicraft.displays.mods.delete.confirm": "Excluir este mod? Os blocos e itens dele ficam ausentes nos mundos até ele voltar.",
+  "minicraft.displays.mods.import": "Importar um .zip",
+  "minicraft.displays.mods.import.failed": "O mod não foi importado",
+  "minicraft.displays.mods.none": "Nenhum mod instalado",
+  "minicraft.displays.mods.restart": "Abra o jogo de novo para aplicar",
+  "minicraft.displays.mods.errors": "Alguns mods têm erros e estão desligados. Veja Opções, Mods."
 }

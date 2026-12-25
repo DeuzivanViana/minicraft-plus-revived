@@ -238,4 +238,27 @@ void Recipes::initClass() {
 	enchantRecipes->add(new Recipe(u"Obsidian Poppet_1"_s, Array<String> {u"gold_10"_s, u"gem_10"_s, u"Lapis_5"_s, u"Shard_15"_s}));
 }
 
+ArrayList<Recipe*>* Recipes::getStation(String name) {
+	switch (indexOfString(name, {u"hands"_s, u"workbench"_s, u"oven"_s, u"furnace"_s, u"anvil"_s, u"enchanter"_s, u"loom"_s, u"dye vat"_s})) {
+		case 0:
+			return craftRecipes;
+		case 1:
+			return workbenchRecipes;
+		case 2:
+			return ovenRecipes;
+		case 3:
+			return furnaceRecipes;
+		case 4:
+			return anvilRecipes;
+		case 5:
+			return enchantRecipes;
+		case 6:
+			return loomRecipes;
+		case 7:
+			return dyeVatRecipes;
+		default:
+			return nullptr;
+	}
+}
+
 } // namespace minicraft

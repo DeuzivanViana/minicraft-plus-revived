@@ -33,6 +33,8 @@ public:
 
 	/** Adds an item of a mod. */
 	static void add(Item* item);
+	/** Whether there is an item with this name, in any case. */
+	static bool contains(String name);
 
 	/**
 	 * fetches an item from the list given its name.

@@ -14,6 +14,8 @@ class Recipe : public Object {
 	bool canCraft = false; // Checks if the player can craft the recipe
 
 public:
+	bool alwaysUnlocked = false; // Whether players know it from the start, like the recipes of mods
+
 	Recipe(String createdItem, Array<String> reqItems);
 	Item* getProduct();
 	Map<String, Integer>* getCosts();

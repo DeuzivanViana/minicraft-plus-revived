@@ -3,7 +3,8 @@
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS *.cpp *.h)
 add_executable(minicraft-tests ${TEST_SOURCES})
 target_link_libraries(minicraft-tests PRIVATE minicraft-core)
-target_compile_definitions(minicraft-tests PRIVATE TEST_REFERENCE_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/reference")
+target_compile_definitions(minicraft-tests PRIVATE TEST_REFERENCE_FOLDER="${CMAKE_CURRENT_SOURCE_DIR}/reference"
+	TEST_EXAMPLE_MOD="${CMAKE_SOURCE_DIR}/mods/example")
 add_custom_command(TARGET minicraft-tests POST_BUILD
 	COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/data $<TARGET_FILE_DIR:minicraft-tests>/data)
 

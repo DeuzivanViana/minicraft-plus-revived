@@ -557,5 +557,14 @@
   "minicraft.touch.button.select": "OK",
   "minicraft.control_guide.attack.touch": "Use the big button to attack mobs or destroy tiles.",
   "minicraft.control_guide.move.touch": "Use the arrows to move.",
-  "minicraft.displays.resource_packs.display.help.info.touch": "INFO to get details."
+  "minicraft.displays.resource_packs.display.help.info.touch": "INFO to get details.",
+  "minicraft.displays.mods": "Mods",
+  "minicraft.displays.mods.enabled": "Enabled",
+  "minicraft.displays.mods.delete": "Delete",
+  "minicraft.displays.mods.delete.confirm": "Delete this mod? Its blocks and items in your worlds stay hidden until it is back.",
+  "minicraft.displays.mods.import": "Import a .zip",
+  "minicraft.displays.mods.import.failed": "The mod was not imported",
+  "minicraft.displays.mods.none": "No mods are installed",
+  "minicraft.displays.mods.restart": "Start the game again to apply the changes",
+  "minicraft.displays.mods.errors": "Some mods have errors and are off. See Options, Mods."
 }

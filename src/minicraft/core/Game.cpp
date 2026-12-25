@@ -9,14 +9,18 @@
 #include "minicraft/core/io/Settings.h"
 #include "minicraft/core/io/Sound.h"
 #include "minicraft/entity/mob/Player.h"
+#include "minicraft/gfx/SpriteAnimation.h"
+#include "minicraft/gfx/SpriteLinker.h"
 #include "minicraft/level/Level.h"
 #include "minicraft/level/biome/Biomes.h"
 #include "minicraft/level/tile/Tiles.h"
+#include "minicraft/mod/ContentMods.h"
 #include "minicraft/mod/Mod.h"
 #include "minicraft/saveload/Load.h"
 #include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/saveload/Version.h"
 #include "minicraft/screen/Display.h"
+#include "minicraft/screen/ModsDisplay.h"
 #include "minicraft/screen/ResourcePackDisplay.h"
 #include "minicraft/screen/TitleDisplay.h"
 #include "minicraft/util/Logging.h"
@@ -111,6 +115,9 @@ void Game::load(Array<String> args) {
 	Tiles::initTileList();
 	initializeContentClasses();
 	Biomes::initBiomeList();
+	ContentMods::loadAll();
+	SpriteAnimation::refreshAnimations();
+	Renderer::spriteLinker->updateLinkedSheets();
 
 	// Load the selected language.
 	Initializer::createAndDisplayFrame();
@@ -132,6 +139,7 @@ void Game::load(Array<String> args) {
 void Game::main(Array<String> args) {
 	load(args);
 
+	ModsDisplay::showErrors();
 	ModLoader::startAll();
 	Initializer::launchWindow();
 	// Actually start the game.

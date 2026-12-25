@@ -11,14 +11,16 @@ static constexpr int MAX_SIZE = 64 << 20;
 int ZipFile::readShort(int position) { return bytes[position] | bytes[position + 1] << 8; }
 int ZipFile::readInt(int position) { return static_cast<int>(static_cast<unsigned>(readShort(position)) | static_cast<unsigned>(readShort(position + 2)) << 16); }
 
-ZipFile::ZipFile(File* file) : bytes(ByteStream::open(file->toPath())->bytes) {
+ZipFile::ZipFile(File* file) : ZipFile(ByteStream::open(file->toPath()), file->getPath()) {}
+
+ZipFile::ZipFile(ByteStream* archive, const String& name) : bytes(archive->bytes) {
 	try {
 		int end = bytes.length - 22;
 		while (end >= 0 && readInt(end) != END_SIGNATURE) end--;
-		if (end < 0) throw new IOException(file->getPath() + u" is not a zip file"_s);
+		if (end < 0) throw new IOException(name + u" is not a zip file"_s);
 		int position = readInt(end + 16);
 		for (int left = readShort(end + 10); left > 0; left--) {
-			if (readInt(position) != ENTRY_SIGNATURE) throw new IOException(file->getPath() + u" is damaged"_s);
+			if (readInt(position) != ENTRY_SIGNATURE) throw new IOException(name + u" is damaged"_s);
 			auto* entry = new ZipEntry();
 			entry->method = readShort(position + 10);
 			entry->compressedSize = readInt(position + 20);
@@ -31,7 +33,7 @@ ZipFile::ZipFile(File* file) : bytes(ByteStream::open(file->toPath())->bytes) {
 			position += 46 + nameLength + readShort(position + 30) + readShort(position + 32);
 		}
 	} catch (IndexOutOfBoundsException*) {
-		throw new IOException(file->getPath() + u" is damaged"_s);
+		throw new IOException(name + u" is damaged"_s);
 	}
 }
 

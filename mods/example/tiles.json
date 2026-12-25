@@ -1,0 +1,11 @@
+[
+	{
+		"name": "ruby lamp",
+		"light": 8,
+		"tool": "pickaxe",
+		"health": 30,
+		"behind": "dirt",
+		"leaves": "dirt",
+		"drops": [{ "item": "ruby lamp" }]
+	}
+]

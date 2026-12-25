@@ -20,9 +20,12 @@ public:
 	ToolType* type = nullptr;         // Type of tool (Sword, hoe, axe, pickaxe, shovel)
 	int level = 0;                    // Level of said tool
 	int dur = 0;                      // The durability of the tool
+	int maxDur = 0;                   // The durability of a new tool
 
 private:
-	int damage = 0; // The damage of the tool
+	int damage = 0;      // The damage of the tool
+	bool named = false;  // Whether it has its own name, instead of the names of the level and the type
+	int extraAttack = 0; // Added to the damage to creatures
 	static String getSpriteName(String typeName, String level);
 
 public:
@@ -31,6 +34,8 @@ public:
 	 */
 	ToolItem(ToolType* type, int level);
 	explicit ToolItem(ToolType* type);
+	/** A tool with its own name and picture, such as one of a mod. */
+	ToolItem(String name, SpriteLinker::LinkedSprite* sprite, ToolType* type, int level, int durability, int extraAttack);
 
 	/**
 	 * Gets the name of this tool (and it's type) as a display string.

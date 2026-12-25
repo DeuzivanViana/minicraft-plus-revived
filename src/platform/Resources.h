@@ -14,6 +14,10 @@ public:
 	explicit ByteStream(Array<uint8_t> bytes) : bytes(bytes) {}
 	/** Reads a file, or throws an exception if it can not be read. */
 	static ByteStream* open(Path* path);
+	/** Reads a file that is not trusted: it has to be a regular file of at most this many bytes. */
+	static ByteStream* open(Path* path, int maxSize);
+	/** Writes a file, so that a stopped write leaves the old one. */
+	static void replace(Path* path, Array<uint8_t> content);
 	/** Decodes the content as UTF-8 text, with unified line ends. */
 	String readString();
 };

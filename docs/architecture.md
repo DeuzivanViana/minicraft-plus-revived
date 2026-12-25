@@ -18,7 +18,8 @@ purpose: the same names and places make it possible to compare both versions. Ne
 ## From start to frame
 
 1. `src/main.cpp` starts the memory, `registerClasses()` and `initializeCoreClasses()`.
-2. `Game::main` loads the preferences, the tiles, the biomes and the resources, and starts the mods.
+2. `Game::main` loads the preferences, the tiles, the biomes, the resources and the mods of the player (`ContentMods`), and starts the mods that
+   were compiled into the game.
 3. `Initializer::run` repeats: read the input, run the due ticks (60 per second at normal speed), draw.
 4. `Updater::tick` runs one tick: the open screen or the world, then the saves that are due.
 
@@ -59,6 +60,7 @@ Damaged files make `Load` throw, and `LoadingDisplay` shows it as a message. Con
 | `RenderingTest` | Frames and light |
 | `SaveTest` | The bytes of the saves, and interrupted or failed saves |
 | `RobustnessTest` | Damaged and hostile files |
+| `JsonModTest` | Mods in the folder `mods`, also damaged ones |
 | `ModContentTest` | Worlds whose mods are gone, and the registries |
 | `PlayTest`, `TouchTest`, `ChunkWaitTest` | Playing at random, the phone controls, waiting for land |
 | `CheckLayers.cmake` | The layers above |

@@ -11,6 +11,7 @@
 #include "minicraft/screen/KeyInputDisplay.h"
 #include "minicraft/screen/LanguageSettingsDisplay.h"
 #include "minicraft/screen/Menu.h"
+#include "minicraft/screen/ModsDisplay.h"
 #include "minicraft/screen/PopupDisplay.h"
 #include "minicraft/screen/RelPos.h"
 #include "minicraft/screen/ResourcePackDisplay.h"
@@ -31,7 +32,8 @@ List<ListEntry*>* OptionsMainMenuDisplay::getEntries() {
 			new SelectEntry(u"minicraft.display.options_display.language"_s,
 				lambda<Action>([=]() { Game::setDisplay(new LanguageSettingsDisplay()); })),
 			new SelectEntry(u"minicraft.display.options_display.resource_packs"_s,
-				lambda<Action>([=]() { Game::setDisplay(new ResourcePackDisplay()); }))}));
+				lambda<Action>([=]() { Game::setDisplay(new ResourcePackDisplay()); })),
+			new SelectEntry(u"minicraft.displays.mods"_s, lambda<Action>([=]() { Game::setDisplay(new ModsDisplay()); }))}));
 	TouchControls::addSettings(entries);
 	return entries;
 }

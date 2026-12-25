@@ -22,6 +22,20 @@ ByteStream* ByteStream::open(Path* path) {
 	return stream;
 }
 
+ByteStream* ByteStream::open(Path* path, int maxSize) {
+	SDL_PathInfo info;
+	if (!SDL_GetPathInfo(path->toString().toUtf8().c_str(), &info)) throw new FileNotFoundException(path->toString());
+	if (info.type != SDL_PATHTYPE_FILE) throw new IOException(path->toString() + u" is not a file"_s);
+	if (info.size > static_cast<Uint64>(maxSize)) throw new IOException(path->toString() + u" is too large"_s);
+	return open(path);
+}
+
+void ByteStream::replace(Path* path, Array<uint8_t> content) {
+	String temporary = path->toString() + Files::TEMPORARY_EXTENSION;
+	if (!SDL_SaveFile(temporary.toUtf8().c_str(), content.data(), static_cast<std::size_t>(content.length))) throw new IOException(String::fromUtf8(std::string(SDL_GetError())));
+	Files::move(Path::get(temporary), path);
+}
+
 String ByteStream::readString() {
 	return String::fromUtf8(reinterpret_cast<const char*>(bytes.data()), static_cast<std::size_t>(bytes.length)).replace(u"\r\n"_s, u"\n"_s);
 }

@@ -378,7 +378,7 @@ void Renderer::renderGui() {
 	if (instanceOf<ToolItem>(player->activeItem)) {
 		// Draws the text
 		ToolItem* tool = cast<ToolItem>(player->activeItem);
-		int dura = divide(tool->dur * 100, tool->type->durability * (tool->level + 1));
+		int dura = divide(tool->dur * 100, tool->maxDur);
 		int green = toInt(dura * 2.55f); // Let duration show as normal.
 		Font::drawBackground(dura + u"%"_s, screen, bar + 84, Screen::h - 16, Color::get(1, 255 - green, green, 0));
 	}
