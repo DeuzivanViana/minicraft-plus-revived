@@ -1,6 +1,6 @@
 # Interface feita por mod, chat e recarga (etapa 4 de 4)
 
-Data: 2026-12-25. Estado: aguarda a aprovação do Deuzivan. As escolhas marcadas com (c) são do Claude e podem mudar.
+Data: 2026-12-25. Estado: aprovado pelo Deuzivan. As escolhas marcadas com (c) são do Claude e podem mudar.
 
 ![Proposta: inventário, fabricação e chat](images/2026-12-25-interface-mod.png)
 
