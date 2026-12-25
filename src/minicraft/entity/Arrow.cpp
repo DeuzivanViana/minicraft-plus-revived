@@ -65,7 +65,7 @@ void Arrow::tick() {
 	List<Entity*>* entitylist = level->getEntitiesInRect(new Rectangle(x, y, 0, 0, Rectangle::CENTER_DIMS));
 	bool criticalHit = random->nextInt(11) < 9;
 	for (Entity* hit : *entitylist) {
-		if (instanceOf<Mob>(hit) && hit != owner) {
+		if (instanceOf<Mob>(hit) && hit != owner && !(instanceOf<Player>(hit) && instanceOf<Player>(owner))) { // Players are on the same side.
 			Mob* mob = cast<Mob>(hit);
 			damage += (instanceOf<Player>(hit) ? 0 : 3) + (criticalHit ? 0 : 1); // Extra damage bonus.
 			damage = mob->calculateEntityDamage(this, damage);

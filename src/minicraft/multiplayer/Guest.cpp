@@ -1,0 +1,342 @@
+#include "minicraft/multiplayer/Guest.h"
+
+#include "minicraft/core/Action.h"
+#include "minicraft/core/Game.h"
+#include "minicraft/core/Renderer.h"
+#include "minicraft/core/Updater.h"
+#include "minicraft/core/World.h"
+#include "minicraft/core/io/InputHandler.h"
+#include "minicraft/core/io/Localization.h"
+#include "minicraft/entity/furniture/Bed.h"
+#include "minicraft/entity/mob/Player.h"
+#include "minicraft/gfx/Color.h"
+#include "minicraft/gfx/Screen.h"
+#include "minicraft/level/ChunkGenerator.h"
+#include "minicraft/level/Level.h"
+#include "minicraft/multiplayer/Actions.h"
+#include "minicraft/multiplayer/FrameCodec.h"
+#include "minicraft/multiplayer/Host.h"
+#include "minicraft/saveload/Load.h"
+#include "minicraft/saveload/Save.h"
+#include "minicraft/saveload/Version.h"
+#include "minicraft/screen/BookDisplay.h"
+#include "minicraft/screen/ChunkWaitDisplay.h"
+#include "minicraft/screen/ContainerDisplay.h"
+#include "minicraft/screen/CraftingDisplay.h"
+#include "minicraft/screen/InfoDisplay.h"
+#include "minicraft/screen/LevelTransitionDisplay.h"
+#include "minicraft/screen/PlayerDeathDisplay.h"
+#include "minicraft/screen/PlayerInvDisplay.h"
+#include "minicraft/screen/PopupDisplay.h"
+#include "minicraft/screen/SignDisplay.h"
+#include "minicraft/screen/SignDisplayMenu.h"
+#include "minicraft/touch/TouchControls.h"
+#include "minicraft/util/Logging.h"
+#include "platform/SecureConnection.h"
+
+#include <chrono>
+#include <string>
+
+namespace minicraft {
+
+using platform::SecureConnection;
+
+namespace {
+
+constexpr int MAX_INSET = 100;
+constexpr int MESSAGES_PER_TICK = 32;
+constexpr size_t MAX_UNSENT = 96 * 1024; // If more waits, the network is too slow for the next picture.
+constexpr auto TIME_PER_FRAME = std::chrono::milliseconds(33);
+constexpr size_t MAX_SOUNDS = 16;
+
+/** What a guest can open. Anything else, such as the settings of the host, is closed at once. */
+bool isAllowed(Display* display) {
+	return instanceOf<PlayerInvDisplay>(display) || instanceOf<CraftingDisplay>(display) || instanceOf<ContainerDisplay>(display)
+		   || instanceOf<SignDisplay>(display) || instanceOf<BookDisplay>(display) || instanceOf<InfoDisplay>(display)
+		   || instanceOf<PopupDisplay>(display) || instanceOf<PlayerDeathDisplay>(display) || instanceOf<LevelTransitionDisplay>(display)
+		   || instanceOf<ChunkWaitDisplay>(display);
+}
+
+String cleanName(String name) {
+	StringBuilder* clean = new StringBuilder();
+	for (char16_t c : name.trim().toCharArray()) {
+		if ((c >= u'a' && c <= u'z') || (c >= u'A' && c <= u'Z') || (c >= u'0' && c <= u'9') || c == u' ') clean->append(c);
+	}
+	return clean->length() == 0 ? u"Player"_s : clean->toString();
+}
+
+int clamp(int value, int min, int max) { return Math::max(min, Math::min(value, max)); }
+
+} // namespace
+
+struct Guest::Network {
+	std::unique_ptr<SecureConnection> connection;
+	FrameEncoder encoder;
+	std::chrono::steady_clock::time_point lastFrame {};
+	std::vector<std::u16string> sounds;
+};
+
+Guest::Guest(std::unique_ptr<SecureConnection> connection, int place) : network(new Network), place(place) {
+	network->connection = std::move(connection);
+	displayQuery = new ArrayDeque<Display*>();
+	notifications = new ArrayList<String>();
+}
+
+void Guest::exchange() {
+	std::swap(Game::player, player);
+	std::swap(Game::input, input);
+	std::swap(Game::currentDisplay, currentDisplay);
+	std::swap(Game::displayQuery, displayQuery);
+	std::swap(Game::currentLevel, currentLevel);
+	std::swap(Game::notifications, notifications);
+	std::swap(Updater::notetick, notetick);
+	std::swap(Updater::updateNoteTick, updateNoteTick);
+	std::swap(World::playerDeadTime, playerDeadTime);
+	std::swap(World::pendingLevelChange, pendingLevelChange);
+	std::swap(World::onChangeAction, onChangeAction);
+	std::swap(Renderer::screen, screen);
+	std::swap(Renderer::image, image);
+	std::swap(Renderer::topRightInset, topRightInset);
+	std::swap(Renderer::showDebugInfo, showDebugInfo);
+	std::swap(Renderer::signDisplayMenu, signDisplayMenu);
+	std::swap(Renderer::potionRenderOffset, potionRenderOffset);
+	std::swap(Player::extraHealth, extraHealth);
+}
+
+bool Guest::isConnected() { return network != nullptr && !network->connection->isClosed(); }
+
+void Guest::receive() {
+	if (!isConnected()) return;
+	network->connection->update();
+	std::vector<uint8_t> message;
+	for (int i = 0; i < MESSAGES_PER_TICK && isConnected() && network->connection->receive(message); i++) handle(message);
+}
+
+void Guest::handle(const std::vector<uint8_t>& message) {
+	MessageReader reader(message);
+	const MessageType type = reader.readType();
+	if (joined == (type == MessageType::Hello)) throw new MessageException(u"A message came at the wrong time"_s);
+	switch (type) {
+		case MessageType::Hello: return join(reader);
+		case MessageType::View: setView(reader); break;
+		case MessageType::Input: {
+			const uint64_t newDown = reader.readLong();
+			setActions(newDown, reader.readLong());
+			break;
+		}
+		case MessageType::Text:
+			for (char16_t c : reader.readText(protocol::MAX_TEXT).toCharArray()) input->keyTyped(c);
+			break;
+		case MessageType::Tap: {
+			const int x = reader.readShort();
+			tap(x, reader.readShort());
+			break;
+		}
+		case MessageType::Scroll: {
+			const int rows = clamp(reader.readShort(), -20, 20);
+			PlayerScope scope(this);
+			if (Display* display = Game::getDisplay()) display->scroll(rows);
+			break;
+		}
+		case MessageType::Ping: break;
+		default: throw new MessageException(u"An unknown message came"_s);
+	}
+	reader.end();
+}
+
+void Guest::join(MessageReader& reader) {
+	if (!reader.readText(protocol::MAX_LABEL).equals(Game::VERSION->toString())) return leave(RefusalReason::Version);
+	id = String::fromUtf8(SecureConnection::fingerprint(reader.readBytes(protocol::TOKEN_SIZE)));
+	name = cleanName(reader.readText(protocol::MAX_NAME));
+	const bool isTouch = reader.readByte() != 0;
+	auto* labels = new HashMap<String, String>();
+	for (int i = 0; i < actions::LABELED; i++) labels->put(actions::nameOf(i), reader.readText(protocol::MAX_LABEL));
+	input = InputHandler::createForGuest(labels, isTouch);
+	setView(reader);
+	reader.end();
+
+	if (id.isEmpty() || !Host::makeRoom(this)) return leave(RefusalReason::Full);
+	try {
+		enterWorld(Host::load(id));
+	} catch (Throwable* error) { // Its files are kept.
+		Logging::SAVELOAD->error(error, u"The player of a guest could not be read"_s);
+		return leave(RefusalReason::DamagedSave);
+	}
+	joined = true;
+	network->connection->send(MessageWriter(MessageType::Welcome).get());
+	Host::announce(u"minicraft.multiplayer.joined"_s, name);
+}
+
+void Guest::enterWorld(GuestSave* save) {
+	Player* host = Game::player;
+	PlayerScope scope(this);
+	Player::extraHealth = 0;
+	Game::player = new Player(host, Game::input); // Has the same spawn point
+	static constexpr int SHIRTS[Host::MAX_GUESTS][3] = {{40, 90, 200}, {190, 50, 50}, {50, 150, 70}};
+	const auto& shirt = SHIRTS[(place - 1) % Host::MAX_GUESTS];
+	Game::player->shirtColor = Color::get(1, shirt[0], shirt[1], shirt[2]);
+	if (save == nullptr || save->player == nullptr) {
+		Level* level = Game::levels[Game::currentLevel];
+		Game::player->respawn(level);
+		level->add(Game::player);
+		return;
+	}
+	try {
+		Load::loadGuest(Game::player, save->player, save->inventory);
+	} catch (Throwable* error) {
+		if (Game::player->getLevel() != nullptr) Game::player->remove();
+		throw;
+	}
+}
+
+void Guest::setView(MessageReader& reader) {
+	const int width = clamp(reader.readShort(), Renderer::WIDTH, protocol::MAX_WIDTH);
+	left = clamp(reader.readShort(), 0, MAX_INSET);
+	right = clamp(reader.readShort(), 0, MAX_INSET);
+	topRight = clamp(reader.readShort(), 0, MAX_INSET);
+	if (image == nullptr || image->getWidth() != width) {
+		image = new platform::Image(width, Renderer::HEIGHT);
+		screen = new Screen(image);
+	}
+}
+
+void Guest::setActions(uint64_t newDown, uint64_t clicked) {
+	for (int i = 0; i < actions::COUNT; i++) {
+		const uint64_t bit = uint64_t {1} << i;
+		if ((newDown | down | clicked) & bit) input->setAction(actions::nameOf(i), (newDown & bit) != 0, (clicked & bit) != 0);
+	}
+	down = newDown;
+}
+
+void Guest::tap(int x, int y) {
+	PlayerScope scope(this);
+	Display* display = Game::getDisplay();
+	const uint64_t bits = actions::bitsOf(display != nullptr ? display->tap(x, y) : TouchControls::getTapAction(y));
+	for (int i = 0; i < actions::COUNT; i++) {
+		if (bits >> i & 1) Game::input->setAction(actions::nameOf(i), (down >> i & 1) != 0, true);
+	}
+}
+
+void Guest::tick() {
+	receive();
+	if (!joined || !isConnected()) return;
+	PlayerScope scope(this);
+	Updater::updateDisplays();
+	if (Updater::updateNoteTick) Updater::notetick++;
+	Game::input->tick();
+	if (Game::currentDisplay != nullptr) {
+		Game::player->tick();
+		Game::currentDisplay->tick(Game::input);
+	} else {
+		Updater::openPlayerDisplays();
+		Game::player->tick();
+	}
+	if (Game::getDisplay() != nullptr && !isAllowed(Game::getDisplay())) Game::setDisplay(nullptr);
+}
+
+void Guest::render() {
+	if (!isConnected()) return;
+	SecureConnection& connection = *network->connection;
+	if (!network->sounds.empty()) {
+		MessageWriter writer(MessageType::Sounds);
+		writer.writeByte(static_cast<int>(network->sounds.size()));
+		for (const auto& sound : network->sounds) {
+			writer.writeText(String::copyOf(sound.data(), static_cast<int>(sound.size())), protocol::MAX_LABEL);
+		}
+		connection.send(writer.get());
+		network->sounds.clear();
+	}
+	const auto now = std::chrono::steady_clock::now();
+	if (joined && now - network->lastFrame >= TIME_PER_FRAME && connection.getUnsentBytes() < MAX_UNSENT) {
+		network->lastFrame = now;
+		sendFrame();
+	}
+	connection.update();
+}
+
+void Guest::sendFrame() {
+	PlayerScope scope(this);
+	Renderer::drawView(left, right, topRight);
+
+	Display* display = Game::getDisplay();
+	if (display != sentDisplay) {
+		sentDisplay = display;
+		displayNumber++;
+	}
+	const bool isTyping = display != nullptr && display->isTyping();
+	MessageWriter writer(MessageType::Frame);
+	writer.writeByte((display != nullptr ? protocol::IN_MENU : 0) | (isTyping ? protocol::TYPING : 0));
+	writer.writeByte(displayNumber);
+	writer.writeShort(isTyping ? display->getTypingBottom() : 0);
+	writer.writeByte(display != nullptr ? display->getTouchRowHeight() : 8);
+	Array<TouchAction*> buttons = display != nullptr ? display->getTouchActions() : newArray<TouchAction*>(0);
+	writer.writeByte(buttons.length);
+	for (TouchAction* button : buttons) {
+		writer.writeText(Localization::getLocalized(button->label, Array<Object*>()), protocol::MAX_LABEL);
+		writer.writeLong(actions::bitsOf(button->action));
+		writer.writeLong(actions::bitsOf(button->heldAction));
+	}
+	writer.writeShort(Renderer::image->getWidth());
+	Array<int> pixels = Renderer::image->getPixels();
+	writer.writeBytes(network->encoder.encode(pixels.data(), static_cast<size_t>(pixels.length)));
+	network->connection->send(writer.get());
+}
+
+void Guest::playSound(String sound) {
+	if (joined && network->sounds.size() < MAX_SOUNDS) network->sounds.emplace_back(sound.data(), static_cast<size_t>(sound.length()));
+}
+
+GuestSave* Guest::save() {
+	PlayerScope scope(this);
+	auto* save = new GuestSave();
+	Player* saved = Game::player;
+	const bool isBetweenLevels = instanceOf<LevelTransitionDisplay>(Game::currentDisplay);
+	if (saved->health <= 0 || (saved->isRemoved() && !Bed::inBed(saved) && !isBetweenLevels)) return save;
+	save->player = new ArrayList<String>();
+	Save::writePlayer(saved, save->player);
+	save->player->set(save->player->size() - 1, u"{}"_s); // The unlocked recipes belong to the world.
+	save->player->add(0, Game::VERSION->toString());
+	save->inventory = new ArrayList<String>();
+	Save::writeInventory(saved, save->inventory);
+	return save;
+}
+
+void Guest::leave(RefusalReason reason) {
+	if (network == nullptr) return;
+	std::unique_ptr<Network> closing(network);
+	if (joined) {
+		Host::keep(id, save());
+		joined = false;
+		{
+			PlayerScope scope(this);
+			if (Game::currentDisplay != nullptr) Game::currentDisplay->onExit();
+			Game::currentDisplay = nullptr;
+			Game::displayQuery->clear();
+			Player* leaving = Game::player;
+			leaving->stopRiding();
+			Bed::removePlayer(leaving);
+			if (!leaving->isRemoved()) leaving->remove();
+		}
+		ChunkGenerator::removeFocus(place);
+		Host::announce(u"minicraft.multiplayer.left"_s, name);
+	}
+	network = nullptr;
+	MessageWriter writer(MessageType::Refused);
+	writer.writeByte(static_cast<int>(reason));
+	closing->connection->send(writer.get());
+	closing->connection->close();
+}
+
+PlayerScope::PlayerScope(Guest* guest) : previous(Host::current) {
+	if (previous != nullptr) previous->exchange();
+	if (guest != nullptr) guest->exchange();
+	Host::current = guest;
+}
+
+PlayerScope::~PlayerScope() {
+	if (Host::current != nullptr) Host::current->exchange();
+	if (previous != nullptr) previous->exchange();
+	Host::current = previous;
+}
+
+} // namespace minicraft

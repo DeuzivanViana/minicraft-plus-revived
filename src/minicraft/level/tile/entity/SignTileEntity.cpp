@@ -5,6 +5,7 @@
 #include "minicraft/entity/mob/Player.h"
 #include "minicraft/gfx/Screen.h"
 #include "minicraft/level/Level.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/screen/SignDisplayMenu.h"
 
 namespace minicraft {
@@ -18,9 +19,13 @@ bool SignTileEntity::isSolid() {
 }
 
 void SignTileEntity::tick() {
+	Host::forEachPlayer([this]() { showTo(); });
+}
+
+void SignTileEntity::showTo() {
 	int xt = x >> 4;
 	int yt = y >> 4;
-	if (Game::player->x >> 4 == xt && Game::player->y >> 4 == yt) {
+	if (Game::levels[Game::currentLevel] == level && Game::player->x >> 4 == xt && Game::player->y >> 4 == yt) {
 		if (Renderer::signDisplayMenu == nullptr || Renderer::signDisplayMenu->differsFrom(level->depth, xt, yt)) {
 			Renderer::signDisplayMenu = new SignDisplayMenu(level, xt, yt);
 		}

@@ -75,6 +75,10 @@ public:
 	// VERY IMPORTANT METHOD!! Makes everything keep happening.
 	// In the end, calls menu.tick() if there's a menu, or level.tick() if no menu.
 	static void tick();
+	/** Opens and closes the displays that were asked for since the last tick. */
+	static void updateDisplays();
+	/** Opens the display of a player who died or uses stairs. */
+	static void openPlayerDisplays();
 
 	// This is the proper way to change the tickCount.
 	static void setTime(int ticks);

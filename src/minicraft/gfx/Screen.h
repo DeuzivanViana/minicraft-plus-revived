@@ -176,6 +176,8 @@ private:
 
 public:
 	void flush();
+	/** Draws a finished picture that is as high as the screen, in the middle of the whole image. */
+	void drawPicture(Array<int> picture, int width);
 	void render(int xp, int yp, int xt, int yt, int bits, MinicraftImage* sheet);
 	void render(int xp, int yp, int xt, int yt, int bits, MinicraftImage* sheet, int whiteTint);
 

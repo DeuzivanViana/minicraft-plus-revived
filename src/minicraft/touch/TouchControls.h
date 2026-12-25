@@ -40,6 +40,8 @@ public:
 	static bool isInUse();
 	/** The name of the button on the screen for an action, or null. */
 	static String getMapping(String action);
+	/** What a tap at this height does while no menu is open, or null. */
+	static String getTapAction(int y);
 
 	/** Places everything for the size of the window and the settings. */
 	static void update(int windowWidth, int windowHeight, TouchLayout::Insets cutouts);

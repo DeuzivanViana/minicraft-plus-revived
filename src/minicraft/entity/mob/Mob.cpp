@@ -47,7 +47,7 @@ void Mob::tick() {
 			}
 			this->burningDuration--;
 			if (instanceOf<Player>(this)) {
-				if (this->burningDuration % 70 == 0 && !Game::player->potioneffects->containsKey(PotionType::Lava)) {
+				if (this->burningDuration % 70 == 0 && !cast<Player>(this)->potioneffects->containsKey(PotionType::Lava)) {
 					hurt(this, 1, Direction::NONE);
 				} //burning damage
 			} else {

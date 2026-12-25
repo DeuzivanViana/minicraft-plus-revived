@@ -2,6 +2,7 @@
 
 #include "minicraft/core/CrashHandler.h"
 #include "minicraft/core/io/Settings.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/util/Logging.h"
 #include "platform/Platform.h"
 
@@ -69,6 +70,9 @@ Sound* Sound::getSound(String key) {
 }
 
 void Sound::play(String key) {
+	if (!Host::routeSound(key)) {
+		return; // Only for guests
+	}
 	Sound* sound = sounds->get(key);
 	if (sound != nullptr) {
 		sound->play();

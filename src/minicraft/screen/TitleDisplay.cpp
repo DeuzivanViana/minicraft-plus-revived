@@ -15,12 +15,14 @@
 #include "minicraft/gfx/SpriteLinker.h"
 #include "minicraft/item/BookItem.h"
 #include "minicraft/level/Level.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/network/Network.h"
 #include "minicraft/saveload/Version.h"
 #include "minicraft/screen/AchievementsDisplay.h"
 #include "minicraft/screen/BookDisplay.h"
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/Menu.h"
+#include "minicraft/screen/MultiplayerDisplay.h"
 #include "minicraft/screen/OptionsMainMenuDisplay.h"
 #include "minicraft/screen/RelPos.h"
 #include "minicraft/screen/SkinDisplay.h"
@@ -87,6 +89,8 @@ TitleDisplay::TitleDisplay()
 							   Game::setDisplay(new WorldGenDisplay());
 						   }
 					   })),
+					   new SelectEntry(u"minicraft.displays.multiplayer"_s,
+						   lambda<Action>([=]() { Game::setDisplay(new MultiplayerDisplay()); })),
 					   new SelectEntry(u"minicraft.display.options_display"_s,
 						   lambda<Action>([=]() { Game::setDisplay(new OptionsMainMenuDisplay()); })),
 					   new SelectEntry(u"minicraft.displays.skin"_s, lambda<Action>([=]() { Game::setDisplay(new SkinDisplay()); })),
@@ -118,6 +122,7 @@ TitleDisplay::TitleDisplay()
 void TitleDisplay::init(Display* parent) {
 	Display::init(nullptr); // The TitleScreen never has a parent.
 
+	Host::stop();
 	Renderer::readyToRenderGameplay = false;
 
 	// Check version

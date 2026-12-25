@@ -171,6 +171,13 @@ public:
 	 */
 	void resolveHeldItem();
 
+	/** Gets off, if the player rides something. */
+	void stopRiding() {
+		if (ride != nullptr) {
+			stopRiding(ride);
+		}
+	}
+
 private:
 	void stopRiding(Entity* ride);
 	bool isTileForLand(Level* level, int x, int y);

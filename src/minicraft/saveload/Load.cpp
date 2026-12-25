@@ -1207,6 +1207,25 @@ void Load::loadPlayer(String filename, Player* player) {
 	loadPlayer(player, data);
 }
 
+void Load::loadGuest(Player* player, List<String>* playerData, List<String>* inventoryData) {
+	Load* load = new Load(new Version(playerData->get(0)));
+	load->isGuest = true;
+	load->deathChest = new DeathChest();
+	load->loadInventory(player->getInventory(), inventoryData);
+	List<String>* values = new ArrayList<String>(playerData);
+	values->remove(0);
+	load->loadPlayer(player, values);
+}
+
+ArrayList<String>* Load::readWorldFile(String path) {
+	constexpr int MAX_SIZE = 1 << 20;
+	if (!(new File(path))->exists()) {
+		return nullptr;
+	}
+	String text = platform::ByteStream::open(Path::get(path), MAX_SIZE)->readString().replace(u"\n"_s, u""_s);
+	return text.isEmpty() ? new ArrayList<String>() : splitUnwrappedCommas(text);
+}
+
 void Load::loadPlayer(Player* player, List<String>* origData) {
 	List<String>* data = new ArrayList<String>(origData);
 	player->x = Integer::parseInt(data->remove(0));
@@ -1305,6 +1324,10 @@ void Load::loadPlayer(Player* player, List<String>* origData) {
 	// Just delete the slot reserved for loading legacy skins.
 	if (worldVer->compareTo(new Version(u"2.1.0"_s)) < 0) {
 		data->remove(0);
+	}
+
+	if (isGuest) {
+		return; // The unlocked recipes belong to the world.
 	}
 
 	// Loading unlocked recipes.

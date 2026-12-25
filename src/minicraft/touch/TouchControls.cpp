@@ -58,7 +58,7 @@ TouchLayout layout(TouchLayout::GAME_WIDTH, TouchLayout::GAME_HEIGHT, TouchLayou
 std::map<int64_t, Finger> fingers;
 ActionNames down;    // The actions that are pressed
 ActionNames pulses;  // Pressed for the next tick only
-Display* lastDisplay = nullptr;
+Object* lastTarget = nullptr;
 platform::Image* image = nullptr;
 platform::Image* symbols = nullptr;
 Screen* symbolScreen = nullptr;
@@ -81,8 +81,14 @@ Array<TouchAction*> getActions() {
 	return display == nullptr ? newArray<TouchAction*>(0) : display->getTouchActions();
 }
 
+/** What the buttons act on, or null while the game runs without a menu. */
+Object* getTarget() {
+	Display* display = Game::getDisplay();
+	return display == nullptr ? nullptr : display->getTouchTarget();
+}
+
 bool isShown(TouchLayout::Button button) {
-	return Game::getDisplay() == nullptr || button == TouchLayout::Pad || button == TouchLayout::Main || button == TouchLayout::Pause;
+	return getTarget() == nullptr || button == TouchLayout::Pad || button == TouchLayout::Main || button == TouchLayout::Pause;
 }
 
 bool isNear(TouchLayout::Rect area, float x, float y) {
@@ -131,7 +137,7 @@ void addPadActions(const Finger& finger, ActionNames& names) {
 	const float dx = layout.toGridX(finger.x) - (pad.x + pad.width / 2.0f), dy = layout.toGridY(finger.y) - (pad.y + pad.height / 2.0f);
 	if (dx * dx + dy * dy < PAD_DEAD_ZONE * PAD_DEAD_ZONE) return;
 	const float ax = std::abs(dx), ay = std::abs(dy);
-	if (Game::getDisplay() != nullptr) { // Menus have no diagonals.
+	if (getTarget() != nullptr) { // Menus have no diagonals.
 		if (ax > ay) names.insert(dx < 0 ? u"CURSOR-LEFT" : u"CURSOR-RIGHT");
 		else names.insert(dy < 0 ? u"CURSOR-UP" : u"CURSOR-DOWN");
 		return;
@@ -145,14 +151,14 @@ void addPadActions(const Finger& finger, ActionNames& names) {
 void addButtonActions(int button, ActionNames& names) {
 	switch (button) {
 		case TouchLayout::Main:
-			if (Game::getDisplay() == nullptr) names.insert(u"ATTACK");
+			if (getTarget() == nullptr) names.insert(u"ATTACK");
 			else names.insert({u"ATTACK", u"SELECT", u"ENTER"}); // The enter key does all of these.
 			break;
 		case TouchLayout::Menu: names.insert(u"MENU"); break;
 		case TouchLayout::Craft: names.insert(u"CRAFT"); break;
 		case TouchLayout::Pickup: names.insert(u"PICKUP"); break;
 		case TouchLayout::Pause:
-			if (Game::getDisplay() == nullptr) names.insert({u"PAUSE", u"EXIT"});
+			if (getTarget() == nullptr) names.insert({u"PAUSE", u"EXIT"});
 			else names.insert({u"PAUSE", u"EXIT", u"ESCAPE"});
 			break;
 		default: break;
@@ -176,7 +182,7 @@ void tickFinger(Finger& finger, ActionNames& names) {
 	switch (finger.target) {
 		case Finger::Button:
 			if (finger.index == TouchLayout::Pad) {
-				if (Game::getDisplay() == nullptr || !repeats) addPadActions(finger, names); // Released for a moment to repeat
+				if (getTarget() == nullptr || !repeats) addPadActions(finger, names); // Released for a moment to repeat
 			} else if (finger.index == TouchLayout::Drop) {
 				tickHold(finger, u"DROP-ONE"_s, u"DROP-STACK"_s);
 			} else if (finger.index != TouchLayout::Main || !repeats) {
@@ -198,9 +204,8 @@ void tap(const Finger& finger) {
 		String action = display->tap(toDisplayX(finger.x), toDisplayY(finger.y));
 		if (action != nullptr) addActions(pulses, action);
 		if (TouchControls::isTyping()) platform::Window::showKeyboard(); // The player may have closed it.
-	} else if (finger.y < layout.getGameArea().y + layout.getGameArea().height / 2) { // The hints and the effects are at the top.
-		const bool effects = Game::player != nullptr && !Game::player->potioneffects->isEmpty();
-		addActions(pulses, effects ? u"POTIONEFFECTS"_s : u"EXPANDQUESTDISPLAY"_s);
+	} else if (String action = TouchControls::getTapAction(toDisplayY(finger.y)); action != nullptr) {
+		addActions(pulses, action);
 	}
 }
 
@@ -234,6 +239,12 @@ void TouchControls::controllerUsed() {
 }
 
 bool TouchControls::isInUse() { return available && inUse; }
+
+String TouchControls::getTapAction(int y) {
+	if (y >= TouchLayout::GAME_HEIGHT / 2) return nullptr; // The hints and the effects are at the top.
+	const bool effects = Game::player != nullptr && !Game::player->potioneffects->isEmpty();
+	return effects ? u"POTIONEFFECTS"_s : u"EXPANDQUESTDISPLAY"_s;
+}
 
 String TouchControls::getMapping(String action) {
 	if (!isInUse()) return nullptr;
@@ -282,13 +293,13 @@ void TouchControls::touch(int64_t id, TouchPhase phase, float x, float y) {
 }
 
 void TouchControls::tick() {
-	Display* display = Game::getDisplay();
-	if (display != lastDisplay) {
+	Object* target = getTarget();
+	if (target != lastTarget) {
 		// What was held for the previous display or for the game must not act in the new display. Walking goes on after a menu.
 		for (auto& [id, finger] : fingers) {
-			finger.ignored = finger.ticks > 0 && !(display == nullptr && finger.target == Finger::Button && finger.index == TouchLayout::Pad);
+			finger.ignored = finger.ticks > 0 && !(target == nullptr && finger.target == Finger::Button && finger.index == TouchLayout::Pad);
 		}
-		lastDisplay = display;
+		lastTarget = target;
 	}
 
 	ActionNames wanted;
@@ -389,7 +400,7 @@ platform::Image* TouchControls::render() {
 	Arrays::fill(pixels, 0);
 	symbolScreen->clear(EMPTY);
 	const int alpha = layout.isFullScreen() ? 150 : 255;
-	const bool inMenu = Game::getDisplay() != nullptr;
+	const bool inMenu = getTarget() != nullptr;
 
 	const TouchLayout::Rect pad = layout.getButton(TouchLayout::Pad);
 	const int size = pad.width / 3;
@@ -410,7 +421,7 @@ platform::Image* TouchControls::render() {
 		switch (button) {
 			case TouchLayout::Main:
 				if (inMenu) drawText(area, getMapping(u"select"_s));
-				else if (Game::player != nullptr && Game::player->activeItem != nullptr) drawIcon(area, Game::player->activeItem->sprite);
+				else if (Game::getDisplay() == nullptr && Game::player != nullptr && Game::player->activeItem != nullptr) drawIcon(area, Game::player->activeItem->sprite);
 				else drawText(area, getMapping(u"attack"_s));
 				break;
 			case TouchLayout::Menu: drawIcon(area, chest); break;

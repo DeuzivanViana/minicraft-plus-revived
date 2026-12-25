@@ -90,7 +90,6 @@
 #include "minicraft/screen/CraftingDisplay.h"
 #include "minicraft/screen/EndGameDisplay.h"
 #include "minicraft/screen/Menu.h"
-#include "minicraft/screen/MultiplayerDisplay.h"
 #include "minicraft/screen/OnScreenKeyboardMenu.h"
 #include "minicraft/screen/QuestsDisplay.h"
 #include "minicraft/screen/RelPos.h"
@@ -193,7 +192,6 @@ void initializeClasses() {
 	ListEntry::initClass();
 	Menu::Builder::initClass();
 	MinicraftProtocol::InputType::initClass();
-	MultiplayerDisplay::State::initClass();
 	Network::initClass();
 	ObsidianKnight::AttackPhase::initClass();
 	ObsidianKnight::initClass();

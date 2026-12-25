@@ -56,13 +56,18 @@ public:
 	/** Moves the selection by a number of rows. */
 	virtual void scroll(int rows);
 	/** The height of the rows of `scroll`. */
-	int getTouchRowHeight();
+	virtual int getTouchRowHeight();
 	/** Whether the player can type text. */
 	virtual bool isTyping();
 	/** The part of the screen above this has to stay visible while the player types. */
-	int getTypingBottom();
+	virtual int getTypingBottom();
 	/** Whether the display also covers the parts of a wide screen that the PC version does not have. */
 	virtual bool coversWideScreen();
+	/**
+	 * What the touch buttons act on. It is another object when what was pressed before must not act any more,
+	 * and null if they have to act like in the game, without a menu.
+	 */
+	virtual Object* getTouchTarget() { return this; }
 };
 
 } // namespace minicraft

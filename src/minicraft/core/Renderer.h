@@ -12,7 +12,10 @@ class MinicraftImage;
 class Screen;
 class SignDisplayMenu;
 
+class Guest;
+
 class Renderer : public Game {
+	friend class Guest; // Has its own picture
 	Renderer();
 
 public:
@@ -51,6 +54,8 @@ public:
 	/** Chooses the image that is drawn on. It can be wider than the original game, but not higher. */
 	static void setTarget(Screen* screen, platform::Image* image);
 	static platform::Image* getImage() { return image; }
+	/** The space that touch buttons cover at the top right of the view that is drawn, in pixels of the game. */
+	static int getTopRightInset() { return topRightInset; }
 	/**
 	 * Draws everything that the player sees into the image, without showing it.
 	 * @param left, right The parts at the sides that the status bars leave free

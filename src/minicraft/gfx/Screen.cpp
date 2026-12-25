@@ -207,6 +207,18 @@ void Screen::setOffset(int xOffset, int yOffset) {
 	this->yOffset = yOffset;
 }
 
+void Screen::drawPicture(Array<int> picture, int width) {
+	queue(lambda<Screen::Rendering>([=](platform::Image* target) {
+		Array<int> pixels = target->getPixels();
+		const int shift = (target->getWidth() - width) / 2;
+		for (int y = 0; y < target->getHeight(); y++) {
+			for (int x = Math::max(0, -shift); x < width && x + shift < target->getWidth(); x++) {
+				pixels[y * target->getWidth() + x + shift] = picture[y * width + x];
+			}
+		}
+	}));
+}
+
 void Screen::setArea(int left, int width) {
 	origin = left;
 	w = width;

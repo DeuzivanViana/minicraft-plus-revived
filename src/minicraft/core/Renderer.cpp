@@ -29,6 +29,7 @@
 #include "minicraft/item/WateringCanItem.h"
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/Tile.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Version.h"
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/LoadingDisplay.h"
@@ -213,7 +214,7 @@ void Renderer::drawView(int left, int right, int topRight) {
 		currentDisplay->render(screen);
 	}
 
-	if (!platform::Window::hasFocus()) {
+	if (!platform::Window::hasFocus() && Host::getCurrent() == nullptr) {
 		screen->setArea(side, WIDTH);
 		renderFocusNagger();
 	} // Calls the renderFocusNagger() method, which creates the "Click to Focus" message.

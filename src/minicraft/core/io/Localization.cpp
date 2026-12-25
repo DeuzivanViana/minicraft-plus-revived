@@ -1,5 +1,7 @@
 #include "minicraft/core/io/Localization.h"
 
+#include "minicraft/core/Game.h"
+#include "minicraft/core/io/InputHandler.h"
 #include "minicraft/util/Logging.h"
 #include "minicraft/touch/TouchControls.h"
 
@@ -51,7 +53,7 @@ String Localization::getLocalized(String key, Array<Object*> arguments) {
 	}
 
 	String localString = localization->get(key);
-	if (TouchControls::isInUse()) { // Some texts name keys, which a phone does not have.
+	if (Game::input == nullptr ? TouchControls::isInUse() : Game::input->getLastInputType() == 2) { // Some texts name keys, which a phone does not have.
 		String touchKey = key + u".touch"_s;
 		if (localization->containsKey(touchKey)) {
 			localString = localization->get(touchKey);

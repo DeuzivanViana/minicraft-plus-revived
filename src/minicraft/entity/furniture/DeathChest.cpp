@@ -14,6 +14,7 @@
 #include "minicraft/gfx/SpriteLinker.h"
 #include "minicraft/item/Inventory.h"
 #include "minicraft/item/Item.h"
+#include "minicraft/multiplayer/Host.h"
 
 namespace minicraft {
 
@@ -99,7 +100,7 @@ bool DeathChest::use(Player* player) {
 void DeathChest::take(Player* player) {}
 
 void DeathChest::touchedBy(Entity* other) {
-	if (instanceOf<Player>(other)) {
+	if (instanceOf<Player>(other) && !Host::isInMenu(cast<Player>(other))) {
 		Inventory* playerInv = cast<Player>(other)->getInventory();
 		for (Item* i : *inventory->getItems()) {
 			if (playerInv->add(i) != nullptr) {

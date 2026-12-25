@@ -9,6 +9,7 @@
 #include "minicraft/saveload/Save.h"
 #include "minicraft/screen/AchievementsDisplay.h"
 #include "minicraft/screen/Display.h"
+#include "minicraft/screen/HostDisplay.h"
 #include "minicraft/screen/Menu.h"
 #include "minicraft/screen/OptionsWorldDisplay.h"
 #include "minicraft/screen/PopupDisplay.h"
@@ -41,6 +42,8 @@ PauseDisplay::PauseDisplay() {
 		entries->add(
 			new SelectEntry(u"minicraft.displays.quests"_s, lambda<Action>([=, this]() { Game::setDisplay(new QuestsDisplay()); })));
 	}
+
+	entries->add(new SelectEntry(u"minicraft.displays.host"_s, lambda<Action>([=, this]() { Game::setDisplay(new HostDisplay()); })));
 
 	entries->add(new SelectEntry(u"minicraft.displays.pause.save"_s, lambda<Action>([=, this]() {
 		Game::setDisplay(nullptr);
