@@ -160,6 +160,28 @@ static std::pair<int, int> findItemBar(int windowWidth) {
 	return {-1, -1000};
 }
 
+TEST(wide_screens_show_the_land_up_to_the_edge) {
+	test::createWorld(u"edge"_s);
+	Phone phone;
+	Settings::set(u"mode"_s, box(u"minicraft.settings.mode.creative"_s)); // Without darkness
+	Renderer::readyToRenderGameplay = true;
+	const int start = Game::player->x;
+	for (int width : {426, 424, 384}) {
+		auto* image = new platform::Image(width, Renderer::HEIGHT);
+		Screen* oldScreen = Renderer::screen;
+		platform::Image* oldImage = Renderer::getImage();
+		Renderer::setTarget(new Screen(image), image);
+		for (int step = 0; step < 16; step++) {
+			Game::player->x = start + step;
+			Renderer::drawView(0, 0, 0);
+			int black = 0;
+			for (int y = 30; y < 150; y++) black += (image->getPixels()[y * width + width - 1] & 0xFFFFFF) == 0;
+			CHECK(black < 100);
+		}
+		Renderer::setTarget(oldScreen, oldImage);
+	}
+}
+
 TEST(item_bar_is_in_the_middle) {
 	test::createWorld(u"bar"_s);
 	Phone phone;

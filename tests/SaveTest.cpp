@@ -23,6 +23,10 @@
 #include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/screen/PauseDisplay.h"
 #include "minicraft/screen/PopupDisplay.h"
+#include "minicraft/screen/Menu.h"
+#include "minicraft/screen/TitleDisplay.h"
+#include "minicraft/screen/entry/SelectEntry.h"
+#include "minicraft/core/Action.h"
 #include "minicraft/screen/WorldSelectDisplay.h"
 
 #include <SDL3/SDL_events.h>
@@ -228,6 +232,51 @@ static void sendToBackground() {
 	SDL_Event event {};
 	event.type = SDL_EVENT_WILL_ENTER_BACKGROUND;
 	SDL_PushEvent(&event);
+}
+
+static void choose(ListEntry* entry) {
+	Game::input->setAction(u"SELECT"_s, true);
+	Game::input->tick();
+	entry->tick(Game::input);
+	Game::input->setAction(u"SELECT"_s, false);
+	Game::input->tick();
+}
+
+/** Opens the question of the pause menu before leaving, and returns the keys of its entries. */
+static std::vector<std::string> askToLeave() {
+	Game::setDisplay(new PauseDisplay());
+	Updater::tick();
+	for (ListEntry* entry : cast<PauseDisplay>(Game::getDisplay())->menus[0]->getEntries()) {
+		if (instanceOf<SelectEntry>(entry) && cast<SelectEntry>(entry)->getText().endsWith(u"pause.menu"_s)) choose(entry);
+	}
+	Updater::tick();
+	std::vector<std::string> found;
+	for (ListEntry* entry : Game::getDisplay()->menus[0]->getEntries()) {
+		if (instanceOf<SelectEntry>(entry)) found.push_back(cast<SelectEntry>(entry)->getText().toUtf8());
+	}
+	return found;
+}
+
+TEST(leaving_after_a_save_does_not_warn) {
+	const std::string popup = "minicraft.displays.pause.display.exit_popup.";
+	test::createWorld(u"leave"_s);
+	Updater::unsavedTicks = 5000;
+	CHECK(askToLeave() == (std::vector<std::string> {popup + "cancel", popup + "save", popup + "quit"}));
+	Game::setDisplay(nullptr);
+	Updater::tick();
+	new Save(u"leave"_s);
+	SaveWriter::waitUntilIdle();
+	for (int i = 0; i < 60; i++) Updater::tick();
+	CHECK(askToLeave() == (std::vector<std::string> {popup + "cancel", "minicraft.displays.pause.menu"}));
+	Game::player->getInventory()->add(Items::get(u"Gem"_s), 7); // After the save, and saved too
+	Array<ListEntry*> entries = Game::getDisplay()->menus[0]->getEntries();
+	choose(entries[entries.length - 1]);
+	Updater::tick();
+	CHECK(instanceOf<TitleDisplay>(Game::getDisplay()));
+	std::ifstream file((test::worldFolder(u"leave"_s) + u"/Inventory.miniplussave"_s).toUtf8());
+	std::stringstream inventory;
+	inventory << file.rdbuf();
+	CHECK(inventory.str().find("Gem") != std::string::npos);
 }
 
 TEST(background_saves_and_pauses) {

@@ -2,12 +2,14 @@
 
 #include "minicraft/core/Action.h"
 #include "minicraft/core/Game.h"
+#include "minicraft/core/Updater.h"
 #include "minicraft/core/World.h"
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Localization.h"
 #include "minicraft/gfx/Color.h"
 #include "minicraft/mod/ui/MenuLayout.h"
 #include "minicraft/saveload/Save.h"
+#include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/screen/AchievementsDisplay.h"
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/HostDisplay.h"
@@ -25,6 +27,14 @@
 #include "minicraft/screen/entry/StringEntry.h"
 
 namespace minicraft {
+
+/** For so many ticks after a save, the player is not warned: 10 seconds. */
+static constexpr int RECENT_SAVE = 10 * Updater::normSpeed;
+
+static void leaveWorld() {
+	Game::setDisplay(new TitleDisplay());
+	World::onWorldExits();
+}
 
 PauseDisplay::PauseDisplay() {
 	String upString = Localization::getLocalized(u"minicraft.displays.pause.display.help.scroll"_s,
@@ -53,18 +63,28 @@ PauseDisplay::PauseDisplay() {
 
 	entries->addAll(Arrays::asList<ListEntry*>(Array<ListEntry*> {
 		new SelectEntry(u"minicraft.displays.pause.menu"_s, lambda<Action>([=, this]() {
-			ArrayList<ListEntry*>* items = new ArrayList<ListEntry*>(genericCast<Collection<ListEntry*>>(
-				Arrays::asList<StringEntry*>(StringEntry::useLines(Array<String> {u"minicraft.displays.pause.display.exit_popup.0"_s}))));
-
-			items->addAll(genericCast<Collection<ListEntry*>>(Arrays::asList<StringEntry*>(
-				StringEntry::useLines(Color::RED, Array<String> {u"minicraft.displays.pause.display.exit_popup.1"_s}))));
+			const bool isSaved = Updater::unsavedTicks <= RECENT_SAVE;
+			auto* items = new ArrayList<ListEntry*>();
+			auto addText = [&](int color, String key) {
+				for (StringEntry* line : StringEntry::useLines(color, Array<String> {key})) items->add(line);
+			};
+			addText(Color::WHITE, u"minicraft.displays.pause.display.exit_popup.0"_s);
+			if (isSaved) addText(Color::GREEN, u"minicraft.displays.pause.display.exit_popup.saved"_s);
+			else addText(Color::RED, u"minicraft.displays.pause.display.exit_popup.1"_s);
 			items->add(new BlankEntry());
 			items->add(new SelectEntry(
 				u"minicraft.displays.pause.display.exit_popup.cancel"_s, lambda<Action>([=, this]() { Game::exitDisplay(); })));
-			items->add(new SelectEntry(u"minicraft.displays.pause.display.exit_popup.quit"_s, lambda<Action>([=, this]() {
-				Game::setDisplay(new TitleDisplay());
-				World::onWorldExits();
-			})));
+			// The seconds since a recent save are saved too, so that leaving never loses something that the player was not told about.
+			items->add(new SelectEntry(isSaved ? u"minicraft.displays.pause.menu"_s : u"minicraft.displays.pause.display.exit_popup.save"_s,
+				lambda<Action>([]() {
+					new Save(WorldSelectDisplay::getWorldName(), false);
+					if (!SaveWriter::waitUntilSaved()) {
+						Game::setDisplay(nullptr); // `SaveWriter::poll` tells the player.
+						return;
+					}
+					leaveWorld();
+				})));
+			if (!isSaved) items->add(new SelectEntry(u"minicraft.displays.pause.display.exit_popup.quit"_s, lambda<Action>([]() { leaveWorld(); })));
 
 			Game::setDisplay(new PopupDisplay(new PopupDisplay::PopupConfig(nullptr, nullptr, 8), items->toArray(newArray<ListEntry*>(0))));
 		})),

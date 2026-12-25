@@ -98,9 +98,11 @@ Save::Save(String worldname, bool notify) : Save(new File(Game::gameDir + u"/sav
 	writeEntities(u"Entities"_s);
 	Host::save([this](String filename, List<String>* values) { writeToFile(location + filename + extension, values); });
 
+	batch->unsavedTicks = Updater::unsavedTicks;
 	SaveWriter::submit(batch);
 
 	Updater::asTick = 0;
+	Updater::unsavedTicks = 0;
 	Updater::saving = false;
 }
 

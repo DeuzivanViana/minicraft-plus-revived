@@ -323,6 +323,8 @@
   "minicraft.displays.pause.display.exit_popup.0": "Are you sure you want to exit the game?",
   "minicraft.displays.pause.display.exit_popup.1": "All unsaved progress will be lost",
   "minicraft.displays.pause.display.exit_popup.cancel": "Cancel",
+  "minicraft.displays.pause.display.exit_popup.save": "Save and quit",
+  "minicraft.displays.pause.display.exit_popup.saved": "The game is saved.",
   "minicraft.displays.pause.display.exit_popup.quit": "Quit without saving",
   "minicraft.displays.pause.display.help.choose": "%s: Choose",
   "minicraft.displays.pause.display.help.scroll": "%s and %s to Scroll",

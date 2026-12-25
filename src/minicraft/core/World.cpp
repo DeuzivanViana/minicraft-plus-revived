@@ -120,6 +120,7 @@ void World::initWorld() {
 	player = new Player(nullptr, input);
 	Bed::removePlayers();
 	Updater::gameTime = 0;
+	Updater::unsavedTicks = 0;
 	Updater::gamespeed = 1;
 	lastWorldEnterTime = System::currentTimeMillis();
 
