@@ -1,0 +1,21 @@
+[
+	{
+		"name": "ruby shrine",
+		"levels": ["surface"],
+		"chance": 8,
+		"on": ["grass", "flower", "sand", "ruby bloom", "tree"],
+		"tiles": { "#": "Stone Wall", ".": "Stone Bricks", "o": "ruby lamp" },
+		"objects": {
+			"C": { "tile": "Stone Bricks", "chest": [{ "item": "ruby", "min": 3, "max": 6 }, { "item": "Gold", "min": 2, "max": 5 }] },
+			"i": { "tile": "Stone Bricks", "creature": "ruby imp" }
+		},
+		"rows": [
+			" ##### ",
+			"#o...o#",
+			"#..C..#",
+			"#.i.i.#",
+			"#o...o#",
+			" ##.## "
+		]
+	}
+]

@@ -40,6 +40,8 @@
 #include "minicraft/level/tile/TorchTile.h"
 #include "minicraft/level/tile/TreeTile.h"
 #include "minicraft/mod/ModCreature.h"
+#include "minicraft/mod/ModLand.h"
+#include "minicraft/mod/ModRules.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/util/Logging.h"
 #include "minicraft/util/MyUtils.h"
@@ -120,6 +122,7 @@ void Level::updateMobCap() {
 	if (depth == 0 || depth == -4 || depth == -5) {
 		maxMobCount = maxMobCount * 2 / 3;
 	}
+	maxMobCount = Math::max(1, maxMobCount * ModRules::get().creatureLimit / 100); // Others are divided by it.
 }
 
 Level::Level(int w, int h, int64_t seed, int level, Level* parentLevel, bool makeWorld) {
@@ -576,6 +579,7 @@ void Level::linkChunk(int x, int y) {
 		childLevel->linkStairs(x, y, false);
 	}
 	chunkManager->setChunkStage(x, y, ChunkManager::CHUNK_STAGE_DONE);
+	ModLand::furnish(this, chunkManager->getChunk(x, y));
 }
 
 void Level::repairStairs(int tileX, int tileY) {

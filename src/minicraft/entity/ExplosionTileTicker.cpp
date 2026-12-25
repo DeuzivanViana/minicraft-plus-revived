@@ -7,6 +7,7 @@
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/MissingTile.h"
 #include "minicraft/level/tile/Tiles.h"
+#include "minicraft/mod/ModRules.h"
 
 namespace minicraft {
 
@@ -21,6 +22,9 @@ ExplosionTileTicker::ExplosionTileTicker(Level* level, int x, int y, int r) : En
 }
 
 void ExplosionTileTicker::addTicker(Level* level, int x, int y, int r) {
+	if (!ModRules::get().explosionsBreakTiles) {
+		return;
+	}
 	level->add(new ExplosionTileTicker(level, x, y, r), x * 16 + 8, y * 16 + 8);
 }
 

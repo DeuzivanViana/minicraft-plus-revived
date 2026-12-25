@@ -15,10 +15,13 @@
 #include "minicraft/item/TileItem.h"
 #include "minicraft/item/ToolItem.h"
 #include "minicraft/item/ToolType.h"
+#include "minicraft/level/LevelGen.h"
+#include "minicraft/level/biome/Biomes.h"
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/ContentName.h"
 #include "minicraft/mod/JsonReader.h"
 #include "minicraft/mod/chat/Chat.h"
+#include "minicraft/mod/ModRules.h"
 #include "minicraft/mod/ModTile.h"
 #include "minicraft/mod/ScriptedItem.h"
 #include "minicraft/mod/script/ModScripts.h"
@@ -53,6 +56,12 @@ void ContentMod::createLists() {
 	tileNames = new HashMap<String, String>();
 	creatureNames = new HashMap<String, String>();
 	projectileNames = new HashMap<String, String>();
+	biomeNames = new HashMap<String, String>();
+	eventNames = new HashMap<String, String>();
+	events = new ArrayList<ModEvent::Kind*>();
+	features = new ArrayList<ModLand::Feature*>();
+	structures = new ArrayList<ModLand::Structure*>();
+	biomes = new HashMap<String, ModLand::GroundBiome*>();
 	creatures = new HashMap<String, ModCreature::Kind*>();
 	projectiles = new HashMap<String, ModProjectile::Kind*>();
 	items = new ArrayList<Item*>();
@@ -100,6 +109,12 @@ void ContentMod::readInformation() {
 				throw new IOException(u"\"interface\" needs \"api\" 3"_s);
 			}
 			interfaceScript = reader->getText(u"interface"_s, 100);
+		}
+		if (reader->has(u"world"_s)) {
+			if (api < 4) {
+				throw new IOException(u"\"world\" needs \"api\" 4"_s);
+			}
+			worldScript = reader->getText(u"world"_s, 100);
 		}
 		JSONArray* givenKeys = reader->getArray(u"keys"_s, MAX_KEYS);
 		if (givenKeys->length() > 0 && interfaceScript == nullptr) {
@@ -275,6 +290,21 @@ void ContentMod::load() {
 			ModCreature::addSpawn(kind);
 		}
 	}
+	for (ModLand::Feature* feature : *features) {
+		ModLand::add(feature);
+	}
+	for (ModLand::Structure* structure : *structures) {
+		ModLand::add(structure);
+	}
+	for (auto* biome : *biomes->entrySet()) {
+		ModLand::add(biome->getKey(), biome->getValue());
+	}
+	for (ModEvent::Kind* event : *events) {
+		ModEvent::add(event);
+	}
+	if (rules != nullptr) {
+		ModRules::add(*rules);
+	}
 	if (scripts != nullptr) {
 		scripts->start();
 	}
@@ -287,7 +317,10 @@ bool ContentMod::hasWorldContent() {
 	if (source == nullptr) {
 		return false; // It cannot be loaded.
 	}
-	for (String file : Array<String> {u"items.json"_s, u"tiles.json"_s, u"recipes.json"_s, u"creatures.json"_s, u"projectiles.json"_s}) {
+	if (worldScript != nullptr) {
+		return true;
+	}
+	for (String file : Array<String> {u"items.json"_s, u"tiles.json"_s, u"recipes.json"_s, u"creatures.json"_s, u"projectiles.json"_s, u"features.json"_s, u"structures.json"_s, u"biomes.json"_s, u"rules.json"_s, u"events.json"_s}) {
 		if (source->has(file)) {
 			return true;
 		}
@@ -397,6 +430,8 @@ void ContentMod::readContent() {
 	for (int i = 0; i < recipeList->length(); i++) {
 		at(u"recipes.json, entry "_s + (i + 1), [&] { readRecipe(new JsonReader(recipeList->getJSONObject(i))); });
 	}
+	readLand();
+	readWorld();
 	at(u"commands.json"_s, [&] {
 		JSONArray* list = readList(u"commands.json"_s, Chat::MAX_COMMANDS);
 		if (api < 3 && list->length() > 0) {
@@ -439,6 +474,65 @@ void ContentMod::readContent() {
 				scripts = new ModScripts(this, source);
 			}
 			scripts->load(interfaceScript);
+		});
+	}
+}
+
+void ContentMod::readLand() {
+	JSONArray *featureList = nullptr, *structureList = nullptr, *biomeList = nullptr;
+	at(u"features.json"_s, [&] { featureList = readList(u"features.json"_s, ModLand::MAX_FEATURES); });
+	at(u"structures.json"_s, [&] { structureList = readList(u"structures.json"_s, ModLand::MAX_STRUCTURES); });
+	at(u"biomes.json"_s, [&] { biomeList = readList(u"biomes.json"_s, ModLand::MAX_BIOMES); });
+	if (api < 4 && featureList->length() + structureList->length() + biomeList->length() > 0) {
+		throw new IOException(u"Features, structures and biomes need \"api\": 4 in mod.json"_s);
+	}
+	auto readAll = [&](String file, JSONArray* list, HashMap<String, String>* names, auto read) {
+		for (int i = 0; i < list->length(); i++) {
+			at(file + u", entry "_s + (i + 1), [&] {
+				auto* reader = new JsonReader(list->getJSONObject(i));
+				read(reader, readName(reader, names));
+			});
+		}
+	};
+	// The biomes are first, because the others can name them.
+	readAll(u"biomes.json"_s, biomeList, biomeNames, [&](JsonReader* reader, String name) { biomes->put(name, ModLand::GroundBiome::read(reader, this)); });
+	readAll(u"features.json"_s, featureList, new HashMap<String, String>(),
+		[&](JsonReader* reader, String name) { features->add(ModLand::Feature::read(reader, name, this)); });
+	readAll(u"structures.json"_s, structureList, new HashMap<String, String>(),
+		[&](JsonReader* reader, String name) { structures->add(ModLand::Structure::read(reader, name, this)); });
+}
+
+void ContentMod::readWorld() {
+	auto check = [&] {
+		if (api < 4) {
+			throw new IOException(u"This file needs \"api\": 4 in mod.json"_s);
+		}
+	};
+	if (source->has(u"rules.json"_s)) {
+		at(u"rules.json"_s, [&] {
+			check();
+			rules = ModRules::read(new JsonReader(new JSONObject(source->read(u"rules.json"_s, MAX_JSON_SIZE)->readString())));
+		});
+	}
+	JSONArray* list = nullptr;
+	at(u"events.json"_s, [&] {
+		list = readList(u"events.json"_s, ModEvent::MAX_EVENTS);
+		if (list->length() > 0) {
+			check();
+		}
+	});
+	for (int i = 0; i < list->length(); i++) {
+		at(u"events.json, entry "_s + (i + 1), [&] {
+			auto* reader = new JsonReader(list->getJSONObject(i));
+			events->add(ModEvent::Kind::read(reader, readName(reader, eventNames), this));
+		});
+	}
+	if (worldScript != nullptr) {
+		at(u"The script of the world"_s, [&] {
+			if (scripts == nullptr) {
+				scripts = new ModScripts(this, source);
+			}
+			scripts->load(worldScript);
 		});
 	}
 }
@@ -507,6 +601,10 @@ String ContentMod::findTile(String name) {
 	return find(name, &ContentMod::tileNames, Tiles::contains(name), u"tile"_s);
 }
 
+String ContentMod::findBiome(String name) {
+	return find(name, &ContentMod::biomeNames, Biomes::getLayerBiomes(LevelGen::SURFACE_LEVEL)->getBiome(name) != nullptr, u"biome of the surface"_s);
+}
+
 ModCreature::Kind* ContentMod::findCreature(String name) {
 	String found = find(name, &ContentMod::creatureNames, false, u"creature"_s);
 	return findOwner(name, &ContentMod::creatureNames, &found)->creatures->get(found);
@@ -515,6 +613,16 @@ ModCreature::Kind* ContentMod::findCreature(String name) {
 ModProjectile::Kind* ContentMod::findProjectile(String name) {
 	String found = find(name, &ContentMod::projectileNames, false, u"projectile"_s);
 	return findOwner(name, &ContentMod::projectileNames, &found)->projectiles->get(found);
+}
+
+ModEvent::Kind* ContentMod::findEvent(String name) {
+	String found = find(name, &ContentMod::eventNames, false, u"event"_s);
+	for (ModEvent::Kind* event : *findOwner(name, &ContentMod::eventNames, &found)->events) {
+		if (event->name.equals(found)) {
+			return event;
+		}
+	}
+	return nullptr;
 }
 
 static ToolType* findToolType(String name) {
@@ -526,8 +634,8 @@ static ToolType* findToolType(String name) {
 	throw new IOException(u"There is no tool \""_s + name + u"\""_s);
 }
 
-Array<ModTile::Drop> ContentMod::readDrops(JsonReader* entry) {
-	JSONArray* list = entry->getArray(u"drops"_s, 20);
+Array<ModTile::Drop> ContentMod::readDrops(JsonReader* entry, String field) {
+	JSONArray* list = entry->getArray(field, 20);
 	Array<ModTile::Drop> drops(list->length());
 	for (int i = 0; i < list->length(); i++) {
 		auto* reader = new JsonReader(list->getJSONObject(i));

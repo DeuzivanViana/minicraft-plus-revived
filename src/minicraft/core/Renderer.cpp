@@ -30,6 +30,7 @@
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/mod/ModCreature.h"
+#include "minicraft/mod/ModEvent.h"
 #include "minicraft/mod/ui/HudPart.h"
 #include "minicraft/mod/ui/PlayerInterface.h"
 #include "minicraft/multiplayer/Host.h"
@@ -500,6 +501,8 @@ void Renderer::renderGui() {
 		} else if (ModCreature* boss = ModCreature::find(player->getLevel(), nullptr)) {
 			int percent = Math::max(0, toInt(static_cast<float>(boss->health) / boss->maxHealth * 100));
 			renderBossbar(percent, Localization::getLocalized(boss->getKind()->name, Array<Object*>()));
+		} else if (ModEvent* event = ModEvent::getCurrent(); event != nullptr && event->getLevel() == player->getLevel()) {
+			renderBossbar(event->getPercentLeft(), event->getTitle());
 		}
 	}
 

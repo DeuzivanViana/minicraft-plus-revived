@@ -45,15 +45,19 @@ player leaves that screen: a world that is open is saved and opened again. "Relo
     textures/projectile/<name>.png   8 x 8 pixels
     icon.png                   16 x 16 pixels, for the list of mods
     sounds/<name>.wav          what `playSound` plays
+    features.json, structures.json, biomes.json   what is added to new land
+    rules.json, events.json    rules of the game, and invasions
     lang/<language>.json       translations, like `lang/pt-br.json`
     touch.json                 where the buttons of a phone are
     textures/creature/<name>.png     four pictures side by side: front, back, and two steps to the right
 
 File names are in lower case. A field that is not listed here is an error, so that a misspelled one does not go unnoticed.
 
-`mod.json`: `api` (4; mods with 3 cannot have touch buttons, options and `needs`, mods with 2 also no screens, keys, menus and commands, and mods with 1 also no creatures,
+`mod.json`: `api` (4; mods with 3 cannot have touch buttons, options, `needs` and what
+[modding-world.md](modding-world.md) describes, mods with 2 also no screens, keys, menus and commands, and mods with 1 also no creatures,
 projectiles and scripts), `id` (small letters, digits and `-`, up to 32), `name`, `version`, and optionally `description`, `author`,
-`interface` and `keys`, see [modding-interface.md](modding-interface.md), and `options` and `needs`:
+`interface` and `keys`, see [modding-interface.md](modding-interface.md), `world`, the script that hears what happens in the
+world, see [modding-world.md](modding-world.md), and `options` and `needs`:
 
     "options": [
         {"name": "hard", "title": "Hard mode", "type": "toggle", "default": true},
@@ -210,13 +214,13 @@ New kinds of content need the same care, and a test in `tests/ModContentTest.cpp
 - **The API has a version**, which `mod.json` names. Scripts only see the API, never classes of the game.
 - **Multiplayer:** the host runs the mods and sends finished pictures, so guests do not need them. A mod works for guests when it uses the
   player and the level it is given, not `Game::player` stored from before. See [architecture.md](architecture.md#multiplayer).
-- **World generation runs on several threads**, and a Luau state belongs to one thread. Each generator needs its own state, and the result may
-  only depend on the seed and the position.
+- **World generation runs on several threads**, which read the lists of `ModLand`, so it uses only JSON. A Luau state belongs to one thread. With
+  scripts, each generator would need its own state, and the result may only depend on the seed and the position.
 
 ## Known gaps
 
 - `TorchTile` saves the id of the tile below it. Ids of mods are not stable, so this has to change before a torch can stand on a tile of a mod.
   Until then the list of tiles that accept torches, fences and signs has none of mods.
-- Tiles of mods do not appear in new land.
 - `PotionType::valueOf` refuses unknown names. Effects of mods need a way to be kept.
 - Mods have no spawners and cannot change creatures of the game.
+- An event is over when the world is closed.

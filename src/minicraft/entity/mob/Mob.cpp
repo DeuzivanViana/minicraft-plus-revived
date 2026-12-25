@@ -13,6 +13,7 @@
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
+#include "minicraft/mod/ModRules.h"
 
 namespace minicraft {
 
@@ -227,6 +228,9 @@ void Mob::hurt(Mob* mob, int damage, Direction* attackDir) {
 		doHurt(health, attackDir);
 	} else {
 		// Kill the mob instantly
+		if (instanceOf<Player>(mob) && mob != this) {
+			damage = ModRules::scale(damage, ModRules::get().damageByPlayers);
+		}
 		doHurt(damage, attackDir);
 	} // Call the method that actually performs damage, and use our provided attackDir
 	attacker = nullptr;

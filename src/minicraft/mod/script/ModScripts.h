@@ -45,6 +45,8 @@ private:
 	void addEntityType();
 	void addDataType();
 	void addWorld();
+	/** Events, and what a mod remembers about the world. */
+	void addWorldEvents();
 	/** What the mod knows about itself: options and translations. */
 	void addMod();
 	void addPlayerMethods(script::ObjectType& type);
@@ -94,6 +96,8 @@ public:
 
 	/** What a script gets for a creature or a player. Null becomes nil. */
 	static script::Value toValue(Entity* entity);
+	/** Calls a function of the world script of each mod that has one. */
+	static void callWorlds(const char* function, const std::vector<script::Value>& arguments);
 	/** Has to be called at the start of each tick of the game. */
 	static void startTick();
 };

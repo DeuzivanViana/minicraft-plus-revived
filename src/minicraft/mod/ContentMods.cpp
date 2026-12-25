@@ -10,7 +10,9 @@
 #include "minicraft/level/ChunkGenerator.h"
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/ContentMod.h"
+#include "minicraft/mod/ModLand.h"
 #include "minicraft/mod/ModOption.h"
+#include "minicraft/mod/ModRules.h"
 #include "minicraft/mod/script/ModScripts.h"
 #include "minicraft/mod/ui/ModInterface.h"
 #include "minicraft/mod/ui/ModUi.h"
@@ -170,6 +172,9 @@ void ContentMods::reloadAll() {
 	}
 	ModScripts::discardAll();
 	ModCreature::removeSpawns();
+	ModLand::removeMods();
+	ModEvent::removeMods();
+	ModRules::removeMods();
 	EntityRegistry::removeMods();
 	Items::removeMods();
 	Sound::removeMods();

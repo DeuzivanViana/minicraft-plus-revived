@@ -12,6 +12,8 @@
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
+#include "minicraft/mod/ModEvent.h"
+#include "minicraft/mod/ModRules.h"
 #include "minicraft/mod/script/ModScripts.h"
 #include "minicraft/mod/ui/ModInterface.h"
 #include "minicraft/multiplayer/Client.h"
@@ -42,6 +44,7 @@ int Updater::scoreTime = 0;
 bool Updater::FULLSCREEN = false;
 bool Updater::updateNoteTick = false;
 int Updater::notetick = 0;
+int Updater::dayRest = 0;
 int Updater::asTick = 0;
 int Updater::unsavedTicks = 0;
 bool Updater::saving = false;
@@ -149,7 +152,13 @@ void Updater::tick() {
 
 	// Increment tickCount if the game is not paused
 	if (running) {
-		setTime(tickCount + 1);
+		const int length = ModRules::get().dayLength;
+		dayRest += 100;
+		if (dayRest >= length) {
+			setTime(tickCount + dayRest / length);
+			dayRest %= length;
+		}
+		ModEvent::tick();
 	}
 
 	// SCORE MODE ONLY

@@ -11,16 +11,23 @@ namespace minicraft {
 
 /** By the ids of the players */
 static HashMap<String, JSONObject*>* players = nullptr;
+/** What mods remember, by their ids. Also of mods that are not installed now. */
+static HashMap<String, JSONObject*>* values = nullptr;
 static bool hasFile = false;
 
 static File* getFile(String folder) { return new File(folder, u"mods.json"_s); }
 
 void WorldNotes::open(String folder) {
 	players = new HashMap<String, JSONObject*>();
+	values = new HashMap<String, JSONObject*>();
 	hasFile = folder != nullptr && getFile(folder)->exists();
 	if (!hasFile) return;
 	try {
-		JSONObject* saved = (new JSONObject(platform::ByteStream::open(getFile(folder)->toPath(), MAX_SIZE)->readString()))->getJSONObject(u"players"_s);
+		auto* all = new JSONObject(platform::ByteStream::open(getFile(folder)->toPath(), MAX_SIZE)->readString());
+		if (JSONObject* mods = all->optJSONObject(u"mods"_s)) {
+			for (String id : *mods->keySet()) values->put(id, mods->getJSONObject(id));
+		}
+		JSONObject* saved = all->getJSONObject(u"players"_s);
 		for (String id : *saved->keySet()) {
 			if (players->size() < MAX_PLAYERS) players->put(id, saved->getJSONObject(id));
 		}
@@ -107,15 +114,44 @@ void WorldNotes::restore(String id) {
 	}
 }
 
+Object* WorldNotes::getValue(String mod, String key) {
+	JSONObject* found = values == nullptr ? nullptr : values->get(mod);
+	Object* value = found == nullptr ? nullptr : found->opt(key);
+	if (value == nullptr || isBoxed<bool>(value) || isBoxed<String>(value)) return value;
+	try {
+		return box(found->getDouble(key)); // A file has whole numbers too.
+	} catch (Exception*) { // Somebody changed the file.
+		return nullptr;
+	}
+}
+
+void WorldNotes::setValue(String mod, String key, Object* value) {
+	if (values == nullptr) return;
+	auto* changed = new JSONObject(); // A copy, so that nothing changes if it is too much
+	if (JSONObject* before = values->get(mod)) {
+		for (String other : *before->keySet()) {
+			if (!other.equals(key)) changed->put(other, before->opt(other));
+		}
+	}
+	if (value != nullptr) changed->put(key, value);
+	if (static_cast<int>(changed->keySet()->size()) > MAX_VALUES || changed->toString().toUtf8().size() > MAX_VALUES_SIZE) {
+		throw new IllegalArgumentException(u"world.set can only keep "_s + MAX_VALUES + u" values and "_s + MAX_VALUES_SIZE + u" bytes"_s);
+	}
+	values->put(mod, changed);
+}
+
 void WorldNotes::write(String folder, SaveBatch* batch) {
 	if (players == nullptr) return;
 	keep(Chat::HOST_ID);
-	if (players->isEmpty() && !hasFile) return;
+	if (players->isEmpty() && values->isEmpty() && !hasFile) return;
 	hasFile = true;
 	auto* saved = new JSONObject();
 	for (auto* entry : *players->entrySet()) saved->put(entry->getKey(), entry->getValue());
 	auto* all = new JSONObject();
 	all->put(u"players"_s, saved);
+	auto* mods = new JSONObject();
+	for (auto* entry : *values->entrySet()) mods->put(entry->getKey(), entry->getValue());
+	all->put(u"mods"_s, mods);
 	batch->add(getFile(folder)->getPath(), all->toString());
 }
 

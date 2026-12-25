@@ -15,6 +15,7 @@
 #include "minicraft/level/Level.h"
 #include "minicraft/mod/ContentMods.h"
 #include "minicraft/mod/WorldNotes.h"
+#include "minicraft/mod/script/ModScripts.h"
 #include "minicraft/mod/ui/ModInterface.h"
 #include "minicraft/mod/ui/ModScreen.h"
 #include "minicraft/mod/ui/PlayerInterface.h"
@@ -219,6 +220,7 @@ void Guest::enterWorld(GuestSave* save) {
 		Level* level = Game::levels[Game::currentLevel];
 		Game::player->respawn(level);
 		level->add(Game::player);
+		ModScripts::callWorlds("playerJoined", {ModScripts::toValue(Game::player)});
 		return;
 	}
 	try {
@@ -227,6 +229,7 @@ void Guest::enterWorld(GuestSave* save) {
 		if (Game::player->getLevel() != nullptr) Game::player->remove();
 		throw;
 	}
+	ModScripts::callWorlds("playerJoined", {ModScripts::toValue(Game::player)});
 }
 
 void Guest::setView(MessageReader& reader) {

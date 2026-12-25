@@ -4,7 +4,8 @@ Minicraft+ is a port of a Java game to C++20 and SDL3, for Linux and Android. It
 Portuguese, but keep code, comments, commits and guides in English.
 
 Read [docs/architecture.md](docs/architecture.md) before changing how parts work together, and [docs/modding.md](docs/modding.md) before
-anything about mods ([docs/modding-interface.md](docs/modding-interface.md) for their screens and commands). Designs and plans of past work are in `docs/superpowers`.
+anything about mods ([docs/modding-interface.md](docs/modding-interface.md) for their screens and commands,
+[docs/modding-world.md](docs/modding-world.md) for land, rules and events). Designs and plans of past work are in `docs/superpowers`.
 
 ## Rules that must not be broken
 

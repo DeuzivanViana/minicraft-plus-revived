@@ -2,7 +2,8 @@
 	"api": 4,
 	"id": "example",
 	"name": "Example",
-	"version": "2.1",
+	"version": "2.2",
 	"description": "A boss and one of each kind of content. Copy it to start your own mod.",
+	"world": "world",
 	"options": [{"name": "imps", "title": "Imps that help the king", "type": "number", "min": 0, "max": 4, "default": 2}]
 }

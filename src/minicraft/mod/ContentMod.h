@@ -1,6 +1,8 @@
 #pragma once
 
 #include "minicraft/mod/ModCreature.h"
+#include "minicraft/mod/ModEvent.h"
+#include "minicraft/mod/ModLand.h"
 #include "minicraft/mod/ModOption.h"
 #include "minicraft/mod/ModProjectile.h"
 #include "minicraft/mod/ModSource.h"
@@ -11,6 +13,7 @@ namespace minicraft {
 class Item;
 class JsonReader;
 class MinicraftImage;
+class ModRules;
 class Recipe;
 class Sound;
 class Tile;
@@ -29,11 +32,18 @@ class ContentMod : public Object {
 	HashMap<String, String>* tileNames = nullptr;
 	HashMap<String, String>* creatureNames = nullptr;
 	HashMap<String, String>* projectileNames = nullptr;
+	HashMap<String, String>* biomeNames = nullptr;
+	HashMap<String, String>* eventNames = nullptr;
 	ArrayList<Item*>* items = nullptr;
 	ArrayList<Tile*>* tiles = nullptr;
 	HashMap<String, ArrayList<Recipe*>*>* recipes = nullptr;
 	HashMap<String, ModCreature::Kind*>* creatures = nullptr; // By the full name
 	HashMap<String, ModProjectile::Kind*>* projectiles = nullptr;
+	ArrayList<ModLand::Feature*>* features = nullptr;
+	ArrayList<ModLand::Structure*>* structures = nullptr;
+	HashMap<String, ModLand::GroundBiome*>* biomes = nullptr;
+	ArrayList<ModEvent::Kind*>* events = nullptr;
+	ModRules* rules = nullptr; // Null if it changes none
 	ModScripts* scripts = nullptr; // Null if there are none
 	bool loaded = false;
 	JSONObject* menus = nullptr;
@@ -44,7 +54,6 @@ class ContentMod : public Object {
 	JSONArray* readList(String file, int maxEntries);
 	String readName(JsonReader* entry, HashMap<String, String>* names);
 	MinicraftImage* readTexture(String folder, String fullName, int width, int height);
-	String findTile(String name);
 	/** The mod with this content, which is this one or one that it needs, or null. `names` are its names of this kind. */
 	ContentMod* findOwner(String name, HashMap<String, String>* ContentMod::*names, String* found);
 	String find(String name, HashMap<String, String>* ContentMod::*names, bool known, String kind);
@@ -56,7 +65,10 @@ class ContentMod : public Object {
 	void readRecipe(JsonReader* entry);
 	void readCreature(JsonReader* entry, String fullName);
 	void readProjectile(JsonReader* entry, String fullName);
-	Array<ModTile::Drop> readDrops(JsonReader* entry);
+	/** What the mod adds to new land. */
+	void readLand();
+	/** Rules and events */
+	void readWorld();
 	/** Runs the script that an entry names. Returns null if it names none. */
 	String readScript(JsonReader* entry);
 
@@ -91,6 +103,7 @@ public:
 	ArrayList<ModOption*>* options = new ArrayList<ModOption*>();
 	ArrayList<ChatCommand*>* commands = new ArrayList<ChatCommand*>();
 	ArrayList<Key*>* keys = new ArrayList<Key*>();
+	String worldScript = nullptr; // The script that hears what happens in the world, or null
 	String interfaceScript = nullptr; // The script with the screens of the mod, or null
 
 	/** Reads only `mod.json`. If it is wrong, the mod has an error and its id is the name of the file. */
@@ -115,10 +128,16 @@ public:
 	void unload();
 	/** Takes the recipes out of the game again. The other content is removed by the lists that it is in. */
 	void removeRecipes();
-	/** Finds an item of this mod or of the game. Throws an `IOException` if there is none, like the next two. */
+	/** Finds an item of this mod or of the game. Throws an `IOException` if there is none, like the next ones. */
 	String findItem(String name);
+	String findTile(String name);
+	/** A biome of the surface. */
+	String findBiome(String name);
 	ModCreature::Kind* findCreature(String name);
 	ModProjectile::Kind* findProjectile(String name);
+	ModEvent::Kind* findEvent(String name);
+	/** A list of items, how many of each, in the field of an entry. */
+	Array<ModTile::Drop> readDrops(JsonReader* entry, String field = u"drops"_s);
 
 	/** Gives the textures and sounds to the game again, after all of them were removed. */
 	void applyResources();

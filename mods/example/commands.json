@@ -1,0 +1,3 @@
+[
+	{ "name": "raid", "help": "Starts the Ruby Raid", "who": "operators", "cheat": true, "script": "world" }
+]

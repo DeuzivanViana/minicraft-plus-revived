@@ -1,0 +1,10 @@
+[
+	{
+		"name": "ruby field",
+		"temperature": 15,
+		"humidity": 20,
+		"share": 40,
+		"ground": "grass",
+		"parts": [{ "tile": "ruby bloom", "percent": 12, "patches": "small" }, { "tile": "tree", "percent": 8 }]
+	}
+]

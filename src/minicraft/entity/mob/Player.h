@@ -99,6 +99,7 @@ public:
 	int staminaRechargeDelay = 0; // The recharge delay ticks when the player uses up their stamina.
 
 private:
+	int hungerRest = 0;                        // What is left of a tick of hunger after the rule of a mod, in percent
 	int hungerStamCnt = 0;                     // Tiers of hunger penalties before losing a burger.
 	int stamHungerTicks = 0;                   // Tiers of hunger penalties before losing a burger.
 	static constexpr int maxHungerTicks = 400; // The cutoff value for stamHungerTicks
@@ -254,6 +255,8 @@ public:
 	 * Finds a location where the player can respawn in a given level.
 	 * @param level The level.
 	 */
+	/** Takes everything that another player carries and wears. */
+	void takeItems(Player* other);
 	void respawn(Level* level);
 
 	/**
