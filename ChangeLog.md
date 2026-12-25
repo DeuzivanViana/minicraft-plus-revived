@@ -16,6 +16,8 @@ but some sections are changed to compliant this project.
 ### MAJOR ADDITIONS
 * Infinite terrain generation
 * Boats
+* Multiplayer for up to four players in the same local network
+* Mods with items, tiles and recipes, loaded from the folder `mods`
 
 ### Additions
 * Optional developer mod with an in-game editor (`-DMINICRAFT_DEV_MOD=ON`)

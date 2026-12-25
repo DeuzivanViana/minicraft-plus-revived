@@ -966,7 +966,7 @@ void Player::render(Screen* screen) {
 		if (name == nullptr) {
 			name = Localization::getLocalized(u"minicraft.multiplayer.host"_s, Array<Object*>());
 		}
-		Font::draw(name, screen, x - Font::textWidth(name) / 2, y - 22, Color::GRAY);
+		Font::draw(name, screen, x - Font::textWidth(name) / 2, y - 22, Color::WHITE);
 	}
 
 	/* Offset locations to start drawing the sprite relative to our position */

@@ -21,7 +21,7 @@ creates `app/build/outputs/apk/release/app-release.apk` for arm64 phones with An
 emulator instead.
 
 `MinicraftActivity` unpacks the `data` folder at the first start and gives control to SDL, which calls `src/main.cpp`.
-The app asks for no permission, so it can't use the internet, and does not look for new versions.
+The app only has the permission for the network, to play with other devices of the same network. It does not look for new versions.
 
 ### Signing
 

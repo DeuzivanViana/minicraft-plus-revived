@@ -52,6 +52,22 @@ Only changed chunks are written. `Load` reads worlds since 1.9.2, and `LegacyLoa
 Damaged files make `Load` throw, and `LoadingDisplay` shows it as a message. Content of mods that are not installed is kept, see
 [modding.md](modding.md#missing-content).
 
+## Multiplayer
+
+The host runs the only game. A guest sends its actions, text and taps, and receives finished pictures and sounds. So worlds cannot diverge,
+and menus and mods work without code of their own.
+
+| Part | Where |
+| --- | --- |
+| TLS 1.3 with a key made from the code of the game, only for local addresses | `platform/SecureConnection` |
+| Messages, their limits, and the pictures packed with zstd | `multiplayer/Message`, `multiplayer/FrameCodec` |
+| The actions that a guest may use | `multiplayer/Actions` |
+| The guests of a game that is open to the network | `multiplayer/Host`, `multiplayer/Guest` |
+| The side of the guest | `multiplayer/Client`, `screen/RemoteGameDisplay` |
+
+The game was written for one player, in global variables such as `Game::player`. While the host runs or draws for a guest, `PlayerScope` puts
+the values of that guest into them. Nothing of this runs in a game that is not open to the network. Everything happens on the game thread.
+
 ## Tests
 
 | File | Protects |
@@ -63,4 +79,6 @@ Damaged files make `Load` throw, and `LoadingDisplay` shows it as a message. Con
 | `JsonModTest` | Mods in the folder `mods`, also damaged ones |
 | `ModContentTest` | Worlds whose mods are gone, and the registries |
 | `PlayTest`, `TouchTest`, `ChunkWaitTest` | Playing at random, the phone controls, waiting for land |
+| `ConnectionTest`, `MessageTest` | The encrypted connection, and damaged or hostile messages |
+| `MultiplayerTest` | Several players in one world |
 | `CheckLayers.cmake` | The layers above |

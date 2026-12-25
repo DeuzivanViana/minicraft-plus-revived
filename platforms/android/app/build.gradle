@@ -43,7 +43,7 @@ android {
 		applicationId 'com.minicraftplus.game'
 		minSdk 24
 		targetSdk 35
-		versionCode 1 // Has to grow with each release
+		versionCode 2 // Has to grow with each release
 		versionName gameVersion
 		ndk {
 			abiFilters((findProperty('abi') ?: 'arm64-v8a') as String)

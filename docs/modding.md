@@ -88,8 +88,8 @@ New kinds of content need the same care, and a test in `tests/ModContentTest.cpp
 - **An error in a mod** turns that mod off and tells the player. It does not close the game.
 - **Archives and paths** of mods have limits of size and cannot point outside the folder of the mod.
 - **The API has a version**, which `mod.json` names. Scripts only see the API, never classes of the game.
-- **Multiplayer:** the server runs the logic of mods, and the client draws and sends actions. Both compare names and versions of mods when
-  connecting. Send names, never ids of tiles.
+- **Multiplayer:** the host runs the mods and sends finished pictures, so guests do not need them. A mod works for guests when it uses the
+  player and the level it is given, not `Game::player` stored from before. See [architecture.md](architecture.md#multiplayer).
 - **World generation runs on several threads**, and a Luau state belongs to one thread. Each generator needs its own state, and the result may
   only depend on the seed and the position.
 

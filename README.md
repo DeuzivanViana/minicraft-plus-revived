@@ -30,6 +30,8 @@ It runs on Linux and on Android phones (arm64). Windows is planned.
 * Skins
 * Quests
 * Support for several languages
+* Multiplayer in the local network
+* Mods in a folder, without programming
 * and many, many more!
 
 ## Running
@@ -49,6 +51,16 @@ Install the APK. The game is played in landscape with buttons drawn in its own s
 the sides, which never cover the game, and full screen, where the buttons are over the world. Options > Button margin moves the buttons
 away from the edges. The game saves and pauses when another app is opened. Keyboards and controllers work too.
 
+### Playing together
+
+All devices have to be in the same network, for example the same Wi-Fi.
+
+1. In a world, open the pause menu and choose "Open to local network". The screen shows an address and a code.
+2. On the other devices, choose "Multiplayer" in the title screen and type both.
+
+The connection is encrypted, and the code changes each time. The host needs the mods of the world, the others do not. Score mode is only for
+one player. On a phone, leaving the app of the host ends the game for the others.
+
 ## Building
 
 | Version | Command | Result |
@@ -60,7 +72,7 @@ away from the edges. The game saves and pauses when another app is opened. Keybo
 
 The PC version requires CMake 3.24, Ninja, **clang** 18 or newer, and the development packages of X11, Wayland, ALSA, PulseAudio and
 udev. The [build workflow](.github/workflows/build.yml) lists the packages for Debian and Ubuntu.
-SDL 3.4.2 and the Boehm garbage collector 8.2.8 are downloaded by CMake. To build without packaging:
+SDL, the Boehm garbage collector, Mbed TLS and zstd are downloaded by CMake. To build without packaging:
 
     cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
     cmake --build build
