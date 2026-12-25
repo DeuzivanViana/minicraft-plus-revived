@@ -20,6 +20,7 @@ comando, desligar o mod e ver as telas originais de volta, sem reiniciar e sem p
 - O editor ImGui é sempre compilado com o projeto e se liga na tela Mods como "Modo Desenvolvedor".
 - Ligar um mod recarrega o necessário, sem reiniciar.
 - O foco são os mods. A base do jogo não muda.
+- Por enquanto tudo fica em inglês, no código e nos textos do mod. O português vem depois.
 
 ## O que não pode acontecer
 
@@ -101,7 +102,6 @@ foco. Desenhar nunca executa scripts.
 - Ações como segurar, soltar, guardar e fabricar são pedidas ao jogo, que confere tudo de novo. Um script não cria itens pela interface.
 - Dois mods na mesma tela: vale o primeiro pelo nome do arquivo, e a tela Mods avisa.
 - Erro num script de interface: a tela original abre no lugar e o jogador é avisado. Os scripts daquele mod param, como hoje.
-- Textos do mod ficam em `texts/<idioma>.json`, com inglês como reserva.
 
 ## 4. O mod `Interface+`
 
@@ -152,7 +152,7 @@ Sem teste nesta entrega: celular real, Wi-Fi real e controle físico.
 
 ## Fora desta entrega
 
-Barra rápida, arrastar itens com o mouse, janelas ImGui feitas por mods, chat fora da rede local, histórico salvo, editor no Android, geração de
+Traduções dos textos de mods, barra rápida, arrastar itens com o mouse, janelas ImGui feitas por mods, chat fora da rede local, histórico salvo, editor no Android, geração de
 mundo e regras (entrega 3).
 
 ## O que fica com quem constrói

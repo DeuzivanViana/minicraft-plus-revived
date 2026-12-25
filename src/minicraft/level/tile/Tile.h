@@ -68,6 +68,8 @@ protected:
 
 public:
 	Tile(String name, SpriteAnimation* sprite);
+	/** The tile is not in the game anymore, so its sprite does not have to follow the resource packs. */
+	void removeSprite();
 
 	/**
 	 * This method is used by tiles to specify the default "data" they have in a level's data array.

@@ -130,6 +130,19 @@ void ContentMod::load() {
 	Logging::GAMEHANDLER->info(u"Mod loaded: {} {}"_s, Array<Object*> {box(id), box(version)});
 }
 
+void ContentMod::removeRecipes() {
+	for (auto* entry : *recipes->entrySet()) {
+		for (Recipe* recipe : *entry->getValue()) {
+			ArrayList<Recipe*>* station = Recipes::getStation(entry->getKey());
+			for (int i = station->size() - 1; i >= 0; i--) { // By the object, because two mods can have the same recipe
+				if (station->get(i) == recipe) {
+					station->remove(i);
+				}
+			}
+		}
+	}
+}
+
 void ContentMod::applyTextures() {
 	for (auto* texture : *itemTextures->entrySet()) {
 		Renderer::spriteLinker->setSprite(SpriteLinker::SpriteType::Item, texture->getKey(), texture->getValue());

@@ -6,7 +6,7 @@ Each layer only uses the ones below it. Scripts and platform do not know each ot
 
 | Layer | Folder | Contents |
 | --- | --- | --- |
-| Mods | `mods/dev` | The optional developer editor, compiled into the game |
+| Mods | `mods/dev` | The developer mode, compiled into the PC version and off until the player turns it on |
 | Game | `src/minicraft` | Rules, world, screens and saves |
 | Scripts | `src/script` | Luau in a sandbox. Nothing else knows Luau |
 | Platform | `src/platform` | Window, sound, controllers, network and files of the package, on top of SDL |
@@ -81,6 +81,12 @@ the values of that guest into them. Nothing of this runs in a game that is not o
 A script knows a creature only by its `eid`, which is looked up at each use. So scripts cannot reach memory that is gone, and the garbage
 collector does not have to look into Luau. Everything happens on the game thread.
 
+## Loading mods again
+
+`ContentMods::reloadAll` takes everything of mods out of the lists of the game and loads the mods as their files are now. A world is full of
+their content, so `ModReload` saves it, closes it, and opens it again after that. If the save fails, nothing changes. Mods that were compiled
+into the game (`mod/Mod.h`) only have to be started and stopped.
+
 ## Tests
 
 | File | Protects |
@@ -90,6 +96,7 @@ collector does not have to look into Luau. Everything happens on the game thread
 | `SaveTest` | The bytes of the saves, and interrupted or failed saves |
 | `RobustnessTest` | Damaged and hostile files |
 | `JsonModTest` | Mods in the folder `mods`, also damaged ones |
+| `ModReloadTest` | Loading mods again, also with a world open, and turning compiled mods on and off |
 | `ScriptTest` | The sandbox: endless loops, memory, forbidden functions |
 | `ScriptedModTest` | Creatures, projectiles, items and the API of scripts, and the whole fight against the Ruby King |
 | `ModContentTest` | Worlds whose mods are gone, and the registries |

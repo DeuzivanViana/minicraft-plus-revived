@@ -5,6 +5,7 @@
 #include "minicraft/core/Renderer.h"
 #include "minicraft/core/Updater.h"
 #include "minicraft/core/World.h"
+#include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Settings.h"
 #include "minicraft/entity/Direction.h"
 #include "minicraft/entity/furniture/Bed.h"
@@ -25,6 +26,7 @@
 #include "minicraft/saveload/Save.h"
 #include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/saveload/Version.h"
+#include "minicraft/screen/ModsDisplay.h"
 #include "minicraft/screen/PauseDisplay.h"
 #include "minicraft/screen/PlayerInvDisplay.h"
 #include "minicraft/screen/TitleDisplay.h"
@@ -516,4 +518,28 @@ TEST(title_closes_the_world_to_the_network) {
 	tickUntil([&]() { return ana.refusal != 0; });
 	CHECK_EQUAL(ana.refusal, static_cast<int>(RefusalReason::Closed));
 	CHECK(!Host::isOpen());
+}
+
+TEST(guests_are_not_sent_away_by_a_reload_without_a_question) {
+	namespace fs = std::filesystem;
+	const fs::path mods = fs::path(Game::gameDir.toUtf8()) / "mods";
+	fs::remove_all(mods);
+	fs::create_directories(mods);
+	fs::copy(TEST_EXAMPLE_MOD, mods / "example", fs::copy_options::recursive);
+	ContentMods::reloadAll();
+	startWorld(u"asked"_s);
+	Device ana(1);
+	join(ana);
+	Level* level = Game::levels[Game::currentLevel];
+	Game::setDisplay(new ModsDisplay());
+	tickTimes(2);
+	ContentMods::setEnabled(ContentMods::getAll()->get(0), false);
+	Game::input->setAction(u"EXIT"_s, false, true);
+	tickTimes(3);
+	CHECK(Host::hasGuests());
+	CHECK(Game::levels[Game::currentLevel] == level);
+	CHECK(Game::getDisplay() != nullptr && !instanceOf<ModsDisplay>(Game::getDisplay()));
+	Game::input->setAction(u"SELECT"_s, false, true); // "Reload now"
+	tickUntil([&] { return !Host::hasGuests(); });
+	CHECK(Game::levels[Game::currentLevel] != level);
 }

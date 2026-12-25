@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds the PC version and puts it into an archive that can be unpacked and started.
-# Usage: platforms/desktop/package.sh <name of the archive> [options for CMake, like -DMINICRAFT_DEV_MOD=ON]
+# Usage: platforms/desktop/package.sh <name of the archive> [options for CMake, like -DMINICRAFT_DEV_MOD=OFF]
 set -eu
 
 name=${1:?The name of the archive is missing}

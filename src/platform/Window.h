@@ -14,6 +14,8 @@ class WindowOverlay : public Interface {
 public:
 	/** Called once, when the overlay is attached to the window. */
 	virtual void attached(SDL_Window* window, SDL_Renderer* renderer) = 0;
+	/** Called once, when it is taken off again. */
+	virtual void detached() = 0;
 	/** Returns whether the overlay used the event, which then does not reach the game. */
 	virtual bool handleEvent(const SDL_Event& event) = 0;
 	/** Can change the area of the window in which the game is about to be drawn. */
@@ -70,7 +72,7 @@ public:
 	 * @param background The color of the rest of the window
 	 */
 	static void present(Image* image, Area area, Image* controls, int background);
-	/** Attaches an overlay to the window, which must have been created. */
+	/** Attaches an overlay to the window, which must have been created, in the place of the one before. With null there is none. */
 	static void setOverlay(WindowOverlay* overlay);
 };
 

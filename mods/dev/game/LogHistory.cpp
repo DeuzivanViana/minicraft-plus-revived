@@ -19,6 +19,10 @@ void LogHistory::start() {
 	Logger::setListener(new LogRecorder());
 }
 
+void LogHistory::stop() {
+	Logger::setListener(nullptr);
+}
+
 void LogHistory::clear() {
 	std::lock_guard<std::mutex> lock(mutex);
 	entries.clear();

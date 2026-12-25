@@ -1,6 +1,6 @@
 # Mod Reload and Developer Mode Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Turning a mod on or off counts at once, also with a world open, and the ImGui editor is part of the PC game as a mod that is off at first.
 
@@ -31,8 +31,8 @@
 
 **Produces:** `static void removeMods()` in each registry; `ModScripts::discardAll()`; `ContentMods::reloadAll()`; `ContentMods::hasChanges()`, which replaces `needsRestart()`.
 
-- [ ] Tests: after `reloadAll` without the mod, its tile, item, recipe, creature, name and sprites are gone and the lists have their first sizes; with it they are back; the same after 30 reloads; a mod that was broken has an error and its repaired version loads; switching on and off again is no change.
-- [ ] See them fail, implement, run, commit.
+- [x] Tests: after `reloadAll` without the mod, its tile, item, recipe, creature, name and sprites are gone and the lists have their first sizes; with it they are back; the same after 30 reloads; a mod that was broken has an error and its repaired version loads; switching on and off again is no change.
+- [x] See them fail, implement, run, commit.
 
 ### Task 2: Reloading with a world open
 
@@ -40,8 +40,8 @@
 
 **Produces:** `ModReload::canRun()`, `ModReload::Result run()` with `Applied`, `Reopening`, `SaveFailed`; `bool SaveWriter::waitUntilSaved()`.
 
-- [ ] Tests: a block and a creature of a mod survive turning the mod off and on with the world open, and the player is at the same place; a save that fails leaves the world and the mods as they were; leaving the screen without a change does nothing; with a guest the player is asked.
-- [ ] See them fail, implement, run, commit.
+- [x] Tests: a block and a creature of a mod survive turning the mod off and on with the world open, and the player is at the same place; a save that fails leaves the world and the mods as they were; leaving the screen without a change does nothing; with a guest the player is asked.
+- [x] See them fail, implement, run, commit.
 
 ### Task 3: Developer mode
 
@@ -49,6 +49,6 @@
 
 **Produces:** `Mod::getId/getDescription/start/stop`; `ModLoader::getAll/isEnabled/setEnabled`; `WindowOverlay::detached()`. The choice is kept in `mods/built-in.json`.
 
-- [ ] Tests, with a mod of the test: it does not start until it is turned on, ticks only while it is on, is stopped, and the choice is still there after a start.
-- [ ] See them fail, implement, run. Start the real game in Xvfb: turn it on, F10, turn it off, F10; look at screenshots.
-- [ ] Update `AGENTS.md`, `docs/modding.md`, `docs/architecture.md`, `mods/dev/README.md`, commit.
+- [x] Tests, with a mod of the test: it does not start until it is turned on, ticks only while it is on, is stopped, and the choice is still there after a start.
+- [x] See them fail, implement, run. Start the real game in Xvfb: turn it on, F10, turn it off, F10; look at screenshots.
+- [x] Update `AGENTS.md`, `docs/modding.md`, `docs/architecture.md`, `mods/dev/README.md`, commit.

@@ -173,8 +173,9 @@ void Window::present(Image* image, Area place, Image* controls, int background) 
 }
 
 void Window::setOverlay(WindowOverlay* newOverlay) {
+	if (overlay) overlay->detached();
 	overlay = newOverlay;
-	overlay->attached(window, renderer);
+	if (overlay) overlay->attached(window, renderer);
 }
 
 String KeyNames::get(int keyCode) {

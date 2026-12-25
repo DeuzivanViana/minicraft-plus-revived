@@ -33,6 +33,8 @@ public:
 
 	/** Adds an item of a mod. */
 	static void add(Item* item);
+	/** Forgets the items of mods. */
+	static void removeMods();
 	/** Whether there is an item with this name, in any case. */
 	static bool contains(String name);
 

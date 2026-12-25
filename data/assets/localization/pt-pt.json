@@ -398,7 +398,6 @@
   "minicraft.displays.mods.import": "Importar um .zip",
   "minicraft.displays.mods.import.failed": "O mod não foi importado",
   "minicraft.displays.mods.none": "Nenhum mod instalado",
-  "minicraft.displays.mods.restart": "Abra o jogo de novo para aplicar",
   "minicraft.notification.mod_stopped": "O mod %s teve um erro e parou. Veja Opções, Mods.",
   "minicraft.displays.mods.errors": "Alguns mods têm erros e estão desligados. Veja Opções, Mods.",
   "minicraft.displays.multiplayer": "Multijogador",

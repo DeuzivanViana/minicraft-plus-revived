@@ -4,8 +4,12 @@
 
 namespace minicraft {
 
+class ContentMod;
+
 /** Shows the mods that are installed. Each one can be turned on or off, and archives can be added. */
 class ModsDisplay : public Display {
+	ArrayList<ContentMod*>* shownMods = nullptr;
+	int shownCount = 0;
 	void refresh();
 
 public:

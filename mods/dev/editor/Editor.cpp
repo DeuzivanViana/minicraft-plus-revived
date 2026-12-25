@@ -10,6 +10,7 @@
 #include "dev/panels/ItemsPanel.h"
 #include "dev/panels/LogPanel.h"
 #include "dev/panels/MapPanel.h"
+#include "dev/panels/ModsPanel.h"
 #include "dev/panels/PerformancePanel.h"
 #include "dev/panels/PlayerPanel.h"
 #include "dev/panels/SpritesPanel.h"
@@ -40,6 +41,7 @@ Editor::Editor() {
 	panels->add(new InspectorPanel(selection));
 	panels->add(new MapPanel());
 	panels->add(new LogPanel());
+	panels->add(new ModsPanel());
 	panels->add(new PerformancePanel());
 	panels->add(new SpritesPanel());
 }

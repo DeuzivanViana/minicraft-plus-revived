@@ -1,6 +1,7 @@
 #include "minicraft/screen/ModsDisplay.h"
 
 #include "minicraft/core/Game.h"
+#include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Localization.h"
 #include "minicraft/gfx/Color.h"
 #include "minicraft/gfx/Font.h"
@@ -8,7 +9,10 @@
 #include "minicraft/gfx/Screen.h"
 #include "minicraft/mod/ContentMod.h"
 #include "minicraft/mod/ContentMods.h"
+#include "minicraft/mod/Mod.h"
+#include "minicraft/mod/ModReload.h"
 #include "minicraft/mod/ModSource.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/screen/Menu.h"
 #include "minicraft/screen/PopupDisplay.h"
 #include "minicraft/screen/RelPos.h"
@@ -42,6 +46,14 @@ public:
 		}
 		return mod->enabled ? SelectEntry::getColor(isSelected) : Color::DARK_GRAY;
 	}
+};
+
+class BuiltInEntry : public SelectEntry {
+	Mod* mod;
+
+public:
+	BuiltInEntry(Mod* mod, Action* onSelect) : SelectEntry(mod->getName(), onSelect, false), mod(mod) {}
+	int getColor(bool isSelected) override { return mod->isEnabled() ? SelectEntry::getColor(isSelected) : Color::DARK_GRAY; }
 };
 
 /** One mod: what it is, what is wrong with it, and what can be done with it. */
@@ -82,6 +94,54 @@ static Display* createDetails(ContentMod* mod) {
 	return new Display(true, true, Array<Menu*> {(new Menu::Builder(false, 4, RelPos::CENTER, entries))->setTitle(mod->name)->createMenu()});
 }
 
+/** A mod that was compiled into the game. It starts and stops at once. */
+static Display* createDetails(Mod* mod) {
+	auto* entries = new ArrayList<ListEntry*>();
+	for (StringEntry* line : StringEntry::useLines(Color::GRAY, false, Array<String> {mod->getDescription(), localize(u"minicraft.displays.mods.built_in"_s)})) {
+		entries->add(line);
+	}
+	entries->add(new BlankEntry());
+	auto* enabled = new BooleanEntry(u"minicraft.displays.mods.enabled"_s, mod->isEnabled());
+	enabled->setChangeAction(lambda<ChangeListener>([=](Object* value) {
+		try {
+			ModLoader::setEnabled(mod, unbox<bool>(value));
+		} catch (IOException* e) {
+			showMessage(mod->getName(), e->getMessage());
+		}
+	}));
+	entries->add(enabled);
+	return new Display(true, true, Array<Menu*> {(new Menu::Builder(false, 4, RelPos::CENTER, entries))->setTitle(mod->getName())->createMenu()});
+}
+
+/** Loads the mods again and leaves the menus that are above the one of the mods, and that one too if it is asked for. */
+static void reload(int displaysToLeave) {
+	switch (ModReload::run()) {
+		case ModReload::Result::Reopening: return; // The world replaces all menus.
+		case ModReload::Result::SaveFailed: showMessage(localize(u"minicraft.displays.mods"_s), localize(u"minicraft.notification.save_failed"_s)); return;
+		case ModReload::Result::Applied: break;
+	}
+	if (displaysToLeave > 0) {
+		Game::exitDisplay(displaysToLeave);
+	}
+	ModsDisplay::showErrors();
+}
+
+/** Asks first if other players would have to leave. */
+static void askToReload(bool leave) {
+	if (!ModReload::isWorldOpen() || !Host::hasGuests()) {
+		reload(leave ? 1 : 0);
+		return;
+	}
+	auto* entries = new ArrayList<ListEntry*>();
+	for (StringEntry* line : StringEntry::useLines(Color::WHITE, false, Array<String> {localize(u"minicraft.displays.mods.reload.guests"_s)})) {
+		entries->add(line);
+	}
+	entries->add(new BlankEntry());
+	entries->add(new SelectEntry(u"minicraft.displays.mods.reload.now"_s, lambda<Action>([]() { reload(0); })));
+	entries->add(new SelectEntry(u"minicraft.displays.mods.reload.later"_s, lambda<Action>([=]() { Game::exitDisplay(leave ? 2 : 1); })));
+	Game::setDisplay(new Display(true, true, Array<Menu*> {(new Menu::Builder(false, 4, RelPos::CENTER, entries))->setTitle(u"minicraft.displays.mods"_s)->createMenu()}));
+}
+
 ModsDisplay::ModsDisplay() : Display(true, true) {
 	refresh();
 }
@@ -91,7 +151,16 @@ void ModsDisplay::refresh() {
 	entries->add(new SelectEntry(u"minicraft.displays.mods.import"_s, lambda<Action>([]() {
 		platform::FileDialog::show(localize(u"minicraft.displays.mods"_s), u"zip"_s);
 	})));
-	for (ContentMod* mod : *ContentMods::getAll()) {
+	entries->add(new SelectEntry(u"minicraft.displays.mods.reload"_s, lambda<Action>([this]() {
+		askToReload(false);
+		refresh();
+	})));
+	for (Mod* mod : *ModLoader::getAll()) {
+		entries->add(new BuiltInEntry(mod, lambda<Action>([=]() { Game::setDisplay(createDetails(mod)); })));
+	}
+	shownMods = ContentMods::getAll();
+	shownCount = shownMods->size();
+	for (ContentMod* mod : *shownMods) {
 		entries->add(new ModEntry(mod, lambda<Action>([=]() { Game::setDisplay(createDetails(mod)); })));
 	}
 	int selected = menus.length == 0 ? 0 : Math::min(menus[0]->getSelection(), entries->size() - 1);
@@ -103,8 +172,8 @@ void ModsDisplay::refresh() {
 }
 
 void ModsDisplay::tick(InputHandler* input) {
-	if (menus[0]->getNumOptions() != ContentMods::getAll()->size() + 1) {
-		refresh(); // One was deleted.
+	if (shownMods != ContentMods::getAll() || shownCount != shownMods->size()) {
+		refresh(); // One was deleted, or all were loaded again.
 	}
 	if (platform::FileDialog::Result* result = platform::FileDialog::poll(ModSource::MAX_ARCHIVE_SIZE)) {
 		String error = result->error;
@@ -120,16 +189,20 @@ void ModsDisplay::tick(InputHandler* input) {
 			showMessage(localize(u"minicraft.displays.mods.import.failed"_s), error);
 		}
 	}
+	if (input->inputPressed(u"exit"_s) && ContentMods::hasChanges() && ModReload::canRun()) {
+		askToReload(true);
+		return;
+	}
 	Display::tick(input);
 }
 
 void ModsDisplay::render(Screen* screen) {
 	Display::render(screen);
 	Font::drawCentered(localize(u"minicraft.displays.mods"_s), screen, 8, Color::WHITE);
-	if (ContentMods::getAll()->isEmpty()) {
+	if (ContentMods::getAll()->isEmpty() && ModLoader::getAll()->isEmpty()) {
 		Font::drawCentered(localize(u"minicraft.displays.mods.none"_s), screen, Screen::h / 2, Color::DARK_GRAY);
 	}
-	if (ContentMods::needsRestart()) {
+	if (ContentMods::hasChanges()) {
 		Font::drawCentered(localize(u"minicraft.displays.mods.restart"_s), screen, Screen::h - 12, Color::YELLOW);
 	}
 }

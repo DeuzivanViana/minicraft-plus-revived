@@ -7,7 +7,7 @@ The game itself is in `src` and is the same everywhere. This folder has what eac
     platforms/desktop/package.sh minicraft-plus-linux-x86_64
 
 creates `build/minicraft-plus-linux-x86_64.tar.gz`. The arguments after the name are given to CMake, for example
-`-DMINICRAFT_DEV_MOD=ON` for the version with the developer mod.
+`-DMINICRAFT_DEV_MOD=OFF` for a version without the Developer Mode.
 
 ## android
 

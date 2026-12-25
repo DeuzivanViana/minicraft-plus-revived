@@ -16,12 +16,14 @@ Android, alone and in multiplayer.
 | 3b | Events of the world, such as an invasion at night | planned |
 | 4 | Screens, world generation, rules | planned |
 
-`mods/dev` is something else: a developer tool in C++ that is compiled into the game through `minicraft::Mod`.
+`mods/dev` is something else: the Developer Mode, a tool in C++ that is compiled into the PC version through `minicraft::Mod`. Players turn it
+on in the same screen. It helps to make mods: F10, Mods shows their errors and can load them again whenever one of their files changes.
 
 ## Installing
 
 Put the folder or the `.zip` of a mod into `mods` in the folder of the game, or use Options, Mods, "Import a .zip", which is the way on
-Android. The same screen turns mods on and off and shows what is wrong with them. Changes count from the next start of the game.
+Android. The same screen turns mods on and off and shows what is wrong with them. Changes count when the
+player leaves that screen: a world that is open is saved and opened again. "Reload mods" does the same after files were changed.
 
 ## Making a mod
 
@@ -145,8 +147,8 @@ Only players: `payStamina(amount)`, which returns false if there is none left, `
 projectiles, above which `spawn` returns nil and `shoot` returns false; 200 messages, sounds and items in each tick, above which they are left
 out.
 
-**Errors:** a script that cannot be loaded turns the whole mod off. An error during the game stops all scripts of that mod until the next start,
-and the screen Options, Mods tells the file and the line. What the mod added stays in the world, and its creatures stand still.
+**Errors:** a script that cannot be loaded turns the whole mod off. An error during the game stops all scripts of that mod until the mods are
+loaded again, and the screen Options, Mods tells the file and the line. What the mod added stays in the world, and its creatures stand still.
 
 ## Names
 

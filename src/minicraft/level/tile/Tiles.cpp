@@ -43,10 +43,13 @@
 #include "minicraft/level/tile/farming/PotatoTile.h"
 #include "minicraft/level/tile/farming/TomatoTile.h"
 #include "minicraft/level/tile/farming/WheatTile.h"
+#include "minicraft/level/tile/MissingTile.h"
 #include "minicraft/mod/ContentName.h"
 #include "minicraft/util/Logging.h"
 
 namespace minicraft {
+
+static constexpr int FIRST_MOD_ID = 256; // The tiles of the game itself end with 255.
 
 ArrayList<String>* Tiles::oldids = nullptr;
 HashMap<Short, Tile*>* Tiles::tiles = nullptr;
@@ -281,6 +284,17 @@ void Tiles::add(Tile* tile) {
 	tilesByName->put(tile->name, tile);
 	tilesById = Arrays::copyOf(tilesById, id + 1);
 	tilesById[id] = tile;
+}
+
+void Tiles::removeMods() {
+	for (int id = FIRST_MOD_ID; id < tilesById.length; id++) {
+		Tile* tile = tilesById[id];
+		tiles->remove(Short(tile->id));
+		tilesByName->remove(tile->name);
+		tile->removeSprite();
+	}
+	tilesById = Arrays::copyOf(tilesById, FIRST_MOD_ID);
+	MissingTile::forgetAll();
 }
 
 bool Tiles::contains(String name) {

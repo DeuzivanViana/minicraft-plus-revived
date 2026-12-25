@@ -1,7 +1,16 @@
 #include "minicraft/mod/ContentMods.h"
 
 #include "minicraft/core/Game.h"
+#include "minicraft/core/Renderer.h"
+#include "minicraft/core/io/Localization.h"
+#include "minicraft/entity/EntityRegistry.h"
+#include "minicraft/gfx/SpriteAnimation.h"
+#include "minicraft/item/Items.h"
+#include "minicraft/level/ChunkGenerator.h"
+#include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/ContentMod.h"
+#include "minicraft/mod/script/ModScripts.h"
+#include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/util/Logging.h"
 #include "platform/Resources.h"
 #include "runtime/Json.h"
@@ -9,7 +18,7 @@
 namespace minicraft {
 
 static ArrayList<ContentMod*>* mods = nullptr;
-static bool changed = false;
+static bool changed = false; // An archive was added or deleted.
 
 File* ContentMods::getFolder() {
 	return new File(Game::gameDir, u"mods"_s);
@@ -60,7 +69,7 @@ void ContentMods::loadAll() {
 		}
 		ContentMod* mod = new ContentMod(file);
 		mods->add(mod);
-		mod->enabled = !disabled->contains(mod->id);
+		mod->enabled = mod->wasEnabled = !disabled->contains(mod->id);
 		if (!mod->error.isEmpty()) {
 			continue;
 		}
@@ -70,6 +79,24 @@ void ContentMods::loadAll() {
 			mod->load();
 		}
 	}
+}
+
+void ContentMods::reloadAll() {
+	ChunkGenerator::waitUntilIdle(); // Its threads read the list of tiles.
+	SaveWriter::waitUntilIdle();     // So does the thread that writes chunks.
+	for (ContentMod* mod : *getAll()) {
+		mod->removeRecipes();
+	}
+	ModScripts::discardAll();
+	ModCreature::removeSpawns();
+	EntityRegistry::removeMods();
+	Items::removeMods();
+	Tiles::removeMods();
+	Localization::removeNames();
+	Renderer::spriteLinker->removeMods();
+	loadAll();
+	SpriteAnimation::refreshAnimations();
+	Renderer::spriteLinker->updateLinkedSheets();
 }
 
 ArrayList<ContentMod*>* ContentMods::getAll() {
@@ -90,7 +117,6 @@ void ContentMods::setEnabled(ContentMod* mod, bool enabled) {
 		return;
 	}
 	mod->enabled = enabled;
-	changed = true;
 	HashSet<String>* disabled = readDisabled(); // Keeps mods that are not installed at the moment
 	if (enabled) {
 		disabled->removeElement(mod->id);
@@ -141,7 +167,12 @@ void ContentMods::remove(ContentMod* mod) {
 	changed = true;
 }
 
-bool ContentMods::needsRestart() {
+bool ContentMods::hasChanges() {
+	for (ContentMod* mod : *getAll()) {
+		if (mod->enabled != mod->wasEnabled) {
+			return true;
+		}
+	}
 	return changed;
 }
 

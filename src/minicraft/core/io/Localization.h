@@ -34,6 +34,7 @@ public:
 
 	/** Sets how the content of a mod is shown. A translation in the files of the language wins. */
 	static void setName(String contentName, String shown);
+	static void removeNames();
 
 	/**
 	 * Gets the currently selected locale.

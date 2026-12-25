@@ -17,7 +17,7 @@ class ModSource;
  * The scripts of one mod, and the API through which they reach the game. The API is a promise to mods: only change it together with
  * `ContentMod::API_VERSION`, and describe it in docs/modding.md.
  *
- * An error of a script stops all scripts of its mod until the next start of the game. The content of the mod stays in the world.
+ * An error of a script stops all scripts of its mod until the mods are loaded again. The content of the mod stays in the world.
  */
 class ModScripts : public Object {
 public:
@@ -61,6 +61,9 @@ public:
 	void start();
 	/** The mod is not used, because something else in it is wrong. */
 	void discard();
+
+	/** Frees the scripts of all mods. Creatures and items that still know them do nothing anymore. */
+	static void discardAll();
 
 	/** Calls a function of a script, if it has it. Returns nil if it fails or the scripts were stopped. */
 	script::Value call(String name, const char* function, const std::vector<script::Value>& arguments);

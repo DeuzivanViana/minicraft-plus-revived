@@ -146,6 +146,14 @@ void ModScripts::discard() {
 	environment = nullptr;
 }
 
+void ModScripts::discardAll() {
+	if (all != nullptr) {
+		for (ModScripts* scripts : *all) scripts->discard();
+	}
+	all = nullptr;
+	known = nullptr;
+}
+
 Value ModScripts::call(String name, const char* function, const std::vector<Value>& arguments) {
 	if (stopped || name == nullptr) return {};
 	try {

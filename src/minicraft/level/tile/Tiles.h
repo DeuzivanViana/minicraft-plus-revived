@@ -26,6 +26,8 @@ public:
 	static void initTileList();
 	/** Adds a tile of a mod with the next free id. The id is only valid until the game is closed, so nothing may save it. */
 	static void add(Tile* tile);
+	/** Forgets the tiles that were added. No world may be open and no chunk may be in the making. */
+	static void removeMods();
 	static bool contains(String name);
 
 	static Tile* get(String name);

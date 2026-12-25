@@ -77,8 +77,8 @@ SDL, the Boehm garbage collector, Mbed TLS, zstd and Luau are downloaded by CMak
     cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
     cmake --build build
 
-Add `-DMINICRAFT_DEV_MOD=ON` to the first command to include the [developer mod](mods/dev/README.md): an editor to test the game,
-opened with F10. Without the option, nothing of the mod is compiled.
+The PC version contains the [Developer Mode](mods/dev/README.md), an editor to test the game and mods. Turn it on in Options, Mods, and open it
+with F10. Add `-DMINICRAFT_DEV_MOD=OFF` to the first command to leave it out.
 
 Add `-DMINICRAFT_TESTS=ON` to build the tests, and run them with `ctest --test-dir build --output-on-failure -j 4`.
 

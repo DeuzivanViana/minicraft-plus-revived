@@ -15,6 +15,7 @@ public:
 	};
 
 	static void start();
+	static void stop();
 	static void clear();
 
 	/** Calls a function with the entries, while no other thread can add one. */

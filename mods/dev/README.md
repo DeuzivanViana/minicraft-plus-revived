@@ -1,7 +1,7 @@
 # Developer mod
 
 An editor for the running game, in the style of a game engine, made with [Dear ImGui](https://github.com/ocornut/imgui).
-**F10** opens and closes it. The game keeps running in the middle, and the panels around it can be moved, stacked and hidden.
+Turn on **Developer Mode** in Options, Mods. Then **F10** opens and closes it. The game keeps running in the middle, and the panels around it can be moved, stacked and hidden.
 
 | Panel | What it does |
 | --- | --- |
@@ -14,6 +14,7 @@ An editor for the running game, in the style of a game engine, made with [Dear I
 | Creatures | Chooses what the *Create* tool creates, creates spawners, removes creatures |
 | Blocks | Chooses what the *Paint* and *Rectangle* tools place |
 | Performance | Frame, tick and editor times, memory, number of entities by type |
+| Mods | The mods of the player and their errors; loads them again, also by itself when a file changes |
 | Log | The messages of the game, with filters |
 | Sprites | The sprite sheets that are loaded |
 
@@ -30,16 +31,14 @@ The position of the panels is kept in `dev-mod.ini`, in the folder of the game.
 
 ## Building
 
-The mod is not part of a normal build. Turn it on when configuring:
-
-    cmake -S . -B build-dev -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DMINICRAFT_DEV_MOD=ON
-    cmake --build build-dev
+The PC version always contains it. `-DMINICRAFT_DEV_MOD=OFF` leaves it out, and the Android version does so by itself, because the editor
+needs a mouse and a keyboard.
 
 ## How it is organised
 
 The game never mentions this mod. It offers general interfaces, and the mod uses them:
 
-- `minicraft::Mod` (`src/minicraft/mod`): start and ticks. `DevMod.cpp` registers the mod with a static `ModRegistration`.
+- `minicraft::Mod` (`src/minicraft/mod`): start, stop and ticks. `DevMod.cpp` registers the mod with a static `ModRegistration`.
 - `platform::WindowOverlay` (`src/platform/Window.h`): events, the position of the game in the window and drawing on top of it.
 - `runtime::LogListener` (`src/runtime/Logger.h`): the messages of the log.
 

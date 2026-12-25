@@ -20,6 +20,10 @@ static void moveThrough(int& position, int oldPosition, const String& back, cons
 	position += direction * Math::max(1, static_cast<int>(Game::player->moveSpeed));
 }
 
+void Cheats::turnOff() {
+	godMode = endlessStamina = noHunger = stopTime = noclip = false;
+}
+
 void Cheats::beforeTick() {
 	if (!GameActions::isWorldOpen())
 		return;

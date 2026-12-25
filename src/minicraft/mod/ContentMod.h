@@ -54,6 +54,7 @@ public:
 	String id, name, version, description = u""_s;
 	String error = u""_s; // Why it is not in the game. Empty if nothing is wrong
 	bool enabled = true;
+	bool wasEnabled = true; // When the mods were loaded
 
 	/** Reads only `mod.json`. If it is wrong, the mod has an error and its id is the name of the file. */
 	explicit ContentMod(File* file);
@@ -62,6 +63,8 @@ public:
 
 	/** Reads and checks everything and adds it to the game. If something is wrong, nothing is added and the mod has an error. */
 	void load();
+	/** Takes the recipes out of the game again. The other content is removed by the lists that it is in. */
+	void removeRecipes();
 	/** Finds an item of this mod or of the game. Throws an `IOException` if there is none, like the next two. */
 	String findItem(String name);
 	ModCreature::Kind* findCreature(String name);

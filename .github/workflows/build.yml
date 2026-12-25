@@ -13,13 +13,6 @@ permissions:
 jobs:
   linux:
     runs-on: ubuntu-24.04
-    strategy:
-      matrix:
-        include:
-          - name: minicraft-plus-linux-x86_64
-            dev_mod: OFF
-          - name: minicraft-plus-dev-linux-x86_64
-            dev_mod: ON
     steps:
       - uses: actions/checkout@v4
 
@@ -32,15 +25,15 @@ jobs:
             libasound2-dev libpulse-dev libpipewire-0.3-dev libudev-dev libdbus-1-dev libdrm-dev libgbm-dev
 
       - name: Build and package
-        run: platforms/desktop/package.sh ${{ matrix.name }} -DMINICRAFT_DEV_MOD=${{ matrix.dev_mod }} -DMINICRAFT_TESTS=ON
+        run: platforms/desktop/package.sh minicraft-plus-linux-x86_64 -DMINICRAFT_TESTS=ON
 
       - name: Test
-        run: ctest --test-dir build/${{ matrix.name }} --output-on-failure -j 4
+        run: ctest --test-dir build/minicraft-plus-linux-x86_64 --output-on-failure -j 4
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.name }}
-          path: build/${{ matrix.name }}.tar.gz
+          name: minicraft-plus-linux-x86_64
+          path: build/minicraft-plus-linux-x86_64.tar.gz
           if-no-files-found: error
 
   android:
