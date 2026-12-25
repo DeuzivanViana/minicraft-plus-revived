@@ -34,6 +34,9 @@ ModReload::Result ModReload::run() {
 		ContentMods::reloadAll();
 		return Result::Applied;
 	}
+	if (ContentMods::applyInterfaces()) {
+		return Result::Applied;
+	}
 	String world = WorldSelectDisplay::getWorldName();
 	new Save(world, false);
 	if (!SaveWriter::waitUntilSaved()) {

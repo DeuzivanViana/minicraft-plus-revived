@@ -51,6 +51,8 @@ public:
 
 	/** Receives a touch in pixels of the window. */
 	static void touch(int64_t finger, platform::TouchPhase phase, float x, float y);
+	/** A click of a mouse, for the displays that use it. */
+	static void mousePressed(float x, float y);
 	/** Presses and releases the actions, before the tick of the input. */
 	static void tick();
 	static void releaseAll();

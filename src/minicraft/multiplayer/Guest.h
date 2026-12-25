@@ -16,6 +16,7 @@ class Action;
 class Display;
 class InputHandler;
 class Player;
+class PlayerInterface;
 class Screen;
 class SignDisplayMenu;
 
@@ -56,6 +57,7 @@ class Guest : public Object {
 	SignDisplayMenu* signDisplayMenu = nullptr;
 	int potionRenderOffset = 0;
 	int extraHealth = 0;
+	PlayerInterface* interface = nullptr;
 
 	String name;
 	bool joined = false;

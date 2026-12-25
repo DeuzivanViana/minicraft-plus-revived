@@ -233,7 +233,7 @@ void Save::writePrefs() {
 	json->put(u"savedIP"_s, box(MultiplayerDisplay::savedIP));
 	json->put(u"savedUUID"_s, box(MultiplayerDisplay::savedUUID));
 	json->put(u"savedUsername"_s, box(MultiplayerDisplay::savedUsername));
-	json->put(u"keymap"_s, new JSONArray(box(Game::input->getKeyPrefs())));
+	json->put(u"keymap"_s, new JSONArray(box(Game::input->getSavedKeys())));
 	json->put(u"resourcePacks"_s, new JSONArray(ResourcePackDisplay::getLoadedPacks()));
 	json->put(u"showquests"_s, box(String::valueOf(Settings::get(u"showquests"_s))));
 	json->put(u"hwa"_s, box(String::valueOf(Settings::get(u"hwa"_s))));

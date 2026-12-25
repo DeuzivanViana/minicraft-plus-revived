@@ -40,6 +40,10 @@ public:
 		virtual void keyTyped(char16_t c) = 0;
 		/** A finger on the touch screen, in pixels of the window. */
 		virtual void touch(int64_t finger, TouchPhase phase, float x, float y) = 0;
+		/** A click of the main button of a real mouse, in pixels of the window. */
+		virtual void mousePressed(float x, float y) = 0;
+		/** Lines that the wheel moved, down is positive. */
+		virtual void mouseWheel(int lines) = 0;
 		virtual void resized(int width, int height) = 0;
 		virtual void closing() = 0;
 		/** The game is about to be hidden and can be ended by the system from the return of this function. */

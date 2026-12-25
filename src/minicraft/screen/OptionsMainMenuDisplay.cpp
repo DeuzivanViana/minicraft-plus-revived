@@ -5,6 +5,7 @@
 #include "minicraft/core/io/FileHandler.h"
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Settings.h"
+#include "minicraft/mod/ui/MenuLayout.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/screen/ControlsDisplay.h"
 #include "minicraft/screen/Display.h"
@@ -35,7 +36,7 @@ List<ListEntry*>* OptionsMainMenuDisplay::getEntries() {
 				lambda<Action>([=]() { Game::setDisplay(new ResourcePackDisplay()); })),
 			new SelectEntry(u"minicraft.displays.mods"_s, lambda<Action>([=]() { Game::setDisplay(new ModsDisplay()); }))}));
 	TouchControls::addSettings(entries);
-	return entries;
+	return MenuLayout::arrange(u"options"_s, entries);
 }
 
 OptionsMainMenuDisplay::OptionsMainMenuDisplay()

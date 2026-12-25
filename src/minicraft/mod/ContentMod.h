@@ -30,6 +30,7 @@ class ContentMod : public Object {
 	HashMap<String, ModProjectile::Kind*>* projectiles = nullptr;
 	ModScripts* scripts = nullptr; // Null if there are none
 	bool loaded = false;
+	JSONObject* menus = nullptr;
 	int api = 1;                   // The version that the mod was made for
 
 	JSONArray* readList(String file, int maxEntries);
@@ -49,6 +50,7 @@ public:
 	/** The version of the format of mods, which each mod names. */
 	static constexpr int API_VERSION = 3;
 	static constexpr int MAX_JSON_SIZE = 1 << 20, MAX_TEXTURE_SIZE = 1 << 18;
+	static constexpr int MAX_KEYS = 8;
 	static constexpr int MAX_ITEMS = 2000, MAX_TILES = 1000, MAX_RECIPES = 5000, MAX_CREATURES = 500, MAX_PROJECTILES = 500;
 
 	File* file = nullptr; // Null while it is imported
@@ -56,6 +58,15 @@ public:
 	String error = u""_s; // Why it is not in the game. Empty if nothing is wrong
 	bool enabled = true;
 	bool wasEnabled = true; // When the mods were loaded
+	/** A key that a mod gives to its players. */
+	class Key : public Object {
+	public:
+		String name;   // For the script
+		String action; // For `InputHandler`
+		String key;    // At first
+		String title;
+	};
+	ArrayList<Key*>* keys = new ArrayList<Key*>();
 	String interfaceScript = nullptr; // The script with the screens of the mod, or null
 
 	/** Reads only `mod.json`. If it is wrong, the mod has an error and its id is the name of the file. */
@@ -68,6 +79,12 @@ public:
 	/** Whether the content of the mod is in the game. */
 	bool isLoaded() { return loaded; }
 	ModScripts* getScripts() { return scripts; }
+	/** Whether it adds things to worlds, or only changes how the game looks. */
+	bool hasWorldContent();
+	/** The arrangement of the menus of the game that the mod wants, or null. */
+	JSONObject* getMenus() { return menus; }
+	/** Takes the scripts out of the game. Only for mods without content for worlds. */
+	void unload();
 	/** Takes the recipes out of the game again. The other content is removed by the lists that it is in. */
 	void removeRecipes();
 	/** Finds an item of this mod or of the game. Throws an `IOException` if there is none, like the next two. */

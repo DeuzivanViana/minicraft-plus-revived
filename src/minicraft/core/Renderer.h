@@ -69,6 +69,7 @@ private:
 	/**
 	 * Renders the main game GUI (hearts, Stamina bolts, name of the current item, etc.)
 	 */
+	static void renderHeldItem(int bar);
 	static void renderGui();
 
 public:

@@ -82,6 +82,16 @@ private:
 public:
 	void resetKeyBindings();
 
+private:
+	HashMap<String, String>* modKeys = new HashMap<String, String>();   // The actions of mods with their first keys
+	HashMap<String, String>* unusedKeys = new HashMap<String, String>(); // What players chose for mods that are not there now
+
+public:
+	/** Replaces the actions that mods add. The keys that players chose stay, also while a mod is off. */
+	void setModKeys(HashMap<String, String>* keys);
+	/** Also has the keys of mods that are off, unlike `getKeyPrefs`. */
+	Array<String> getSavedKeys();
+
 	/**
 	 * Processes each key one by one, in keyboard.
 	 */

@@ -108,7 +108,7 @@ void Game::load(Array<String> args) {
 	new Load(true, true);                          // This loads basic saved preferences.
 	MAX_FPS = unbox<int>(Settings::get(u"fps"_s)); // DO NOT put this above.
 
-	input = new InputHandler();
+	input = new InputHandler(); // Before the mods, which add keys
 
 	ResourcePackDisplay::initPacks();
 	ResourcePackDisplay::reloadResources();

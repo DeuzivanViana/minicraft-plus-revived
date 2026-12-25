@@ -16,13 +16,21 @@
 #include "minicraft/level/Level.h"
 #include "minicraft/mod/ContentMod.h"
 #include "minicraft/mod/ContentMods.h"
+#include "minicraft/mod/ModReload.h"
 #include "minicraft/mod/ui/ModScreen.h"
+#include "minicraft/screen/ChunkWaitDisplay.h"
 #include "minicraft/screen/ContainerDisplay.h"
 #include "minicraft/screen/CraftingDisplay.h"
+#include "minicraft/screen/Menu.h"
+#include "minicraft/screen/PauseDisplay.h"
 #include "minicraft/screen/PlayerInvDisplay.h"
+#include "minicraft/screen/entry/ListEntry.h"
+#include "minicraft/screen/entry/SelectEntry.h"
+#include "platform/Image.h"
 
 #include <filesystem>
 #include <fstream>
+#include <vector>
 
 using namespace minicraft;
 namespace fs = std::filesystem;
@@ -59,6 +67,7 @@ ContentMod* start(const std::string& script) {
 	Settings::set(u"mode"_s, box(u"minicraft.settings.mode.survival"_s));
 	Game::player->getInventory()->clearInv();
 	Game::player->activeItem = nullptr;
+	test::tickUntil([] { return !ChunkWaitDisplay::isNeeded() && Game::currentDisplay == nullptr; });
 	return load(script);
 }
 
@@ -103,7 +112,111 @@ void give(const char* name, int count = 1) {
 int count(Inventory* inventory, const char* name) { return inventory->count(Items::get(String::fromUtf8(name))); }
 Inventory* inventory() { return Game::player->getInventory(); }
 
+/** All pixels of the picture, to compare it. */
+std::vector<int> picture() {
+	Renderer::render();
+	Array<int> pixels = Renderer::getImage()->getPixels();
+	return std::vector<int>(pixels.begin(), pixels.end());
+}
+
 } // namespace
+
+TEST(keys_of_mods_open_their_screens) {
+	start("");
+	fs::remove_all(modsFolder());
+	const char* keys = R"(, "keys": [{"name": "map", "key": "M", "title": "Open the map"}])";
+	install("test", "function key(ui, player, name) ui:open('screen', name) end function screen(ui, player, text) ui:setText('out', text) end", 3, keys);
+	ContentMods::reloadAll();
+	CHECK_EQUAL(ContentMods::getAll()->get(0)->error, u""_s);
+	CHECK_EQUAL(Game::input->getMapping(u"TEST/MAP"_s), u"M"_s);
+	Game::input->setAction(u"TEST/MAP"_s, true);
+	Updater::tick();
+	Game::input->setAction(u"TEST/MAP"_s, false);
+	Updater::tick();
+	CHECK_EQUAL(out(), std::string("map"));
+	Game::setDisplay(nullptr);
+
+	Game::input->setKey(u"TEST/MAP"_s, u"N"_s); // The choice of the player stays while the mod is off.
+	ContentMod* mod = ContentMods::getAll()->get(0);
+	ContentMods::setEnabled(mod, false);
+	ContentMods::reloadAll();
+	CHECK_EQUAL(Game::input->getMapping(u"TEST/MAP"_s), u"NO_KEY"_s);
+	bool saved = false;
+	for (String key : Game::input->getSavedKeys()) saved |= key.equals(u"TEST/MAP;N"_s);
+	CHECK(saved);
+	ContentMods::setEnabled(ContentMods::getAll()->get(0), true);
+	ContentMods::reloadAll();
+	CHECK_EQUAL(Game::input->getMapping(u"TEST/MAP"_s), u"N"_s);
+	Game::input->resetKeyBindings();
+	CHECK_EQUAL(Game::input->getMapping(u"TEST/MAP"_s), u"M"_s);
+}
+
+TEST(mods_change_the_status_display) {
+	start("");
+	Updater::tick();
+	const std::vector<int> before = picture();
+	load("function hud(ui, player) end");
+	Updater::tick();
+	const std::vector<int> same = picture();
+	load("function hud(ui, player) for _, part in {'hearts', 'stamina', 'hunger', 'held'} do ui:hide(part) end end");
+	Updater::tick();
+	const std::vector<int> hidden = picture();
+	load("function hud(ui, player) ui:move('hearts', 0, -100) ui:at(0, 0, ui.width, 20) ui:text('Hello') end");
+	Updater::tick();
+	picture();
+	CHECK_EQUAL(ContentMods::getAll()->get(0)->error, u""_s);
+	const int width = Renderer::getImage()->getWidth(), row = (Renderer::HEIGHT - 12) * width; // Through the hearts
+	auto isSame = [&](const std::vector<int>& other) { return std::equal(before.begin() + row, before.begin() + row + 60, other.begin() + row); };
+	CHECK(isSame(same));
+	CHECK(!isSame(hidden));
+	load("function hud(ui) error('x') end");
+	Updater::tick();
+	CHECK(isSame(picture()));
+}
+
+TEST(mods_arrange_the_menus) {
+	start("");
+	fs::remove_all(modsFolder());
+	install("test", "");
+	write(modsFolder() / "test/menus.json", R"({"pause": [{"title": "World", "entries": ["pause.save", "no such entry", "achievements"]}]})");
+	ContentMods::reloadAll();
+	CHECK_EQUAL(ContentMods::getAll()->get(0)->error, u""_s);
+	auto* pause = new PauseDisplay();
+	Array<ListEntry*> entries = pause->menus[0]->getEntries();
+	CHECK_EQUAL(entries[0]->toString(), u"World"_s);
+	CHECK_EQUAL(cast<SelectEntry>(entries[1])->getText(), u"minicraft.displays.pause.save"_s);
+	CHECK_EQUAL(cast<SelectEntry>(entries[2])->getText(), u"minicraft.displays.achievements"_s);
+	CHECK_EQUAL(cast<SelectEntry>(entries[4])->getText(), u"minicraft.displays.pause.return"_s); // Not named
+	open(pause);
+	Renderer::render();
+	press({"cursor-down", "cursor-down"});
+	Game::setDisplay(nullptr);
+	for (const char* broken : {"[]", R"({"other": []})", R"({"pause": [{"entries": [1]}]})", R"({"pause": 5})"}) {
+		write(modsFolder() / "test/menus.json", broken);
+		ContentMods::reloadAll();
+		CHECK(ContentMods::getAll()->get(0)->error.startsWith(u"menus.json"_s));
+	}
+}
+
+TEST(interfaces_change_without_opening_the_world_again) {
+	start("function inventory(ui) ui:text('x') end");
+	Level* level = Game::levels[Game::currentLevel];
+	open(new PlayerInvDisplay(Game::player));
+	CHECK(instanceOf<ModScreen>(Game::getDisplay()));
+	ContentMods::setEnabled(ContentMods::getAll()->get(0), false);
+	CHECK(ModReload::run() == ModReload::Result::Applied);
+	CHECK(!ContentMods::hasChanges());
+	Updater::tick();
+	Updater::tick();
+	CHECK(instanceOf<PlayerInvDisplay>(Game::getDisplay())); // The screen of the game takes over.
+	Game::setDisplay(nullptr);
+	ContentMods::setEnabled(ContentMods::getAll()->get(0), true);
+	CHECK(ModReload::run() == ModReload::Result::Applied);
+	open(new PlayerInvDisplay(Game::player));
+	CHECK(instanceOf<ModScreen>(Game::getDisplay()));
+	CHECK(Game::levels[Game::currentLevel] == level);
+	Game::setDisplay(nullptr);
+}
 
 TEST(mod_screens_replace_those_of_the_game) {
 	start("function inventory(ui, player) ui:window('Bag', 8, 4, 272, 160) ui:text(player.name) end");

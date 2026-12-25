@@ -38,6 +38,7 @@ public:
 	void render(Screen* screen) override;
 	Array<TouchAction*> getTouchActions() override;
 	String tap(int x, int y) override;
+	bool usesMouse() override { return true; }
 	void scroll(int rows) override;
 	int getTouchRowHeight() override { return ModUi::CELL; }
 	bool isTyping() override { return memory->isTyping; }

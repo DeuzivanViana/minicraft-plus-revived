@@ -141,6 +141,11 @@ void ModScripts::start() {
 	environment->startTick();
 }
 
+void ModScripts::remove() {
+	if (all != nullptr) all->removeElement(this);
+	discard();
+}
+
 void ModScripts::discard() {
 	stopped = true;
 	delete environment;

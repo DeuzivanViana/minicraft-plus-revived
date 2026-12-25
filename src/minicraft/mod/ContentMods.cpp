@@ -10,6 +10,8 @@
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/ContentMod.h"
 #include "minicraft/mod/script/ModScripts.h"
+#include "minicraft/mod/ui/ModInterface.h"
+#include "minicraft/mod/ui/ModUi.h"
 #include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/util/Logging.h"
 #include "platform/Resources.h"
@@ -79,6 +81,39 @@ void ContentMods::loadAll() {
 			mod->load();
 		}
 	}
+	ModInterface::updateKeys();
+}
+
+bool ContentMods::applyInterfaces() {
+	bool possible = hasChanges() && !changed;
+	for (ContentMod* mod : *getAll()) {
+		possible &= mod->enabled == mod->wasEnabled || !mod->hasWorldContent();
+	}
+	if (!possible) {
+		return false;
+	}
+	for (int i = 0; i < mods->size(); i++) {
+		ContentMod* mod = mods->get(i);
+		if (mod->enabled == mod->wasEnabled) {
+			continue;
+		}
+		if (mod->isLoaded()) {
+			mod->unload();
+		}
+		ContentMod* next = new ContentMod(mod->file); // Its files can have changed.
+		next->enabled = next->wasEnabled = mod->enabled;
+		for (ContentMod* other : *mods) {
+			if (other != mod && other->id.equals(next->id) && next->error.isEmpty()) {
+				next->error = u"Another mod has the same id: "_s + next->id;
+			}
+		}
+		mods->set(i, next);
+		if (next->enabled && next->error.isEmpty() && !next->hasWorldContent()) {
+			next->load();
+		}
+	}
+	ModInterface::updateKeys();
+	return true;
 }
 
 void ContentMods::reloadAll() {
@@ -94,6 +129,7 @@ void ContentMods::reloadAll() {
 	Tiles::removeMods();
 	Localization::removeNames();
 	Renderer::spriteLinker->removeMods();
+	ModUi::forgetIcons();
 	loadAll();
 	SpriteAnimation::refreshAnimations();
 	Renderer::spriteLinker->updateLinkedSheets();

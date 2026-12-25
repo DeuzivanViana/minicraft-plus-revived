@@ -72,6 +72,8 @@ public:
 	bool has(String name, const char* function);
 	/** The mod is now part of the game. */
 	void start();
+	/** The mod is turned off while the game goes on. */
+	void remove();
 	/** The mod is not used, because something else in it is wrong. */
 	void discard();
 

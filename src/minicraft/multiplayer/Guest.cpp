@@ -13,7 +13,9 @@
 #include "minicraft/gfx/Screen.h"
 #include "minicraft/level/ChunkGenerator.h"
 #include "minicraft/level/Level.h"
+#include "minicraft/mod/ui/ModInterface.h"
 #include "minicraft/mod/ui/ModScreen.h"
+#include "minicraft/mod/ui/PlayerInterface.h"
 #include "minicraft/multiplayer/Actions.h"
 #include "minicraft/multiplayer/FrameCodec.h"
 #include "minicraft/multiplayer/Host.h"
@@ -85,6 +87,7 @@ Guest::Guest(std::unique_ptr<SecureConnection> connection, int place) : network(
 	network->connection = std::move(connection);
 	displayQuery = new ArrayDeque<Display*>();
 	notifications = new ArrayList<String>();
+	interface = new PlayerInterface();
 }
 
 void Guest::exchange() {
@@ -106,6 +109,7 @@ void Guest::exchange() {
 	std::swap(Renderer::signDisplayMenu, signDisplayMenu);
 	std::swap(Renderer::potionRenderOffset, potionRenderOffset);
 	std::swap(Player::extraHealth, extraHealth);
+	std::swap(PlayerInterface::current, interface);
 }
 
 bool Guest::isConnected() { return network != nullptr && !network->connection->isClosed(); }
@@ -229,6 +233,7 @@ void Guest::tick() {
 	Updater::updateDisplays();
 	if (Updater::updateNoteTick) Updater::notetick++;
 	Game::input->tick();
+	ModInterface::tick();
 	if (Game::currentDisplay != nullptr) {
 		Game::player->tick();
 		Game::currentDisplay->tick(Game::input);

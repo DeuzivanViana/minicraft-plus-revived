@@ -17,6 +17,11 @@ public:
 	/** Forgets all mods and loads those that are on, as their files are now. No world may be open. */
 	static void reloadAll();
 	/** All mods that were found, also those that are off or have an error. */
+	/**
+	 * Turns mods on and off without touching the world, if all changes are in mods that add nothing to worlds.
+	 * Returns false if that is not possible, and then does nothing.
+	 */
+	static bool applyInterfaces();
 	static ArrayList<ContentMod*>* getAll();
 	/** Gives the textures of the mods to the game again, after the resource packs replaced all textures. */
 	static void applyTextures();

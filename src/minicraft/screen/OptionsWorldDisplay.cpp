@@ -6,6 +6,7 @@
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Settings.h"
 #include "minicraft/gfx/Color.h"
+#include "minicraft/mod/ui/MenuLayout.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/screen/ControlsDisplay.h"
 #include "minicraft/screen/Display.h"
@@ -66,6 +67,7 @@ OptionsWorldDisplay::OptionsWorldDisplay() : Display(true) {
 	}
 
 	TouchControls::addSettings(entries);
+	entries = MenuLayout::arrange(u"options"_s, entries);
 
 	menus =
 		Array<Menu*> {(new Menu::Builder(false, 6, RelPos::LEFT, entries))->setTitle(u"minicraft.displays.options_world"_s)->createMenu()};

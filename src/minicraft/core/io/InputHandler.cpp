@@ -144,6 +144,32 @@ void InputHandler::initButtonMap() {
 void InputHandler::resetKeyBindings() {
 	keymap->clear();
 	initKeyMap();
+	unusedKeys->clear();
+	for (auto* key : *modKeys->entrySet()) {
+		keymap->put(key->getKey(), key->getValue());
+	}
+}
+
+void InputHandler::setModKeys(HashMap<String, String>* keys) {
+	for (auto* key : *modKeys->entrySet()) {
+		if (!keymap->get(key->getKey()).equals(key->getValue())) {
+			unusedKeys->put(key->getKey(), keymap->get(key->getKey()));
+		}
+		keymap->remove(key->getKey());
+	}
+	modKeys = keys;
+	for (auto* key : *modKeys->entrySet()) {
+		keymap->put(key->getKey(), unusedKeys->getOrDefault(key->getKey(), key->getValue()));
+		unusedKeys->remove(key->getKey());
+	}
+}
+
+Array<String> InputHandler::getSavedKeys() {
+	auto* saved = new ArrayList<String>(Arrays::asList<String>(getKeyPrefs()));
+	for (auto* key : *unusedKeys->entrySet()) {
+		saved->add(key->getKey() + u";"_s + key->getValue());
+	}
+	return saved->toArray(newArray<String>(0));
 }
 
 void InputHandler::tick() {
@@ -222,6 +248,8 @@ void InputHandler::setKey(String keymapKey, String keyboardKey) {
 	if (keymapKey != nullptr && keymap->containsKey(keymapKey)) {
 		// The keyboardKey can be null, I suppose, if you want to disable a key...
 		keymap->put(keymapKey, keyboardKey);
+	} else if (keymapKey != nullptr && keymapKey.contains(u"/"_s)) { // Of a mod
+		unusedKeys->put(keymapKey, keyboardKey);
 	}
 }
 

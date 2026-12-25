@@ -292,6 +292,12 @@ void TouchControls::touch(int64_t id, TouchPhase phase, float x, float y) {
 	if (phase == TouchPhase::Up) finger.lifted = true; // Removed after the next tick, so that a short touch is not lost
 }
 
+void TouchControls::mousePressed(float x, float y) {
+	Display* display = Game::getDisplay();
+	if (display == nullptr || !display->usesMouse()) return;
+	if (String action = display->tap(toDisplayX(x), toDisplayY(y)); action != nullptr) addActions(pulses, action);
+}
+
 void TouchControls::tick() {
 	Object* target = getTarget();
 	if (target != lastTarget) {
