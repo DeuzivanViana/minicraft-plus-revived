@@ -21,33 +21,55 @@ local function details(ui, item)
 	end
 end
 
-local function status(ui, player)
-	ui:separator()
-	local worn = player.armorItem
-	if worn then
-		ui:text(worn.title, {icon = worn.name, value = `{math.floor(player.armor * 100 / player.maxArmor)}%`})
+-- Moves what was dragged. Everything is checked again by the game, because the items can change at any time.
+local function move(ui, player, items, drop)
+	local index, place = drop.index, drop.toIndex or 0
+	if drop.from == "bag" then
+		if drop.to == "bag" then
+			player:swap(index, math.min(place, #items))
+		elseif drop.to == "hand" then
+			player:hold(index)
+		elseif drop.to == "armor" then
+			if not player:wear(index) then
+				return
+			end
+		elseif drop.to == "all" then
+			player:delete(index, not drop.one)
+		else
+			player:drop(index, not drop.one)
+		end
+	elseif drop.from == "hand" then
+		if drop.to == nil then
+			player:drop("held")
+		elseif items[place] then
+			player:hold(place)
+		else
+			player:putAway()
+		end
+	elseif drop.from == "armor" and drop.to then
+		if not (items[place] and player:wear(place)) then
+			player:takeOff()
+		end
+	elseif drop.from == "all" and drop.to == "bag" then
+		return -- The caller knows its name.
 	else
-		ui:text("No armor", {color = style.muted})
+		return
 	end
-	local effects = player.effects
-	if #effects == 0 then
-		ui:text("No effects", {color = style.muted})
-	end
-	for i = 1, math.min(#effects, 2) do
-		local effect = effects[i]
-		ui:text(effect.title, {color = effect.color, value = string.format("%d:%02d", effect.seconds // 60, effect.seconds % 60)})
-	end
+	ui:sound("craft")
 end
 
-local function survival(ui, player)
-	local items = player:items()
-	ui:columns(162, 86)
-	local index = ui:grid("bag", style.cells(items, player.slots), 9, 3)
+-- What is in the hand and what is worn, both ready for dragging
+local function worn(ui, player)
+	local held, armor = player.held, player.armorItem
+	ui:slot("hand", if held then {icon = held.name, count = held.count, bar = held.durability} else nil, if held then held.title else "Hand")
 	ui:nextColumn()
-	details(ui, items[index])
-	ui:endColumns()
-	status(ui, player)
+	local left = player.armor / player.maxArmor
+	ui:slot("armor", if armor then {icon = armor.name, bar = left} else nil, if armor then `{math.floor(left * 100)}%` else "Armor")
+end
 
+local function actions(ui, player, items, index)
+	local item = items[index]
+	local wears = item and item.kind == "armor"
 	if ui:key("select", "Hold") and ui:activated("bag") and player:hold(index) then
 		ui:sound("craft")
 		ui:close()
@@ -58,6 +80,52 @@ local function survival(ui, player)
 		player:drop(index)
 	elseif ui:pressed("drop-stack") then
 		player:drop(index, true)
+	end
+	if wears and ui:key("pickup", "Wear") then
+		player:wear(index)
+	end
+	local clicked = ui:tapped("bag", "right")
+	if clicked and items[clicked] then
+		if items[clicked].kind == "armor" then
+			player:wear(clicked)
+		else
+			player:hold(clicked)
+		end
+	end
+	if ui:activated("hand") then
+		player:putAway()
+	elseif ui:activated("armor") then
+		player:takeOff()
+	end
+end
+
+local function survival(ui, player)
+	local items = player:items()
+	ui:columns(162, 86)
+	local index = ui:grid("bag", style.cells(items, player.slots, 6), 9, 3, {drag = true})
+	ui:nextColumn()
+	details(ui, items[index])
+	ui:endColumns()
+	ui:separator()
+
+	ui:columns(94, 70, 76)
+	worn(ui, player)
+	ui:nextColumn()
+	ui:space(2)
+	if ui:button("sort", "Sort") then
+		player:sort("kind")
+	end
+	ui:endColumns()
+	for i = 1, math.min(#player.effects, 2) do
+		local effect = player.effects[i]
+		ui:text(effect.title, {color = effect.color, value = string.format("%d:%02d", effect.seconds // 60, effect.seconds % 60)})
+	end
+
+	local drop = ui:dropped()
+	if drop then
+		move(ui, player, items, drop)
+	else
+		actions(ui, player, items, index)
 	end
 end
 
@@ -79,9 +147,9 @@ local function creative(ui, player)
 	local items = player:items()
 	local found = find(ui, ui:recall("search") or "")
 	ui:columns(108, 144)
-	local index = ui:grid("bag", style.cells(items, player.slots), 6, 4)
+	local index = ui:grid("bag", style.cells(items, player.slots, 6), 6, 4, {drag = true})
 	ui:nextColumn()
-	local wanted = ui:grid("all", found, 7, 4)
+	local wanted = ui:grid("all", found, 7, 4, {drag = true})
 	ui:endColumns()
 
 	local inBag = ui:focused("bag")
@@ -94,14 +162,18 @@ local function creative(ui, player)
 		ui:focus("search")
 	end
 
-	if inBag then
-		if ui:key("select", "Hold") and ui:activated("bag") and player:hold(index) then
-			ui:close()
+	local drop = ui:dropped()
+	if drop then
+		if drop.from == "all" and drop.to == "bag" then
+			player:take(found[drop.index], not drop.one)
 		end
-		if ui:key("drop-one", "Drop", "drop-stack") then
-			player:drop(index)
-		elseif ui:pressed("drop-stack") then
-			player:drop(index, true)
+		move(ui, player, items, drop)
+	elseif ui:tapped("all", "right") then
+		player:take(found[ui:tapped("all", "right")], true)
+	end
+	if inBag then
+		if not drop then
+			actions(ui, player, items, index)
 		end
 		if ui:key("D", "Delete") then
 			player:delete(index, true)

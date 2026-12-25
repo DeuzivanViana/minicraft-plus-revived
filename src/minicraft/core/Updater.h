@@ -42,6 +42,7 @@ private:
 
 public:
 	static int asTick;       // The time interval between autosaves.
+	static int unsavedTicks; // How long the world went on since it was saved.
 	static bool saving;      // If the game is performing a save.
 	static int savecooldown; // Prevents saving many times too fast, I think.
 	static int screenshot;   // Counter for screenshot queries.

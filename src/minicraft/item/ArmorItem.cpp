@@ -33,14 +33,48 @@ ArmorItem::ArmorItem(String name, SpriteLinker::LinkedSprite* sprite, int count,
 }
 
 bool ArmorItem::interactOn(Tile* tile, Level* level, int xt, int yt, Player* player, Direction* attackDir) {
-	bool success = false;
-	if (player->curArmor == nullptr && player->payStamina(staminaCost)) {
-		player->curArmor = this;                         // Set the current armor being worn to this.
-		player->armor = toInt(armor * Player::maxArmor); // Armor is how many hits are left
-		success = true;
-	}
+	return StackableItem::interactOn(putOn(player));
+}
 
-	return StackableItem::interactOn(success);
+bool ArmorItem::putOn(Player* player, bool isFree) {
+	if (player->curArmor != nullptr || !(isFree || player->payStamina(staminaCost))) {
+		return false;
+	}
+	player->curArmor = this; // Set the current armor being worn to this.
+	player->armor = isWorn() ? left : toInt(armor * Player::maxArmor); // Armor is how many hits are left
+	return true;
+}
+
+ArmorItem* ArmorItem::takeOff(Player* player) {
+	if (player->curArmor == nullptr) {
+		return nullptr;
+	}
+	ArmorItem* item = player->curArmor->copy();
+	item->count = 1;
+	item->left = player->armor < toInt(item->armor * Player::maxArmor) ? Math::max(player->armor, 1) : -1;
+	player->curArmor = nullptr;
+	player->armor = 0;
+	return item;
+}
+
+double ArmorItem::getLeft() {
+	return isWorn() ? Math::min(1.0, left / Math::max(1.0, static_cast<double>(armor * Player::maxArmor))) : 1;
+}
+
+bool ArmorItem::stacksWith(Item* other) {
+	return !isWorn() && StackableItem::stacksWith(other) && !cast<ArmorItem>(other)->isWorn();
+}
+
+String ArmorItem::getData() {
+	return isWorn() ? StackableItem::getData() + u"~"_s + left : StackableItem::getData();
+}
+
+void ArmorItem::readWear(String text) {
+	try {
+		left = Math::max(1, Math::min(Integer::parseInt(text), toInt(armor * Player::maxArmor)));
+		count = 1;
+	} catch (NumberFormatException*) { // A damaged save has a new one.
+	}
 }
 
 bool ArmorItem::interactsWithWorld() {
@@ -48,7 +82,9 @@ bool ArmorItem::interactsWithWorld() {
 }
 
 ArmorItem* ArmorItem::copy() {
-	return new ArmorItem(getName(), sprite, count, armor, level);
+	auto* copy = new ArmorItem(getName(), sprite, count, armor, level);
+	copy->left = left;
+	return copy;
 }
 
 } // namespace minicraft

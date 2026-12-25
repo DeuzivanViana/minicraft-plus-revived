@@ -124,6 +124,7 @@ void SaveWriter::poll() {
 	}
 	for (SaveBatch* batch : *ended) {
 		if (batch->failed) {
+			Updater::unsavedTicks += batch->unsavedTicks;
 			for (ChunkManager::Chunk* chunk : *batch->chunks) {
 				chunk->changed = true;
 			}

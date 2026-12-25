@@ -6,6 +6,7 @@
 namespace minicraft {
 
 class Display;
+class TouchArrangement;
 
 /** Decides which mod shows what. If several mods want to show the same, the first one in the order of the Mods screen does. */
 class ModInterface {
@@ -22,6 +23,9 @@ public:
 	/** What a mod does not show because one before it does: a text like "First: chest, hud", or an empty one. */
 	static String describeConflicts(ContentMod* mod);
 
+	/** Where a mod wants the buttons of a touch screen, or null. */
+	static TouchArrangement* getTouchArrangement();
+
 	/** Gives the keys of the mods to the input, after the list of mods changed. */
 	static void updateKeys();
 	/** The keys of all mods, in a fixed order. */
@@ -30,6 +34,8 @@ public:
 	static int getKeysVersion();
 	/** Lets mods act on their keys and describe the status display of the current player. Has to be called after the tick of the input. */
 	static void tick();
+	/** Taps what a mod shows in the status display of the current player, at a place of a display. Returns false if nothing is there. */
+	static bool tapHud(int x, int y);
 };
 
 } // namespace minicraft

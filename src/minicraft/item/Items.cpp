@@ -161,6 +161,11 @@ Item* Items::get(String name, bool allowNull) {
 	//System.out.println("fetching name: \"" + name + "\"");
 	int data = 1;
 	bool hadUnderscore = false;
+	String wear = nullptr; // Only armor that was taken off has it.
+	if (name.contains(u"~"_s)) {
+		wear = name.substring(name.indexOf(u"~"_s) + 1);
+		name = name.substring(0, name.indexOf(u"~"_s));
+	}
 	if (name.contains(u"_"_s)) {
 		hadUnderscore = true;
 		try {
@@ -200,6 +205,9 @@ Item* Items::get(String name, bool allowNull) {
 		i = i->copy();
 		if (instanceOf<StackableItem>(i)) {
 			cast<StackableItem>(i)->count = data;
+		}
+		if (wear != nullptr && instanceOf<ArmorItem>(i)) {
+			cast<ArmorItem>(i)->readWear(wear);
 		}
 		if (instanceOf<ToolItem>(i) && hadUnderscore) {
 			cast<ToolItem>(i)->dur = data;

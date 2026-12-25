@@ -682,8 +682,8 @@ ItemEntity* Level::dropItem(int x, int y, Item* i) {
 void Level::renderBackground(Screen* screen, int xScroll, int yScroll) {
 	int xo = xScroll >> 4; // Latches to the nearest tile coordinate
 	int yo = yScroll >> 4;
-	int w = (Screen::w) >> 4; // There used to be a "+15" as in below method
-	int h = (Screen::h) >> 4;
+	int w = (Screen::w + 15) >> 4; // Phones can show a part of a tile more than whole ones.
+	int h = (Screen::h + 15) >> 4;
 	screen->setOffset(xScroll, yScroll);
 	for (int y = yo; y <= h + yo; y++) {
 		for (int x = xo; x <= w + xo; x++) {

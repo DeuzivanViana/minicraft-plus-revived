@@ -12,6 +12,8 @@ public:
 
 	ModUi* hud = nullptr; // What a mod adds to the status display, or null
 	UiMemory* hudMemory = new UiMemory();
+	bool hudTapped = false;
+	int hudTapX = 0, hudTapY = 0;
 	int hudWidth = 288; // Of the last picture
 
 	ArrayList<ChatMessage*>* messages = new ArrayList<ChatMessage*>();

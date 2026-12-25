@@ -9,6 +9,7 @@
 #include "minicraft/core/io/Settings.h"
 #include "minicraft/entity/furniture/Chest.h"
 #include "minicraft/entity/mob/Player.h"
+#include "minicraft/item/ArmorItem.h"
 #include "minicraft/item/Inventory.h"
 #include "minicraft/item/Items.h"
 #include "minicraft/item/Recipe.h"
@@ -313,4 +314,68 @@ TEST(interface_mod_with_all_items_is_short) {
 	const double each = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - begin).count() / 100;
 	checkScreen();
 	CHECK(each < 8); // Half of a tick at 60 per second
+}
+
+TEST(interface_mod_drags_items) {
+	start();
+	give("Wood", 5);
+	give("Iron Armor");
+	give("Torch", 2);
+	openInventory();
+	using platform::TouchPhase;
+	auto drag = [](int fromX, int fromY, int toX, int toY, bool isMouse = true) {
+		Game::getDisplay()->pointer({TouchPhase::Down, fromX, fromY, isMouse});
+		Updater::tick();
+		Game::getDisplay()->pointer({TouchPhase::Move, toX, toY, isMouse});
+		Updater::tick();
+		Renderer::render();
+		Game::getDisplay()->pointer({TouchPhase::Up, toX, toY, isMouse});
+		Updater::tick(); // Moves it
+		Updater::tick(); // Shows it
+		checkScreen();
+	};
+	auto middleOf = [](const char* id, int index = -1) -> std::pair<int, int> {
+		for (UiMemory::Place* place : *memory()->places) {
+			if (place->id.equals(String::fromUtf8(id)) && place->index == index) return {place->x + 8, place->y + 8};
+		}
+		CHECK(false);
+		return {};
+	};
+	auto move = [&](std::pair<int, int> from, std::pair<int, int> to, bool isMouse = true) { drag(from.first, from.second, to.first, to.second, isMouse); };
+	Inventory* bag = Game::player->getInventory();
+	move(middleOf("bag", 0), middleOf("bag", 2));
+	CHECK_EQUAL(bag->get(0)->getName(), u"Torch"_s);
+	move(middleOf("bag", 1), middleOf("armor"), false); // With a finger
+	CHECK_EQUAL(Game::player->curArmor->getName(), u"Iron Armor"_s);
+	CHECK_EQUAL(bag->invSize(), 2);
+	Game::player->armor = 30;
+	move(middleOf("armor"), middleOf("bag", 5));
+	CHECK(Game::player->curArmor == nullptr);
+	CHECK_EQUAL(bag->get(2)->getData(), u"Iron Armor_1~30"_s);
+	move(middleOf("bag", 1), middleOf("hand"));
+	CHECK_EQUAL(Game::player->activeItem->getName(), u"Wood"_s);
+	move(middleOf("hand"), middleOf("bag", 0)); // They change places.
+	CHECK_EQUAL(Game::player->activeItem->getName(), u"Torch"_s);
+	CHECK_EQUAL(count("Wood"), 5);
+	move(middleOf("bag", 0), {100, 185}); // To the ground
+	CHECK_EQUAL(count("Wood"), 0);
+	press({"exit"});
+
+	auto* chest = new Chest();
+	Game::levels[Game::currentLevel]->add(chest, Game::player->x, Game::player->y);
+	give("Wood", 5);
+	open(new ContainerDisplay(Game::player, chest));
+	move(middleOf("mine", 1), middleOf("stored", 4));
+	CHECK_EQUAL(count("Wood", chest->getInventory()), 5);
+	move(middleOf("stored", 0), middleOf("mine", 8));
+	CHECK_EQUAL(count("Wood"), 5);
+	press({"exit"});
+
+	setMode("creative");
+	openInventory();
+	move(middleOf("all", 0), middleOf("bag", 9));
+	CHECK_EQUAL(bag->invSize(), 3);
+	move(middleOf("bag", 0), middleOf("all", 3)); // Deletes it
+	CHECK_EQUAL(bag->invSize(), 2);
+	press({"exit"});
 }

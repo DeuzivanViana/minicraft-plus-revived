@@ -19,6 +19,7 @@ public:
 	int color = -1, valueColor = -1;
 	double bar = -1;    // From 0 to 1, or less than 0 for none
 	bool dim = false;
+	bool mark = false; // With a line at the top
 };
 
 /** What the player did since the last tick. */
@@ -29,6 +30,14 @@ struct UiInput {
 	bool confirm = false;
 	bool tapped = false;
 	int tapX = 0, tapY = 0;
+	bool isSecondTap = false; // With the right button of a mouse
+	bool hovers = false;      // A mouse moved to a new place.
+	int pointerX = 0, pointerY = 0;
+	String dragPart = nullptr; // From where something is dragged, or null
+	int dragIndex = -1;
+	bool dropped = false, dragsOne = false;
+	bool isFinger = false; // It drags, so it covers what is below it.
+	bool isHud = false;    // Nothing has the focus.
 	String typed = u""_s; // With \b for each deleted character
 	bool isTouch = false; // The hints of keys name what they do, but no keys.
 };
@@ -42,6 +51,14 @@ public:
 		int index = -1; // Of a cell, or -1 for the whole part
 		int x = 0, y = 0, width = 0, height = 0;
 		bool focusable = false, isTabs = false, isField = false;
+		bool canDrag = false, canDrop = false, scrolls = false;
+		bool hovers = false; // A mouse selects it without a click.
+		bool contains(int px, int py) { return px >= x && py >= y && px < x + width && py < y + height; }
+	};
+	class Window : public Object {
+	public:
+		int x, y, width, height;
+		Window(int x, int y, int width, int height) : x(x), y(y), width(width), height(height) {}
 	};
 
 	HashMap<String, Integer>* numbers = new HashMap<String, Integer>();
@@ -53,10 +70,16 @@ public:
 	int ticks = 0; // That it was described
 	bool isTyping = false;
 	int typingBottom = 0;
+	Window* window = nullptr;  // What is outside of it is the world, or null if there is none
+	String draggedIcon = nullptr; // To notice when another item is at the place
 
 	int getNumber(String id, int fallback);
 	/** Whether this part, that is new in this tick, has the focus. */
 	bool has(String id) { return focus != nullptr && focus.equals(id); }
+	/** What is at a place, or null. What is on top was added last. */
+	Place* findPlace(int x, int y);
+	/** Gives the focus to the part at a place, if it can have it. */
+	void focusAt(int x, int y);
 };
 
 /**
@@ -77,6 +100,13 @@ public:
 		int start = 0; // How many of the first characters have `startColor`
 		bool wrap = false, center = false, shadow = false;
 		int maxLines = 20;
+	};
+
+	/** Where something was dragged from and to. */
+	struct Drop {
+		String from = nullptr, to = nullptr; // `to` is null if it was dropped outside of the window.
+		int index = -1, toIndex = -1;
+		bool one = false; // Only one of a stack
 	};
 
 private:
@@ -105,7 +135,10 @@ private:
 	String tappedId = nullptr;
 	int tappedIndex = -1;
 	bool tappedAgain = false; // What was tapped was already selected.
+	bool secondTap = false;
 	String activated = nullptr;
+	UiCell* dragged = nullptr;
+	UiMemory::Window* newWindow = nullptr;
 
 	void add(Element* element);
 	void addFill(int x, int y, int width, int height, int color, double opacity = 1);
@@ -117,6 +150,8 @@ private:
 	static String fit(String text, int width);
 	/** Shows a cell of a grid or one with only an icon. */
 	void addCell(UiCell* cell, int x, int y, bool selected);
+	/** Makes the last place one from and to which items can be dragged, and shows it. */
+	void addDrag(UiCell* cell, int x, int y);
 	int select(String id, int count, int columnsOfGrid, int visibleRows, int& top);
 
 public:
@@ -144,7 +179,9 @@ public:
 
 	// What the player uses. Indexes start at 0, and are -1 if there is nothing to select.
 	int tabs(String id, Array<UiCell*> names, int first);
-	int grid(String id, Array<UiCell*> cells, int perRow, int rows);
+	int grid(String id, Array<UiCell*> cells, int perRow, int rows, bool canDrag = false);
+	/** One cell with a text next to it. */
+	void slot(String id, UiCell* cell, String label);
 	int list(String id, Array<UiCell*> cells, int rows);
 	bool button(String id, String label, String icon);
 	bool toggle(String id, String label, bool first);
@@ -154,6 +191,10 @@ public:
 
 	/** Whether the player confirmed the selected entry of a part in this tick. */
 	bool isActivated(String id) { return activated != nullptr && activated.equals(id); }
+	/** The cell of a part that was tapped or clicked in this tick, 0 for a part without cells, or -1. */
+	int getTapped(String id, bool withSecondButton);
+	/** What was dragged and let go in this tick. Returns false if there was nothing, or if it changed on the way. */
+	bool getDrop(Drop& drop);
 	/** Something that a script keeps until the screen closes. It is a number or a text, or null. */
 	void remember(String name, Object* value);
 	Object* recall(String name);

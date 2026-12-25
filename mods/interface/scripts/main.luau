@@ -70,13 +70,34 @@ function chat(ui, player, text)
 end
 
 function key(ui, player, name)
+	local slot = tonumber(string.match(name, "^slot%-(%d)$"))
+	if slot then
+		player:hold(slot)
+		return
+	end
 	ui:open("chat", if name == "command" then "/" else "")
+end
+
+-- The first items of the inventory. A key, a click or a finger takes one in the hand, and what was there takes its place.
+local QUICK = 6
+local function quickBar(ui, player)
+	local items, first = player:items(), {}
+	for i = 1, math.min(QUICK, #items) do
+		first[i] = items[i]
+	end
+	ui:at((ui.width - QUICK * 18) // 2 + 1, ui.height - 35, QUICK * 18, 18)
+	ui:grid("quick", style.cells(first, QUICK), QUICK, 1)
+	local tapped = ui:tapped("quick")
+	if tapped then
+		player:hold(tapped)
+	end
 end
 
 function hud(ui, player)
 	ui:hide("notifications")
 	if not ui.covered then
 		chatParts.recent(ui, player)
+		quickBar(ui, player)
 	end
 	local held = player.held
 	if held and held.durability then

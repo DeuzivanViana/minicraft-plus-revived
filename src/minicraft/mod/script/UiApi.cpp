@@ -97,31 +97,34 @@ static const Value& options(const Arguments& arguments, size_t index) {
 	return value;
 }
 
+static UiCell* readCell(const Value& value, bool textIsIcon) {
+	auto* cell = new UiCell();
+	if (value.kind == Value::Kind::Table) {
+		cell->icon = iconOf(value);
+		cell->text = line(value, "text");
+		cell->value = line(value, "value");
+		cell->count = static_cast<int>(field(value, "count", 1, 0, 1e6));
+		cell->color = color(value, "color");
+		cell->valueColor = color(value, "valueColor");
+		cell->bar = field(value, "bar", -1, 0, 1);
+		cell->dim = flag(value, "dim");
+		cell->mark = flag(value, "mark");
+	} else if (value.isNil() || (value.kind == Value::Kind::List && value.list.empty())) {
+		return cell; // An empty place
+	} else if (textIsIcon) {
+		cell->icon = readLine(value, "icon");
+	} else {
+		cell->text = readLine(value, "text");
+	}
+	return cell;
+}
+
 /** Reads what a list, a grid or tabs show. A text alone is a text there, but an item in a grid. */
 static Array<UiCell*> readCells(const Arguments& arguments, size_t index, bool textIsIcon) {
 	const Value& list = arguments.get(index);
 	if (list.kind != Value::Kind::List) throw Error("argument " + std::to_string(index) + " has to be a list, 1 to n, which is not too large");
 	Array<UiCell*> cells(static_cast<int>(list.list.size()));
-	for (int i = 0; i < cells.length; i++) {
-		const Value& value = list.list[static_cast<size_t>(i)];
-		auto* cell = cells[i] = new UiCell();
-		if (value.kind == Value::Kind::Table) {
-			cell->icon = iconOf(value);
-			cell->text = line(value, "text");
-			cell->value = line(value, "value");
-			cell->count = static_cast<int>(field(value, "count", 1, 0, 1e6));
-			cell->color = color(value, "color");
-			cell->valueColor = color(value, "valueColor");
-			cell->bar = field(value, "bar", -1, 0, 1);
-			cell->dim = flag(value, "dim");
-		} else if (value.kind == Value::Kind::List && value.list.empty()) {
-			continue; // An empty place
-		} else if (textIsIcon) {
-			cell->icon = readLine(value, "icon");
-		} else {
-			cell->text = readLine(value, "text");
-		}
-	}
+	for (int i = 0; i < cells.length; i++) cells[i] = readCell(list.list[static_cast<size_t>(i)], textIsIcon);
 	return cells;
 }
 
@@ -247,7 +250,22 @@ void ModScripts::addUiType() {
 		return toIndex(ui->tabs(readId(arguments), readCells(arguments, 2, false), arguments.integer(3, 1, ModUi::MAX_CELLS, 1) - 1));
 	});
 	add("grid", [](ModUi* ui, const Arguments& arguments) -> Value {
-		return toIndex(ui->grid(readId(arguments), readCells(arguments, 2, true), arguments.integer(3, 1, 100, 9), arguments.integer(4, 0, 100, 0)));
+		return toIndex(ui->grid(readId(arguments), readCells(arguments, 2, true), arguments.integer(3, 1, 100, 9), arguments.integer(4, 0, 100, 0), flag(options(arguments, 5), "drag")));
+	});
+	add("slot", [](ModUi* ui, const Arguments& arguments) -> Value {
+		return ui->slot(readId(arguments), readCell(arguments.get(2), true), readLine(arguments.get(3), "label")), Value();
+	});
+	add("dropped", [](ModUi* ui, const Arguments&) -> Value {
+		ModUi::Drop drop;
+		if (!ui->getDrop(drop)) return {};
+		std::vector<std::pair<std::string, Value>> fields {{"from", drop.from.toUtf8()}, {"index", drop.index + 1}, {"one", drop.one}};
+		if (drop.to != nullptr) fields.emplace_back("to", drop.to.toUtf8());
+		if (drop.toIndex >= 0) fields.emplace_back("toIndex", drop.toIndex + 1);
+		return Value::tableOf(std::move(fields));
+	});
+	add("tapped", [](ModUi* ui, const Arguments& arguments) -> Value {
+		const Value& button = arguments.get(2);
+		return toIndex(ui->getTapped(readId(arguments), button.kind == Value::Kind::Text && button.text == "right"));
 	});
 	add("list", [](ModUi* ui, const Arguments& arguments) -> Value {
 		return toIndex(ui->list(readId(arguments), readCells(arguments, 2, false), arguments.integer(3, 0, 100, 0)));

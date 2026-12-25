@@ -493,3 +493,176 @@ function more(ui, player, text) ui:setText("out", text) if ui:pressed("select") 
 	Settings::set(u"quests"_s, box(false));
 	Game::setDisplay(nullptr);
 }
+
+using platform::TouchPhase;
+
+namespace {
+
+/** Moves a finger or the mouse to places, with a tick after each. */
+void drag(std::initializer_list<std::pair<int, int>> places, bool isMouse = true, bool isSecondButton = false, int ticksAtStart = 1) {
+	auto send = [&](TouchPhase phase, std::pair<int, int> place) { Game::getDisplay()->pointer({phase, place.first, place.second, isMouse, isSecondButton}); };
+	send(TouchPhase::Down, *places.begin());
+	for (int i = 0; i < ticksAtStart; i++) Updater::tick();
+	for (auto place : places) {
+		send(TouchPhase::Move, place);
+		Updater::tick();
+	}
+	send(TouchPhase::Up, *(places.end() - 1));
+	Updater::tick();
+}
+
+constexpr const char* DRAG_SCRIPT = R"(
+function inventory(ui, player)
+	ui:window("", 8, 4, 272, 160)
+	local cells = {}
+	for i, item in player:items() do cells[i] = {icon = item.name, count = item.count} end
+	for i = #cells + 1, 27 do cells[i] = {} end
+	local index = ui:grid("bag", cells, 9, 2, {drag = true})
+	ui:slot("hand", player.held and player.held.name, "Hand")
+	local drop = ui:dropped()
+	if drop then last = `{drop.from} {drop.index} {drop.to} {drop.toIndex} {drop.one}` end
+	if ui:tapped("bag", "right") then last = `right {ui:tapped("bag", "right")}` end
+	if ui:activated("bag") then last = `use {index}` end
+	ui:setText("out", `{index} {last}`)
+end)";
+
+/** The middle of a cell of the script above. */
+std::pair<int, int> cell(int index) { return {16 + 18 * (index % 9) + 8, 12 + 18 * (index / 9) + 8}; }
+
+} // namespace
+
+TEST(mouse_drags_items) {
+	start(DRAG_SCRIPT);
+	give("Wood", 5);
+	give("Torch", 2);
+	give("Rock Sword");
+	open(new PlayerInvDisplay(Game::player));
+	drag({cell(0), cell(1), cell(2)});
+	CHECK_EQUAL(out(), std::string("1 bag 1 bag 3 false"));
+	drag({cell(1), {24, 58}}); // Below the two rows is the slot.
+	CHECK_EQUAL(out(), std::string("2 bag 2 hand nil false"));
+	drag({cell(0), {100, 180}}, true, true); // Out of the window, with the right button
+	CHECK_EQUAL(out(), std::string("1 bag 1 nil nil true"));
+	drag({cell(2), {200, 100}}); // Nothing is there.
+	drag({cell(5), cell(1)});     // An empty place
+	drag({cell(1), cell(4), cell(1)}); // Back to where it was
+	CHECK(out().ends_with("bag 1 nil nil true"));
+	drag({cell(1), cell(1)}); // A click, after the mouse selected it
+	CHECK_EQUAL(out(), std::string("2 use 2"));
+	drag({cell(2), cell(2)}, true, true);
+	CHECK_EQUAL(out(), std::string("3 right 3"));
+	Game::getDisplay()->pointer({TouchPhase::Move, cell(0).first, cell(0).second, true});
+	Updater::tick();
+	CHECK_EQUAL(out(), std::string("1 right 3"));
+	Game::setDisplay(nullptr);
+}
+
+TEST(fingers_scroll_or_drag_items) {
+	start(DRAG_SCRIPT);
+	give("Wood", 5);
+	open(new PlayerInvDisplay(Game::player));
+	drag({cell(0), {cell(0).first, cell(0).second - 18}}, false); // The part has three rows and shows two.
+	CHECK_EQUAL(out(), std::string("10 nil"));
+	drag({cell(0), {cell(0).first, cell(0).second + 18}}, false);
+	drag({cell(0), cell(3)}, false, false, 20); // The finger rested before.
+	CHECK_EQUAL(out(), std::string("1 bag 1 bag 4 false"));
+	Game::setDisplay(nullptr);
+}
+
+TEST(items_that_change_are_not_dropped) {
+	start(DRAG_SCRIPT);
+	give("Wood", 5);
+	give("Torch", 2);
+	open(new PlayerInvDisplay(Game::player));
+	Game::getDisplay()->pointer({TouchPhase::Down, cell(0).first, cell(0).second, true});
+	Game::getDisplay()->pointer({TouchPhase::Move, cell(3).first, cell(3).second, true});
+	Updater::tick();
+	inventory()->remove(0); // Now the torch is there.
+	Updater::tick();
+	Game::getDisplay()->pointer({TouchPhase::Up, cell(3).first, cell(3).second, true});
+	Updater::tick();
+	CHECK_EQUAL(out(), std::string("1 nil"));
+	Game::setDisplay(nullptr);
+}
+
+TEST(mods_arrange_the_inventory_and_armor) {
+	start(R"(
+function inventory(ui, player)
+	ui:window("", 8, 4, 272, 160)
+	if ui:pressed("D") then player:swap(1, 3) end
+	if ui:pressed("F") then player:sort("name") end
+	if ui:pressed("G") then player:sort("kind") end
+	if ui:pressed("H") then result = player:wear(1) end
+	if ui:pressed("J") then result = player:takeOff() end
+	if ui:pressed("K") then player:hold(2) end
+	local names = {}
+	for i, item in player:items() do names[i] = item.name .. (if item.durability and item.kind == "armor" then "*" else "") end
+	ui:setText("out", `{table.concat(names, ",")} {result}`)
+	ui:text("x")
+end)");
+	give("Wood", 5);
+	give("Torch", 2);
+	give("Rock Sword");
+	open(new PlayerInvDisplay(Game::player));
+	press({"D"});
+	CHECK_EQUAL(out(), std::string("Rock Sword,Torch,Wood nil"));
+	press({"K", "D"}); // Two places are left.
+	CHECK_EQUAL(out(), std::string("Rock Sword,Wood nil"));
+	press({"K"}); // What was held takes the place of the other.
+	CHECK_EQUAL(out(), std::string("Rock Sword,Torch nil"));
+	press({"F"});
+	give("Wood", 1);
+	press({"G"});
+	CHECK_EQUAL(out(), std::string("Rock Sword,Wood,Torch nil"));
+
+	inventory()->clearInv();
+	give("Iron Armor", 2);
+	press({"H"});
+	CHECK_EQUAL(out(), std::string("Iron Armor true"));
+	CHECK_EQUAL(Game::player->armor, 50);
+	CHECK_EQUAL(Game::player->stamina, 1);
+	Game::player->armor = 20;
+	press({"J"});
+	CHECK_EQUAL(out(), std::string("Iron Armor,Iron Armor* true")); // The one with damage is not on the stack.
+	CHECK(Game::player->curArmor == nullptr);
+	String saved = inventory()->getItemData();
+	CHECK_EQUAL(saved, u"Iron Armor_1:Iron Armor_1~20"_s);
+	inventory()->updateInv(saved);
+	CHECK_EQUAL(inventory()->getItemData(), saved);
+	press({"D"});
+	inventory()->swap(0, 1);
+	Game::player->stamina = 10;
+	press({"H"});
+	CHECK_EQUAL(Game::player->armor, 20);
+	Game::player->stamina = 10;
+	press({"H"}); // The new one takes its place.
+	CHECK_EQUAL(Game::player->armor, 50);
+	CHECK_EQUAL(inventory()->getItemData(), u"Iron Armor_1~20"_s);
+	Game::player->stamina = 0;
+	press({"H"}); // Without stamina, all stays as it was.
+	CHECK_EQUAL(out(), std::string("Iron Armor* false"));
+	CHECK_EQUAL(Game::player->armor, 50);
+	inventory()->updateInv(u"Iron Armor_1~x:Iron Armor_3~999:Wood_2~4"_s); // Damaged
+	CHECK_EQUAL(inventory()->count(Items::get(u"Wood"_s)), 2);
+	Game::setDisplay(nullptr);
+}
+
+TEST(status_display_can_be_tapped) {
+	start(R"(
+function hud(ui, player)
+	ui:at(8, 100, 100, 20)
+	ui:grid("bar", {"Wood", "Torch"}, 6, 1)
+	local index = ui:tapped("bar")
+	if index then player:hold(index) end
+end)");
+	give("Wood", 5);
+	give("Torch", 2);
+	Updater::tick();
+	Updater::tick();
+	CHECK(!ModInterface::tapHud(200, 105));
+	CHECK(ModInterface::tapHud(8 + 20, 105));
+	Updater::tick();
+	CHECK_EQUAL(Game::player->activeItem->getName(), u"Torch"_s);
+	Updater::tick();
+	CHECK_EQUAL(inventory()->invSize(), 1); // Only once
+}

@@ -49,6 +49,7 @@ UiInput ModScreen::readInput(InputHandler* input) {
 	read.tapX = tapX;
 	read.tapY = tapY;
 	read.isTouch = input->getLastInputType() == 2;
+	uiPointer.tick(read);
 	waitingScroll = 0;
 	tapped = false;
 	return read;

@@ -121,6 +121,14 @@ struct Device {
 		writer.writeLong(uint64_t {1} << (actions::FIRST_MOD_KEY + index));
 		connection->send(writer.get());
 	}
+	void point(platform::TouchPhase phase, int x, int y) {
+		MessageWriter writer(MessageType::Pointer);
+		writer.writeByte(static_cast<int>(phase));
+		writer.writeByte(protocol::IS_MOUSE);
+		writer.writeShort(x);
+		writer.writeShort(y);
+		connection->send(writer.get());
+	}
 	void type(const String& text) {
 		MessageWriter writer(MessageType::Text);
 		writer.writeText(text, protocol::MAX_TEXT);
@@ -425,7 +433,7 @@ function kick(player, words) return `{world.kick(find(words[1]))}` end)";
 	auto say = [&](Device& device, const String& text) {
 		device.pressModKey(0);
 		tickUntil([&]() { return device.flags & protocol::TYPING; });
-		CHECK(device.flags & protocol::MOUSE);
+		CHECK(device.flags & protocol::POINTER);
 		device.type(text);
 		device.press(u"SELECT");
 		tickUntil([&]() { return device.flags == 0; });
@@ -472,7 +480,7 @@ TEST(guests_use_the_interface_mod) {
 	startWorld(u"guest interface"_s);
 	Device ana(1);
 	join(ana);
-	CHECK_EQUAL(ana.keys.size(), size_t(2));
+	CHECK_EQUAL(ana.keys.size(), size_t(8));
 	auto checkMod = [&]() { CHECK_EQUAL(ContentMods::getAll()->get(0)->error, u""_s); };
 	auto open = [&](const char16_t* key) {
 		ana.press(key);
@@ -496,6 +504,17 @@ TEST(guests_use_the_interface_mod) {
 	tickUntil([&]() { return ana.flags == 0; });
 	CHECK_EQUAL(guestPlayer()->activeItem->getName(), u"Torch"_s);
 	CHECK(Game::player->activeItem == nullptr);
+
+	open(u"MENU"); // Drags the torch back from the hand into the bag
+	tickTimes(3);
+	ana.point(platform::TouchPhase::Down, 24, 102);
+	ana.point(platform::TouchPhase::Move, 24, 60);
+	ana.point(platform::TouchPhase::Up, 24, 60);
+	tickUntil([&]() { return guestPlayer()->activeItem == nullptr; });
+	CHECK_EQUAL(guestPlayer()->getInventory()->count(Items::get(u"Torch"_s)), 1);
+	checkMod();
+	ana.press(u"EXIT");
+	tickUntil([&]() { return ana.flags == 0; });
 
 	auto say = [&](const String& text) {
 		ana.pressModKey(0);

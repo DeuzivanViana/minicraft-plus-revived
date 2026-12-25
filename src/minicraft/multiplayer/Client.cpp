@@ -19,6 +19,7 @@
 #include "platform/SecureConnection.h"
 
 #include <chrono>
+#include <optional>
 #include <memory>
 
 namespace minicraft {
@@ -42,6 +43,7 @@ struct Session {
 	uint64_t down = 0;
 	int width = 0, left = 0, right = 0, topRight = 0;
 	int displayNumber = -1;
+	std::optional<Pointer> movement; // Not sent yet
 	std::vector<std::pair<std::u16string, std::u16string>> modKeys; // Their actions and keys
 };
 Session* session = nullptr;
@@ -179,7 +181,7 @@ void Client::readFrame(MessageReader& reader) {
 	const int flags = reader.readByte();
 	view.inMenu = flags & protocol::IN_MENU;
 	view.isTyping = flags & protocol::TYPING;
-	view.usesMouse = flags & protocol::MOUSE;
+	view.usesPointer = flags & protocol::POINTER;
 	const int displayNumber = reader.readByte();
 	view.typingBottom = Math::max(0, Math::min(reader.readShort(), Renderer::HEIGHT));
 	view.rowHeight = Math::max(1, reader.readByte());
@@ -252,6 +254,7 @@ void Client::sendActions(uint64_t down, uint64_t clicked) {
 
 void Client::sendInput(InputHandler* input) {
 	if (!isPlaying()) return;
+	sendMovement();
 	uint64_t down = 0, clicked = 0;
 	for (int i = 0; i < actions::COUNT; i++) {
 		String name = actions::nameOf(i);
@@ -287,6 +290,31 @@ void Client::sendTap(int x, int y) {
 	writer.writeShort(x);
 	writer.writeShort(y);
 	send(writer);
+}
+
+static void sendNow(const Pointer& pointer) {
+	MessageWriter writer(MessageType::Pointer);
+	writer.writeByte(static_cast<int>(pointer.phase));
+	writer.writeByte((pointer.isMouse ? protocol::IS_MOUSE : 0) | (pointer.isSecondButton ? protocol::SECOND_BUTTON : 0));
+	writer.writeShort(pointer.x);
+	writer.writeShort(pointer.y);
+	send(writer);
+}
+
+void Client::sendPointer(const Pointer& pointer) {
+	if (!isPlaying()) return;
+	if (pointer.phase == platform::TouchPhase::Move) { // Only the last one of a tick is needed.
+		if (view.usesPointer) session->movement = pointer;
+		return;
+	}
+	sendMovement();
+	sendNow(pointer);
+}
+
+void Client::sendMovement() {
+	if (!session->movement) return;
+	sendNow(*session->movement);
+	session->movement.reset();
 }
 
 void Client::sendScroll(int rows) {

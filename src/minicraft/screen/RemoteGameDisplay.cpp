@@ -56,7 +56,8 @@ String RemoteGameDisplay::tap(int x, int y) {
 }
 
 void RemoteGameDisplay::scroll(int rows) { Client::sendScroll(rows); }
-bool RemoteGameDisplay::usesMouse() { return Client::getView().usesMouse; }
+bool RemoteGameDisplay::usesPointer() { return Client::getView().usesPointer; }
+void RemoteGameDisplay::pointer(const Pointer& pointer) { Client::sendPointer(pointer); }
 int RemoteGameDisplay::getTouchRowHeight() { return Client::getView().rowHeight; }
 bool RemoteGameDisplay::isTyping() { return Client::getView().isTyping; }
 int RemoteGameDisplay::getTypingBottom() { return Client::getView().typingBottom; }

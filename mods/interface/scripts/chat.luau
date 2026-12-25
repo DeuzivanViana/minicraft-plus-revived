@@ -4,6 +4,7 @@ local style = require("style")
 
 local chat = {}
 
+local LEFT = 4 -- The space between the boxes and the side of the screen
 local WIDTH = 216 -- Of the messages, in pixels
 local ROW = 10
 local SECONDS = 8 -- How long a new message stays over the game
@@ -25,14 +26,17 @@ local function wrap(messages)
 	return lines
 end
 
--- Shows the last lines that have space, with the newest one at the bottom.
-local function show(ui, lines, bottom, most)
+-- Shows the last lines that have space, with the newest one at the bottom. The space around the text is the same on all sides.
+local function show(ui, lines, bottom, left)
 	if #lines == 0 then
 		return
 	end
+	local most = (bottom - 8) // ROW
 	local first = math.max(1, #lines - most + 1)
-	local height = (#lines - first + 1) * ROW + 4
-	ui:panel(0, bottom - height, WIDTH, height, 0x000000, 0.55)
+	local height = (#lines - first + 1) * ROW + 3
+	left = left or LEFT
+	ui:panel(left, bottom - height, WIDTH, height, 0x000000, 0.55)
+	ui:at(left + 4, bottom - height + 3, WIDTH - 8, height)
 	for i = first, #lines do
 		ui:text(lines[i].text, lines[i])
 	end
@@ -48,9 +52,9 @@ function chat.recent(ui, player)
 	for _, text in player:notifications() do
 		table.insert(recent, {text = text, color = style.title})
 	end
-	if #recent > 0 then
-		show(ui, wrap(recent), ui.height - 28, 7)
-	end
+	local lines = wrap(recent)
+	local left = if ui.touch and ui.width > 340 then (ui.width - WIDTH) // 2 else nil -- Next to the stick
+	show(ui, table.move(lines, math.max(1, #lines - 6), #lines, 1, {}), ui.height - 40, left) -- Above the quick bar
 end
 
 local function startsWith(text, start)
@@ -106,9 +110,9 @@ function chat.screen(ui, player, start)
 	end
 	ui:remember("place", place)
 
-	local bottom = ui.height - 38
-	show(ui, wrap(player:messages(40)), bottom, 13)
-	ui:at(0, bottom + 1, ui.width, 14)
+	-- From the bottom: the hearts, what is written, the words for it, and the messages. Nothing touches another box.
+	local top = ui.height - 41
+	ui:at(LEFT, top, ui.width - 2 * LEFT, 14)
 	local line = ui:field("line", {hint = "Write something", max = 200})
 
 	-- The words are only looked for after the line changed, because there are many items.
@@ -119,10 +123,14 @@ function chat.screen(ui, player, start)
 		ui:remember("words", table.concat(found, "  ", 1, math.min(#found, 6)))
 	end
 	local words = ui:recall("words") or ""
+	top -= 3
 	if words ~= "" and line ~= "" then
-		ui:panel(0, bottom + 14, ui.width, 12, 0x000000, 0.7)
+		ui:panel(LEFT, top - 13, ui.width - 2 * LEFT, 13, 0x000000, 0.7)
+		ui:at(LEFT + 4, top - 10, ui.width - 2 * LEFT - 8, 10)
 		ui:text(words, {color = style.muted})
+		top -= 16
 	end
+	show(ui, wrap(player:messages(40)), top)
 	ui:hints(0, -20) -- The buttons of a phone are enough.
 	if ui:key("TAB", "Complete") and ui:recall("word") then
 		ui:setText("line", ui:recall("word"))

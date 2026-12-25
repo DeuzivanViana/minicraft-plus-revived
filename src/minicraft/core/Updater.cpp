@@ -43,6 +43,7 @@ bool Updater::FULLSCREEN = false;
 bool Updater::updateNoteTick = false;
 int Updater::notetick = 0;
 int Updater::asTick = 0;
+int Updater::unsavedTicks = 0;
 bool Updater::saving = false;
 int Updater::savecooldown = 0;
 int Updater::screenshot = 0;
@@ -136,6 +137,7 @@ void Updater::tick() {
 	// Auto-save tick; marks when to do autosave.
 	if (running) {
 		asTick++;
+		unsavedTicks++;
 	}
 	if (asTick > astime) {
 		if (unbox<bool>(Settings::get(u"autosave"_s)) && !gameOver && player->health > 0) {

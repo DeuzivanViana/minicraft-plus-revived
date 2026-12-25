@@ -12,6 +12,7 @@ class JsonReader;
 class MinicraftImage;
 class Recipe;
 class Tile;
+class TouchArrangement;
 
 /** A mod that a player installed: content that is described in JSON, and scripts for what it does. See docs/modding.md for the format. */
 class ContentMod : public Object {
@@ -32,6 +33,8 @@ class ContentMod : public Object {
 	ModScripts* scripts = nullptr; // Null if there are none
 	bool loaded = false;
 	JSONObject* menus = nullptr;
+	TouchArrangement* touch = nullptr;
+	MinicraftImage* icon = nullptr;
 	int api = 1;                   // The version that the mod was made for
 
 	JSONArray* readList(String file, int maxEntries);
@@ -49,13 +52,13 @@ class ContentMod : public Object {
 
 public:
 	/** The version of the format of mods, which each mod names. */
-	static constexpr int API_VERSION = 3;
+	static constexpr int API_VERSION = 4;
 	static constexpr int MAX_JSON_SIZE = 1 << 20, MAX_TEXTURE_SIZE = 1 << 18;
-	static constexpr int MAX_KEYS = 8;
+	static constexpr int MAX_KEYS = 16;
 	static constexpr int MAX_ITEMS = 2000, MAX_TILES = 1000, MAX_RECIPES = 5000, MAX_CREATURES = 500, MAX_PROJECTILES = 500;
 
 	File* file = nullptr; // Null while it is imported
-	String id, name, version, description = u""_s;
+	String id, name, version, description = u""_s, author = u""_s;
 	String error = u""_s; // Why it is not in the game. Empty if nothing is wrong
 	bool enabled = true;
 	bool wasEnabled = true; // When the mods were loaded
@@ -85,6 +88,10 @@ public:
 	bool hasWorldContent();
 	/** The arrangement of the menus of the game that the mod wants, or null. */
 	JSONObject* getMenus() { return menus; }
+	/** The arrangement of the touch buttons that the mod wants, or null. */
+	TouchArrangement* getTouchArrangement() { return touch; }
+	/** The picture for the list of mods, 16 x 16, or null. */
+	MinicraftImage* getIcon() { return icon; }
 	/** Takes the scripts out of the game. Only for mods without content for worlds. */
 	void unload();
 	/** Takes the recipes out of the game again. The other content is removed by the lists that it is in. */

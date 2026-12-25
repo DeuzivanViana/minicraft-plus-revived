@@ -43,6 +43,13 @@ public:
 	 */
 	virtual Item* remove(int idx);
 
+	/** Exchanges the places of two items. */
+	void swap(int first, int second);
+	/** Moves an item to another place, and those between them by one. */
+	void move(int from, int to);
+	/** Sorts the items. Those that are equal keep their order. */
+	void sort(Comparator<Item*>* order);
+
 	/**
 	 * Adds several copies of the same item to the end of the inventory.
 	 * @param item Item to be added.

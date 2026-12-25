@@ -142,6 +142,18 @@ void Guest::handle(const std::vector<uint8_t>& message) {
 			tap(x, reader.readShort());
 			break;
 		}
+		case MessageType::Pointer: {
+			const int phase = reader.readByte(), flags = reader.readByte();
+			if (phase > static_cast<int>(platform::TouchPhase::Cancel)) throw new MessageException(u"A pointer does something unknown"_s);
+			Pointer pointer {static_cast<platform::TouchPhase>(phase), reader.readShort()};
+			pointer.y = reader.readShort();
+			pointer.isMouse = flags & protocol::IS_MOUSE;
+			pointer.isSecondButton = flags & protocol::SECOND_BUTTON;
+			PlayerScope scope(this);
+			if (Display* display = Game::getDisplay()) display->pointer(pointer);
+			else if (pointer.phase == platform::TouchPhase::Down && !pointer.isSecondButton) ModInterface::tapHud(pointer.x, pointer.y);
+			break;
+		}
 		case MessageType::Scroll: {
 			const int rows = clamp(reader.readShort(), -20, 20);
 			PlayerScope scope(this);
@@ -240,6 +252,7 @@ void Guest::setActions(uint64_t newDown, uint64_t clicked) {
 void Guest::tap(int x, int y) {
 	PlayerScope scope(this);
 	Display* display = Game::getDisplay();
+	if (display == nullptr && ModInterface::tapHud(x, y)) return;
 	const uint64_t bits = actions::bitsOf(display != nullptr ? display->tap(x, y) : TouchControls::getTapAction(y));
 	for (int i = 0; i < actions::COUNT; i++) {
 		if (bits >> i & 1) Game::input->setAction(actions::nameOf(i), (down >> i & 1) != 0, true);
@@ -299,7 +312,7 @@ void Guest::sendFrame() {
 	}
 	const bool isTyping = display != nullptr && display->isTyping();
 	MessageWriter writer(MessageType::Frame);
-	writer.writeByte((display != nullptr ? protocol::IN_MENU : 0) | (isTyping ? protocol::TYPING : 0) | (display != nullptr && display->usesMouse() ? protocol::MOUSE : 0));
+	writer.writeByte((display != nullptr ? protocol::IN_MENU : 0) | (isTyping ? protocol::TYPING : 0) | (display != nullptr && display->usesPointer() ? protocol::POINTER : 0));
 	writer.writeByte(displayNumber);
 	writer.writeShort(isTyping ? display->getTypingBottom() : 0);
 	writer.writeByte(display != nullptr ? display->getTouchRowHeight() : 8);

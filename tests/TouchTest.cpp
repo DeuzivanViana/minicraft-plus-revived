@@ -23,8 +23,14 @@
 #include "minicraft/screen/WorldGenDisplay.h"
 #include "minicraft/screen/entry/SelectEntry.h"
 #include "minicraft/core/Action.h"
+#include "minicraft/mod/ContentMod.h"
+#include "minicraft/mod/ContentMods.h"
+#include "minicraft/touch/TouchArrangement.h"
 #include "minicraft/touch/TouchControls.h"
 #include "minicraft/touch/TouchLayout.h"
+
+#include <filesystem>
+#include <fstream>
 
 using namespace minicraft;
 using platform::TouchPhase;
@@ -158,6 +164,28 @@ static std::pair<int, int> findItemBar(int windowWidth) {
 		start = x + 1;
 	}
 	return {-1, -1000};
+}
+
+TEST(wide_screens_show_the_land_up_to_the_edge) {
+	test::createWorld(u"edge"_s);
+	Phone phone;
+	Settings::set(u"mode"_s, box(u"minicraft.settings.mode.creative"_s)); // Without darkness
+	Renderer::readyToRenderGameplay = true;
+	const int start = Game::player->x;
+	for (int width : {426, 424, 384}) {
+		auto* image = new platform::Image(width, Renderer::HEIGHT);
+		Screen* oldScreen = Renderer::screen;
+		platform::Image* oldImage = Renderer::getImage();
+		Renderer::setTarget(new Screen(image), image);
+		for (int step = 0; step < 16; step++) {
+			Game::player->x = start + step;
+			Renderer::drawView(0, 0, 0);
+			int black = 0;
+			for (int y = 30; y < 150; y++) black += (image->getPixels()[y * width + width - 1] & 0xFFFFFF) == 0;
+			CHECK(black < 100);
+		}
+		Renderer::setTarget(oldScreen, oldImage);
+	}
 }
 
 TEST(item_bar_is_in_the_middle) {
@@ -399,4 +427,82 @@ TEST(random_touches_do_not_crash) {
 	}
 	Game::running = true;
 	Settings::setIdx(u"touchlayout"_s, 0);
+}
+
+/** The interface mod, whose buttons are in other places. */
+static void loadInterfaceMod() {
+	namespace fs = std::filesystem;
+	const fs::path mods = fs::path(Game::gameDir.toUtf8()) / "mods";
+	fs::create_directories(mods);
+	fs::copy(TEST_INTERFACE_MOD, mods / "interface", fs::copy_options::recursive);
+	ContentMods::reloadAll();
+	CHECK_EQUAL(ContentMods::getAll()->get(0)->error, u""_s);
+}
+
+TEST(mods_arrange_the_touch_buttons) {
+	loadInterfaceMod();
+	Phone phone;
+	for (int mode : {0, 1}) {
+		Settings::setIdx(u"touchlayout"_s, mode);
+		for (Size size : SIZES) {
+			TouchControls::update(size.width, size.height, {});
+			const TouchLayout& layout = TouchControls::getLayout();
+			CHECK(layout.isStick());
+			CHECK_EQUAL(layout.getExtraCount(), 1);
+			for (auto button : BUTTONS) {
+				const TouchLayout::Rect area = layout.getButtonArea(button);
+				CHECK(area.x >= 0 && area.y >= 0 && area.x + area.width <= size.width && area.y + area.height <= size.height);
+				CHECK(!overlap(area, layout.getExtraArea(0)));
+				if (mode == 0) CHECK(!overlap(area, layout.getGameArea()));
+				for (auto other : BUTTONS) CHECK(button == other || !overlap(area, layout.getButtonArea(other)));
+			}
+			CHECK(TouchControls::render() != nullptr);
+		}
+	}
+	Settings::setIdx(u"touchlayout"_s, 0);
+	TouchControls::update(2400, 1080, {});
+	phone.touch(1, TouchPhase::Down, TouchLayout::Pad);
+	phone.tick();
+	CHECK(!phone.down(u"MOVE-RIGHT"_s));
+	phone.touch(1, TouchPhase::Move, TouchLayout::Pad, 0.3f, 0);
+	phone.tick();
+	CHECK(phone.down(u"MOVE-RIGHT"_s));
+	const TouchLayout::Rect chat = TouchControls::getLayout().getExtraArea(0);
+	TouchControls::touch(2, TouchPhase::Down, chat.x + 5, chat.y + 5);
+	phone.tick();
+	CHECK(phone.pressed(u"INTERFACE/CHAT"_s));
+	CHECK(phone.down(u"MOVE-RIGHT"_s));
+	TouchControls::releaseAll();
+	std::filesystem::remove_all(std::filesystem::path(Game::gameDir.toUtf8()) / "mods/interface");
+	ContentMods::reloadAll();
+	TouchControls::update(2400, 1080, {});
+	CHECK(!TouchControls::getLayout().isStick()); // Without the mod, all is as before.
+}
+
+TEST(wrong_touch_buttons_of_mods_are_refused) {
+	auto refuse = [](const std::string& json, const std::string& reason) {
+		std::string message = "accepted";
+		try {
+			TouchArrangement::read(new JSONObject(String::fromUtf8(json)), u"test"_s);
+		} catch (Exception* e) {
+			message = e->getMessage().toUtf8();
+		}
+		if (message.find(reason) == std::string::npos) CHECK_EQUAL(message, reason);
+	};
+	auto buttons = [](const std::string& pause, const std::string& more = "") {
+		return R"({"fullScreen": {"stick": {"corner": "bottom-left", "size": 60}, "buttons": [
+			{"button": "attack", "corner": "bottom-right", "size": 40}, {"button": "pickup", "corner": "bottom-right", "x": 50, "size": 20},
+			{"button": "drop", "corner": "bottom-right", "x": 80, "size": 20}, {"button": "craft", "corner": "top-right", "x": 80, "size": 20},
+			{"button": "inventory", "corner": "top-right", "x": 50, "size": 20}, {"button": "actions", "corner": "top-right", "width": 60, "height": 16})" + pause + more + "]}}";
+	};
+	const std::string pause = R"(, {"button": "pause", "corner": "top-left", "size": 20})";
+	refuse(buttons(pause), "accepted");
+	refuse(buttons(""), "The button \"pause\" is missing");
+	refuse(buttons(pause, pause), "is there twice");
+	refuse(buttons(R"(, {"button": "pause", "corner": "top-left", "x": 300, "size": 20})"), "outside of the screen");
+	refuse(buttons(R"(, {"button": "pause", "corner": "bottom-left", "x": 30, "y": 30, "size": 20})"), "on top of each other");
+	refuse(buttons(pause, R"(, {"key": "../x", "icon": "Book", "corner": "top-left", "x": 40, "size": 20})"), "name of a key");
+	refuse(buttons(pause, R"(, {"key": "a", "corner": "top-left", "x": 40, "size": 20})"), "needs an \"icon\"");
+	refuse(buttons(pause, R"(, {"button": "fly", "corner": "top-left", "x": 40, "size": 20})"), "There is no button \"fly\"");
+	refuse(buttons(R"(, {"button": "pause", "corner": "middle", "size": 20})"), "\"corner\" has to be");
 }

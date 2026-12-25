@@ -11,6 +11,9 @@
 #include "minicraft/gfx/Screen.h"
 #include "minicraft/gfx/SpriteLinker.h"
 #include "minicraft/item/Item.h"
+#include "minicraft/item/Items.h"
+#include "minicraft/mod/ui/ModInterface.h"
+#include "minicraft/touch/TouchArrangement.h"
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/entry/ArrayEntry.h"
 
@@ -33,12 +36,14 @@ constexpr int REPEAT_INTERVAL = 4;    // Between the repetitions
 constexpr int SLOP = 5;               // How far outside of a button a finger can be, on the grid
 constexpr float DRAG_DISTANCE = 5;    // From this distance a touch is no tap, in pixels of the game
 constexpr float PAD_DEAD_ZONE = 6;    // The middle of the pad, on the grid
+constexpr int STICK_SLOP = 14;        // A stick is not looked at, so it can be missed by more.
+constexpr float KNOB_WAY = 20;        // How far the knob of a stick follows the finger
 constexpr int EMPTY = 0xFF00FF;       // Marks the pixels without a symbol
 
 using ActionNames = std::set<std::u16string>;
 
 struct Finger {
-	enum Target { Nothing, Button, Action, View };
+	enum Target { Nothing, Button, Extra, Action, View };
 	Target target = Nothing;
 	int index = 0; // Of the button or the action
 	float x = 0, y = 0;
@@ -46,6 +51,7 @@ struct Finger {
 	int ticks = 0;
 	int rowsScrolled = 0;
 	bool dragged = false;
+	bool isPointer = false; // The display gets all that it does.
 	bool lifted = false;
 	bool ignored = false; // The finger was already down when a display opened.
 	bool holdDone = false;
@@ -54,6 +60,7 @@ struct Finger {
 bool available = false;
 bool hiddenByController = false;
 bool inUse = false;
+TouchArrangement* arrangement = nullptr; // Of a mod, or null
 TouchLayout layout(TouchLayout::GAME_WIDTH, TouchLayout::GAME_HEIGHT, TouchLayout::SidePanels, 0, {}, false);
 std::map<int64_t, Finger> fingers;
 ActionNames down;    // The actions that are pressed
@@ -88,11 +95,16 @@ Object* getTarget() {
 }
 
 bool isShown(TouchLayout::Button button) {
-	return getTarget() == nullptr || button == TouchLayout::Pad || button == TouchLayout::Main || button == TouchLayout::Pause;
+	return getTarget() == nullptr || TouchLayout::isInMenus(button);
 }
 
-bool isNear(TouchLayout::Rect area, float x, float y) {
-	return x >= area.x - SLOP && y >= area.y - SLOP && x < area.x + area.width + SLOP && y < area.y + area.height + SLOP;
+Array<TouchArrangement::Extra*> getExtras() {
+	const auto mode = layout.isFullScreen() ? TouchLayout::FullScreen : TouchLayout::SidePanels;
+	return arrangement == nullptr || getTarget() != nullptr ? newArray<TouchArrangement::Extra*>(0) : arrangement->get(mode).extras;
+}
+
+bool isNear(TouchLayout::Rect area, float x, float y, int slop) {
+	return x >= area.x - slop && y >= area.y - slop && x < area.x + area.width + slop && y < area.y + area.height + slop;
 }
 
 float distance(TouchLayout::Rect area, float x, float y) {
@@ -105,7 +117,8 @@ void findTarget(Finger& finger) {
 	const float x = layout.toGridX(finger.x), y = layout.toGridY(finger.y);
 	float best = INFINITY;
 	auto consider = [&](TouchLayout::Rect area, Finger::Target target, int index) {
-		if (!isNear(area, x, y) || distance(area, x, y) >= best) return;
+		const bool isStick = target == Finger::Button && index == TouchLayout::Pad && layout.isStick();
+		if (!isNear(area, x, y, isStick ? STICK_SLOP : SLOP) || distance(area, x, y) >= best) return;
 		best = distance(area, x, y);
 		finger.target = target;
 		finger.index = index;
@@ -114,6 +127,7 @@ void findTarget(Finger& finger) {
 		auto button = static_cast<TouchLayout::Button>(i);
 		if (isShown(button)) consider(layout.getButton(button), Finger::Button, i);
 	}
+	for (int i = 0; i < getExtras().length; i++) consider(layout.getExtra(i), Finger::Extra, i);
 	const int actions = Math::min(getActions().length, TouchLayout::MAX_ACTIONS);
 	for (int i = 0; i < actions; i++) consider(layout.getAction(i), Finger::Action, i);
 	if (finger.target == Finger::Nothing && layout.getGameArea().contains(finger.x, finger.y)) finger.target = Finger::View;
@@ -189,6 +203,9 @@ void tickFinger(Finger& finger, ActionNames& names) {
 				addButtonActions(finger.index, names);
 			}
 			break;
+		case Finger::Extra:
+			if (finger.index < getExtras().length) addActions(names, getExtras()[finger.index]->action);
+			break;
 		case Finger::Action: {
 			Array<TouchAction*> actions = getActions();
 			if (finger.index < actions.length) tickHold(finger, actions[finger.index]->action, actions[finger.index]->heldAction);
@@ -198,8 +215,19 @@ void tickFinger(Finger& finger, ActionNames& names) {
 	}
 }
 
+void sendPointer(const Finger& finger, TouchPhase phase) {
+	Game::getDisplay()->pointer({phase, toDisplayX(finger.x), toDisplayY(finger.y)});
+	if (phase == TouchPhase::Up && TouchControls::isTyping()) platform::Window::showKeyboard(); // The player may have closed it.
+}
+
+/** Only one finger at a time is a pointer. */
+bool hasPointer() {
+	return std::any_of(fingers.begin(), fingers.end(), [](const auto& entry) { return entry.second.isPointer && !entry.second.lifted && !entry.second.ignored; });
+}
+
 void tap(const Finger& finger) {
 	Display* display = Game::getDisplay();
+	if (display == nullptr && ModInterface::tapHud(toDisplayX(finger.x), toDisplayY(finger.y))) return;
 	if (display != nullptr) {
 		String action = display->tap(toDisplayX(finger.x), toDisplayY(finger.y));
 		if (action != nullptr) addActions(pulses, action);
@@ -256,7 +284,10 @@ String TouchControls::getMapping(String action) {
 void TouchControls::update(int windowWidth, int windowHeight, TouchLayout::Insets cutouts) {
 	auto mode = available ? static_cast<TouchLayout::Mode>(Settings::getIdx(u"touchlayout"_s)) : TouchLayout::SidePanels;
 	int margin = unbox<int>(Settings::get(u"touchmargin"_s));
-	layout = TouchLayout(windowWidth, windowHeight, mode, margin, cutouts, isVisible());
+	arrangement = ModInterface::getTouchArrangement();
+	const bool isArranged = arrangement != nullptr && arrangement->get(mode).isGiven;
+	if (!isArranged) arrangement = nullptr;
+	layout = TouchLayout(windowWidth, windowHeight, mode, margin, cutouts, isVisible(), isArranged ? &arrangement->get(mode).places : nullptr);
 }
 
 const TouchLayout& TouchControls::getLayout() { return layout; }
@@ -273,29 +304,38 @@ void TouchControls::touch(int64_t id, TouchPhase phase, float x, float y) {
 		finger.x = finger.startX = x;
 		finger.y = finger.startY = y;
 		if (wasVisible) findTarget(finger); // The first touch only shows the buttons.
+		if (finger.target == Finger::View && Game::getDisplay() != nullptr && Game::getDisplay()->usesPointer()) {
+			if (hasPointer()) finger.target = Finger::Nothing;
+			else finger.isPointer = true;
+		}
 		fingers[id] = finger;
+		if (finger.isPointer) sendPointer(finger, phase);
 		return;
 	}
 	auto entry = fingers.find(id);
 	if (entry == fingers.end() || entry->second.lifted) return;
 	Finger& finger = entry->second;
+	const bool isPointer = finger.isPointer && !finger.ignored && Game::getDisplay() != nullptr;
 	if (phase == TouchPhase::Cancel) {
+		if (isPointer) sendPointer(finger, phase);
 		fingers.erase(entry);
 		return;
 	}
 	finger.x = x;
 	finger.y = y;
-	if (finger.target == Finger::View && !finger.ignored) {
+	if (isPointer) {
+		sendPointer(finger, phase);
+	} else if (finger.target == Finger::View && !finger.ignored && !finger.isPointer) {
 		drag(finger);
 		if (phase == TouchPhase::Up && !finger.dragged) tap(finger);
 	}
 	if (phase == TouchPhase::Up) finger.lifted = true; // Removed after the next tick, so that a short touch is not lost
 }
 
-void TouchControls::mousePressed(float x, float y) {
+void TouchControls::mouse(TouchPhase phase, bool isSecondButton, float x, float y) {
 	Display* display = Game::getDisplay();
-	if (display == nullptr || !display->usesMouse()) return;
-	if (String action = display->tap(toDisplayX(x), toDisplayY(y)); action != nullptr) addActions(pulses, action);
+	if (display != nullptr) display->pointer({phase, toDisplayX(x), toDisplayY(y), true, isSecondButton});
+	else if (phase == TouchPhase::Down && !isSecondButton) ModInterface::tapHud(toDisplayX(x), toDisplayY(y));
 }
 
 void TouchControls::tick() {
@@ -368,6 +408,42 @@ void drawPanel(TouchLayout::Rect area, bool pressed, int alpha) {
 	}
 }
 
+/** Draws a disc with a frame. */
+void drawDisc(float cx, float cy, float radius, int fill, int alpha) {
+	int* pixels = image->getPixels().data();
+	const int left = std::max(0, static_cast<int>(cx - radius)), right = std::min(image->getWidth() - 1, static_cast<int>(cx + radius));
+	const int top = std::max(0, static_cast<int>(cy - radius)), bottom = std::min(image->getHeight() - 1, static_cast<int>(cy + radius));
+	for (int y = top; y <= bottom; y++) {
+		for (int x = left; x <= right; x++) {
+			const float dx = x + 0.5f - cx, dy = y + 0.5f - cy, distance = std::sqrt(dx * dx + dy * dy);
+			if (distance > radius) continue;
+			pixels[y * image->getWidth() + x] = alpha << 24 | (distance > radius - 1 ? OUTLINE : distance > radius - 2 ? FRAME : fill);
+		}
+	}
+}
+
+void drawButton(TouchLayout::Rect area, bool isRound, bool pressed, int alpha) {
+	if (!isRound) return drawPanel(area, pressed, alpha);
+	drawDisc(area.x + area.width / 2.0f, area.y + area.height / 2.0f, std::min(area.width, area.height) / 2.0f, pressed ? FILL_PRESSED : FILL, alpha);
+}
+
+/** The knob is where the finger is, but never leaves the base. */
+void drawStick(TouchLayout::Rect area, int alpha) {
+	const float radius = area.width / 2.0f, cx = area.x + radius, cy = area.y + area.height / 2.0f;
+	drawDisc(cx, cy, radius, OUTLINE, alpha / 2);
+	float dx = 0, dy = 0;
+	bool pressed = false;
+	for (const auto& [id, finger] : fingers) {
+		if (finger.target != Finger::Button || finger.index != TouchLayout::Pad || finger.ignored) continue;
+		dx = layout.toGridX(finger.x) - cx;
+		dy = layout.toGridY(finger.y) - cy;
+		const float distance = std::sqrt(dx * dx + dy * dy), way = std::min(KNOB_WAY, radius - 12);
+		if (distance > way) dx *= way / distance, dy *= way / distance;
+		pressed = true;
+	}
+	drawDisc(cx + dx, cy + dy, radius * 0.4f, pressed ? FILL_PRESSED : FILL, alpha);
+}
+
 void drawArrow(TouchLayout::Rect area, int dirX, int dirY) {
 	const int cx = area.x + area.width / 2, cy = area.y + area.height / 2;
 	for (int i = 0; i < 5; i++) { // From the point to the base
@@ -382,8 +458,30 @@ void drawText(TouchLayout::Rect area, String text) {
 	Font::draw(text, symbolScreen, area.x + (area.width - Font::textWidth(text)) / 2, area.y + (area.height - 8) / 2, Color::WHITE);
 }
 
+std::vector<TouchLayout::Rect> largeIcons; // Where a sprite is that has to be drawn with double size
+
 void drawIcon(TouchLayout::Rect area, SpriteLinker::LinkedSprite* sprite) {
-	symbolScreen->render(area.x + (area.width - 8) / 2, area.y + (area.height - 8) / 2, sprite);
+	const TouchLayout::Rect place {area.x + (area.width - 8) / 2, area.y + (area.height - 8) / 2, 8, 8};
+	symbolScreen->render(place.x, place.y, sprite);
+	if (arrangement != nullptr && std::min(area.width, area.height) >= 24) largeIcons.push_back(place);
+}
+
+/** Doubles the pixels around the middle of each large icon. */
+void enlargeIcons(Array<int> pixels) {
+	const int width = image->getWidth(), height = image->getHeight();
+	for (const TouchLayout::Rect& place : largeIcons) {
+		int icon[8][8];
+		auto isInside = [&](int x, int y) { return x >= 0 && y >= 0 && x < width && y < height; };
+		for (int y = 0; y < 8; y++)
+			for (int x = 0; x < 8; x++) icon[y][x] = isInside(place.x + x, place.y + y) ? pixels[(place.y + y) * width + place.x + x] : EMPTY;
+		for (int y = 0; y < 16; y++) {
+			for (int x = 0; x < 16; x++) {
+				const int px = place.x - 4 + x, py = place.y - 4 + y;
+				if (isInside(px, py)) pixels[py * width + px] = icon[y / 2][x / 2];
+			}
+		}
+	}
+	largeIcons.clear();
 }
 
 bool isPressed(Finger::Target target, int index) {
@@ -410,7 +508,8 @@ platform::Image* TouchControls::render() {
 
 	const TouchLayout::Rect pad = layout.getButton(TouchLayout::Pad);
 	const int size = pad.width / 3;
-	for (int i = 0; i < 4; i++) {
+	if (layout.isStick()) drawStick(pad, alpha);
+	for (int i = 0; i < 4 && !layout.isStick(); i++) {
 		constexpr int DIRECTIONS[4][2] = {{0, -1}, {-1, 0}, {1, 0}, {0, 1}};
 		constexpr const char16_t* NAMES[4] = {u"UP", u"LEFT", u"RIGHT", u"DOWN"};
 		const int dx = DIRECTIONS[i][0], dy = DIRECTIONS[i][1];
@@ -423,7 +522,7 @@ platform::Image* TouchControls::render() {
 		auto button = static_cast<TouchLayout::Button>(i);
 		if (!isShown(button)) continue;
 		const TouchLayout::Rect area = layout.getButton(button);
-		drawPanel(area, isPressed(Finger::Button, i), alpha);
+		drawButton(area, layout.isRound(button), isPressed(Finger::Button, i), alpha);
 		switch (button) {
 			case TouchLayout::Main:
 				if (inMenu) drawText(area, getMapping(u"select"_s));
@@ -439,12 +538,21 @@ platform::Image* TouchControls::render() {
 					drawArrow({area.x - 2, area.y, area.width, area.height}, -1, 0);
 					symbolScreen->fillRect(area.x + area.width / 2, area.y + area.height / 2 - 2, 6, 3, Color::WHITE);
 				} else {
-					symbolScreen->fillRect(area.x + 10, area.y + 4, 3, 8, Color::WHITE);
-					symbolScreen->fillRect(area.x + 16, area.y + 4, 3, 8, Color::WHITE);
+					symbolScreen->fillRect(area.x + area.width / 2 - 4, area.y + area.height / 2 - 4, 3, 8, Color::WHITE);
+					symbolScreen->fillRect(area.x + area.width / 2 + 2, area.y + area.height / 2 - 4, 3, 8, Color::WHITE);
 				}
 				break;
 			default: break;
 		}
+	}
+
+	Array<TouchArrangement::Extra*> extras = getExtras();
+	for (int i = 0; i < extras.length; i++) {
+		const TouchLayout::Rect area = layout.getExtra(i);
+		drawButton(area, layout.isExtraRound(i), isPressed(Finger::Extra, i), alpha);
+		Item* icon = extras[i]->icon.isEmpty() ? nullptr : Items::get(extras[i]->icon, true);
+		if (icon != nullptr && icon->sprite != nullptr) drawIcon(area, icon->sprite);
+		else drawText(area, extras[i]->label);
 	}
 
 	Array<TouchAction*> actions = getActions();
@@ -455,6 +563,7 @@ platform::Image* TouchControls::render() {
 	}
 
 	symbolScreen->flush();
+	enlargeIcons(symbols->getPixels());
 	const int* symbol = symbols->getPixels().data();
 	for (int i = 0; i < pixels.length; i++) {
 		if ((symbol[i] & 0xFFFFFF) != EMPTY) pixels[i] = symbol[i] | static_cast<int>(0xFF000000);

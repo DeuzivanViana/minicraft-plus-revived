@@ -80,6 +80,12 @@ static void sendTouch(const SDL_TouchFingerEvent& event, TouchPhase phase) {
 	listener->touch(static_cast<int64_t>(event.fingerID), phase, event.x * Window::getWidth(), event.y * Window::getHeight());
 }
 
+static void sendMouse(TouchPhase phase, bool isSecondButton, float x, float y) {
+	if (mouseIsFinger) return;
+	const float density = SDL_GetWindowPixelDensity(window);
+	listener->mouse(phase, isSecondButton, x * density, y * density);
+}
+
 void Window::pollEvents() {
 	SDL_Event event;
 	while (SDL_PollEvent(&event)) {
@@ -96,10 +102,13 @@ void Window::pollEvents() {
 				for (char16_t c : String::fromUtf8(std::string(event.text.text)).toCharArray()) listener->keyTyped(c);
 				break;
 			case SDL_EVENT_MOUSE_BUTTON_DOWN:
-				if (event.button.which != SDL_TOUCH_MOUSEID && event.button.button == SDL_BUTTON_LEFT && !mouseIsFinger) {
-					const float density = SDL_GetWindowPixelDensity(window);
-					listener->mousePressed(event.button.x * density, event.button.y * density);
+			case SDL_EVENT_MOUSE_BUTTON_UP:
+				if (event.button.which != SDL_TOUCH_MOUSEID && (event.button.button == SDL_BUTTON_LEFT || event.button.button == SDL_BUTTON_RIGHT)) {
+					sendMouse(event.button.down ? TouchPhase::Down : TouchPhase::Up, event.button.button == SDL_BUTTON_RIGHT, event.button.x, event.button.y);
 				}
+				break;
+			case SDL_EVENT_MOUSE_MOTION:
+				if (event.motion.which != SDL_TOUCH_MOUSEID) sendMouse(TouchPhase::Move, false, event.motion.x, event.motion.y);
 				break;
 			case SDL_EVENT_MOUSE_WHEEL:
 				if (event.wheel.which != SDL_TOUCH_MOUSEID) {

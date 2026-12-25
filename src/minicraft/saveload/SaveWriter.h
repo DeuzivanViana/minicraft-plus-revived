@@ -18,6 +18,7 @@ public:
 	/** The chunks that the batch saves. */
 	ArrayList<ChunkManager::Chunk*>* chunks;
 	bool failed = false;
+	int unsavedTicks = 0; // Those that it saves
 
 	/** With `notify`, the player is told when the world is saved. A failure is always told. */
 	SaveBatch(String world, bool notify);
