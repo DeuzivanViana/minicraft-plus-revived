@@ -31,7 +31,7 @@ It runs on Linux and on Android phones (arm64). Windows is planned.
 * Quests
 * Support for several languages
 * Multiplayer in the local network
-* Mods in a folder, without programming
+* Mods in a folder: new content without programming, creatures and bosses with small scripts
 * and many, many more!
 
 ## Running
@@ -72,7 +72,7 @@ one player. On a phone, leaving the app of the host ends the game for the others
 
 The PC version requires CMake 3.24, Ninja, **clang** 18 or newer, and the development packages of X11, Wayland, ALSA, PulseAudio and
 udev. The [build workflow](.github/workflows/build.yml) lists the packages for Debian and Ubuntu.
-SDL, the Boehm garbage collector, Mbed TLS and zstd are downloaded by CMake. To build without packaging:
+SDL, the Boehm garbage collector, Mbed TLS, zstd and Luau are downloaded by CMake. To build without packaging:
 
     cmake -S . -B build -G Ninja -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
     cmake --build build

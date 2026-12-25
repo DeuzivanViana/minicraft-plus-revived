@@ -17,7 +17,7 @@ but some sections are changed to compliant this project.
 * Infinite terrain generation
 * Boats
 * Multiplayer for up to four players in the same local network
-* Mods with items, tiles and recipes, loaded from the folder `mods`
+* Mods with items, tiles, recipes, creatures and bosses, loaded from the folder `mods`, with scripts in Luau
 
 ### Additions
 * Optional developer mod with an in-game editor (`-DMINICRAFT_DEV_MOD=ON`)

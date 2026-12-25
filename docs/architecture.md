@@ -2,12 +2,13 @@
 
 ## Layers
 
-Each layer only uses the ones below it.
+Each layer only uses the ones below it. Scripts and platform do not know each other.
 
 | Layer | Folder | Contents |
 | --- | --- | --- |
 | Mods | `mods/dev` | The optional developer editor, compiled into the game |
 | Game | `src/minicraft` | Rules, world, screens and saves |
+| Scripts | `src/script` | Luau in a sandbox. Nothing else knows Luau |
 | Platform | `src/platform` | Window, sound, controllers, network and files of the package, on top of SDL |
 | Runtime | `src/runtime` | Strings, collections, JSON, files, threads and memory |
 
@@ -68,6 +69,18 @@ and menus and mods work without code of their own.
 The game was written for one player, in global variables such as `Game::player`. While the host runs or draws for a guest, `PlayerScope` puts
 the values of that guest into them. Nothing of this runs in a game that is not open to the network. Everything happens on the game thread.
 
+## Mods and scripts
+
+| Part | Where |
+| --- | --- |
+| Reads and checks the files of a mod and registers its content | `mod/ContentMod` |
+| Runs scripts with limits of memory and time, and passes plain values | `script/Environment` |
+| The API of the scripts, and what happens when one fails | `mod/script/ModScripts` |
+| What exists in the world | `mod/ModCreature`, `mod/ModProjectile`, `mod/ScriptedItem`, `mod/ModTile` |
+
+A script knows a creature only by its `eid`, which is looked up at each use. So scripts cannot reach memory that is gone, and the garbage
+collector does not have to look into Luau. Everything happens on the game thread.
+
 ## Tests
 
 | File | Protects |
@@ -77,6 +90,8 @@ the values of that guest into them. Nothing of this runs in a game that is not o
 | `SaveTest` | The bytes of the saves, and interrupted or failed saves |
 | `RobustnessTest` | Damaged and hostile files |
 | `JsonModTest` | Mods in the folder `mods`, also damaged ones |
+| `ScriptTest` | The sandbox: endless loops, memory, forbidden functions |
+| `ScriptedModTest` | Creatures, projectiles, items and the API of scripts, and the whole fight against the Ruby King |
 | `ModContentTest` | Worlds whose mods are gone, and the registries |
 | `PlayTest`, `TouchTest`, `ChunkWaitTest` | Playing at random, the phone controls, waiting for land |
 | `ConnectionTest`, `MessageTest` | The encrypted connection, and damaged or hostile messages |

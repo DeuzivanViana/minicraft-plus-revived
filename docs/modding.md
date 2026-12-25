@@ -1,8 +1,9 @@
 # Mods
 
-**State:** mods can add items, tiles and recipes with JSON files. Behavior, screens and world generation come in later stages. The reasons
-are in the designs of the [foundation](superpowers/specs/2026-12-25-mod-foundation-design.md) and of the
-[JSON mods](superpowers/specs/2026-12-25-json-mods-design.md).
+**State:** mods can add items, tiles, recipes, creatures and bosses with JSON files, and say in Luau scripts what they do. Screens and world
+generation come in a later stage. The reasons are in the designs of the
+[foundation](superpowers/specs/2026-12-25-mod-foundation-design.md), of the [JSON mods](superpowers/specs/2026-12-25-json-mods-design.md) and
+of the [behavior](superpowers/specs/2026-12-25-luau-behavior-design.md).
 
 The goal is that a mod of the size of Calamity for Terraria is possible, installed by putting its folder in the folder of mods, on PC and
 Android, alone and in multiplayer.
@@ -11,7 +12,8 @@ Android, alone and in multiplayer.
 | --- | --- | --- |
 | 1 | Registries, missing content, guides | done |
 | 2 | Folder of mods, `mod.json`, items, tiles and recipes in JSON, screen to turn mods on and off, import button | done |
-| 3 | Scripts in Luau: creatures, bosses, items, events | planned |
+| 3 | Scripts in Luau: creatures, bosses, projectiles, items | done |
+| 3b | Events of the world, such as an invasion at night | planned |
 | 4 | Screens, world generation, rules | planned |
 
 `mods/dev` is something else: a developer tool in C++ that is compiled into the game through `minicraft::Mod`.
@@ -29,12 +31,17 @@ Android. The same screen turns mods on and off and shows what is wrong with them
     items.json     list of items
     tiles.json     list of tiles
     recipes.json   list of recipes
+    creatures.json    list of creatures and bosses
+    projectiles.json  list of what they and tools shoot
+    scripts/<name>.luau        what creatures and items do
     textures/item/<name>.png   8 x 8 pixels, one for each item
     textures/tile/<name>.png   16 x 16 pixels, one for each tile
+    textures/projectile/<name>.png   8 x 8 pixels
+    textures/creature/<name>.png     four pictures side by side: front, back, and two steps to the right
 
 File names are in lower case. A field that is not listed here is an error, so that a misspelled one does not go unnoticed.
 
-`mod.json`: `api` (1), `id` (small letters, digits and `-`, up to 32), `name`, `version`, `description` (optional).
+`mod.json`: `api` (2; mods with 1 still work, but cannot have creatures, projectiles and scripts), `id` (small letters, digits and `-`, up to 32), `name`, `version`, `description` (optional).
 
 Items and tiles have a `name` and an optional `title`, which is what the player sees. Without it, `ruby lamp` is shown as "Ruby Lamp".
 
@@ -45,6 +52,8 @@ Items and tiles have a `name` and an optional `title`, which is what the player 
 | `armor` | `armor` 1 to 100, how much of the bar it fills; `level` 1 to 10, how much damage each point absorbs (gem armor is 100 and 5) |
 | `tool` | `tool` shovel, hoe, sword, pickaxe, axe, bow or claymore; `level` 0 (wood) to 4 (gem); optional `durability` and `attack`, which is added to the damage |
 | `tile` | `tile`, what it places; `on`, the tiles on which it can be placed |
+
+A `material` and a `tool` can also have a `script`.
 
 | Tile field | Meaning | Default |
 | --- | --- | --- |
@@ -60,6 +69,84 @@ Recipes have `station` (hands, workbench, oven, furnace, anvil, enchanter, loom 
 items with their amounts. Players know them from the start.
 
 Names of items and tiles are looked up in the mod first, then in the game. Other mods cannot be used yet.
+
+| Creature field | Meaning | Default |
+| --- | --- | --- |
+| `health` | 1 to 1000000 | required |
+| `size` | 16, 32 or 48 pixels. The texture is four times as wide as high | 16 |
+| `speed` | 0 to 4 | 1 |
+| `touch damage` | hurts players that touch it, twice as much on hard | 0 |
+| `boss` | has a bar for its health, never goes away, and only one of its kind lives in a level | false |
+| `score` | points for killing it | 50 |
+| `drops` | like those of tiles | nothing |
+| `spawn` | `levels` (list of sky, surface, caves, dungeon), `chance` 1 to 100, and optionally `time` (day or night). Not for bosses | only scripts create it |
+| `script` | what it does | walks at random |
+
+Projectiles have `damage` (default 1), `lifetime` in ticks (up to 1200, default 120) and `through walls` (default false). Shot by a player they
+hit creatures, and shot by a creature they hit players.
+
+## Scripts
+
+Scripts are written in [Luau](https://luau.org). The fight against the Ruby King in [mods/example/scripts](../mods/example/scripts) uses most
+of what is described here. The game calls these functions, all of which are optional:
+
+| In the script of | Function | When |
+| --- | --- | --- |
+| a creature | `spawned(self)` | in its first tick, also after a world was opened again |
+| | `tick(self)` | 60 times per second. A creature with this function only walks where the script says |
+| | `hurt(self, damage, by)` | after it was hurt. `by` is nil if it was not a creature or player |
+| | `touched(self, player)` | when a player touches it |
+| | `died(self)` | when it dies, before it is gone |
+| an item | `use(player, item)` | when the player attacks or works with it. If it returns true, one material or one point of durability is used up |
+| a tool | `hit(player, target, damage, item)` | after it hurt a creature |
+
+`item` is the name of the item. Positions are in pixels, and a tile has 16. Levels are numbers: 1 is the sky, 0 the surface, -1 to -3 the
+caves, and -4 the dungeon.
+
+Creatures and players:
+
+| | |
+| --- | --- |
+| `x`, `y`, `level`, `health`, `maxHealth`, `name`, `isPlayer` | cannot be changed directly |
+| `direction`, `directionX`, `directionY` | where it looks: up, down, left or right, and the same as -1, 0 or 1 |
+| `isValid()` | false after it died or left. Everything else is an error then |
+| `distanceTo(other)` | in pixels. Endless if the other is in another level |
+| `hurt(amount)`, `heal(amount)` | |
+| `nearestPlayer()` | in the same level. Nil if there is none, or in creative mode |
+| `shoot(projectile, speedX, speedY)` | up to 16 pixels per tick |
+| `shootAround(projectile, count, speed)` | in all directions. Without `speed`, 1 |
+
+Only creatures of the same mod that have a script:
+
+| | |
+| --- | --- |
+| `moveTowards(other)`, `moveAway(other)`, `stop()` | counts until something else is said |
+| `teleport(x, y)` | returns false if there is no land yet |
+| `every(ticks)` | true once in this many ticks |
+| `remove()` | without dying |
+| `data` | what it remembers, also in the save: up to 32 numbers, texts and booleans, 1 KB together. Setting nil forgets one |
+
+Only players: `payStamina(amount)`, which returns false if there is none left, `give(item, amount)` and `notify(text)`.
+
+| `world` | |
+| --- | --- |
+| `spawn(creature, level, x, y)` | returns the creature, or nil if there is no land, too many creatures or already such a boss |
+| `isAlive(creature, level)` | whether at least one of this kind of the mod lives there |
+| `creatures(level, x, y, radius)` | list of creatures up to 1000 pixels around, without players |
+| `time()` | morning, day, evening or night |
+| `playSound(name)` | a file of `data/assets/sounds` without its ending. Unknown ones are silent |
+| `notifyAll(text)` | |
+| `drop(item, level, x, y, amount)` | |
+
+`require("name")` returns what another script of the mod returns, so that creatures can share code. `print` writes to the log. `math`, `string`,
+`table`, `bit32` and `utf8` of Luau are there. Other global variables belong to one script and are not saved.
+
+**Limits** of each mod: 32 MB of memory; 250 ms of work in each tick and 1 s to load; 200 scripts of up to 256 KB; 200 living creatures and 500
+projectiles, above which `spawn` returns nil and `shoot` returns false; 200 messages, sounds and items in each tick, above which they are left
+out.
+
+**Errors:** a script that cannot be loaded turns the whole mod off. An error during the game stops all scripts of that mod until the next start,
+and the screen Options, Mods tells the file and the line. What the mod added stays in the world, and its creatures stand still.
 
 ## Names
 
@@ -77,15 +164,18 @@ A world can be opened without its mods. Nothing is lost, and it is complete agai
 
 - A tile becomes a `MissingTile`: solid, unbreakable, with the texture for missing images.
 - An item becomes a `MissingItem`: it does nothing and does not stack. Worn armor goes to the inventory.
-- The line of an entity is kept in `Level::missingEntities`.
+- The line of an entity is kept in `Level::missingEntities`. That of a creature is `mod/name[x:y:health:data:level]`, where `data` is JSON in
+  hexadecimal digits.
 
 New kinds of content need the same care, and a test in `tests/ModContentTest.cpp`.
 
 ## Rules for the next stages
 
-- **Scripts are hostile.** Each mod gets its own sandboxed Luau environment with a limit of memory and of time per call. No access to files,
-  network or processes. Load only source code, never bytecode, which can break out of the sandbox.
+- **Scripts are hostile.** Each mod has its own `script::Environment`. No access to files, network or processes. Load only source code, never
+  bytecode, which can break out of the sandbox. A function of Luau that works long without calling the interrupt, like `string.find`, needs a
+  limit of its own.
 - **An error in a mod** turns that mod off and tells the player. It does not close the game.
+- **The API is in `ModScripts`.** Give scripts numbers and names, never pointers, and check each argument. Count what could flood the game.
 - **Archives and paths** of mods have limits of size and cannot point outside the folder of the mod.
 - **The API has a version**, which `mod.json` names. Scripts only see the API, never classes of the game.
 - **Multiplayer:** the host runs the mods and sends finished pictures, so guests do not need them. A mod works for guests when it uses the
@@ -99,4 +189,4 @@ New kinds of content need the same care, and a test in `tests/ModContentTest.cpp
   Until then the list of tiles that accept torches, fences and signs has none of mods.
 - Tiles of mods do not appear in new land.
 - `PotionType::valueOf` refuses unknown names. Effects of mods need a way to be kept.
-- `Save::writeEntity` uses the name of the C++ class. Entities of mods need to give their own name.
+- Mods have no sounds of their own, no spawners and cannot change creatures of the game.

@@ -1,6 +1,7 @@
 # Comportamento em Luau: a luta de chefe (etapa 3 de 4)
 
-Data: 2026-12-25. Estado: aguarda a aprovação do Deuzivan. As escolhas marcadas com (c) são do Claude e podem mudar.
+Data: 2026-12-25. Estado: aprovado pelo Deuzivan e construído. A API completa está em
+`docs/modding.md`. As escolhas marcadas com (c) são do Claude e podem mudar.
 
 ## Objetivo
 

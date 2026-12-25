@@ -14,8 +14,8 @@ anything about mods. Designs and plans of past work are in `docs/superpowers`.
 3. **Old worlds open.** The format of the saves only grows in ways that older worlds do not notice.
 4. **`tests/reference` is the proof of 1 to 3.** If one of its tests fails, the change is wrong. Never run `--write-reference` to make a test
    pass. It is only for a change of the output that the owner asked for.
-5. **The game does not know its mods.** `src` never mentions `mods/dev`. `runtime` uses nothing above it, and `platform` only uses `runtime`.
-   The test `layers_are_respected` checks it.
+5. **The game does not know its mods.** `src` never mentions `mods/dev`. `runtime` uses nothing above it, `platform` and
+   `script` only use `runtime`, and only `script` includes Luau. The test `layers_are_respected` checks it.
 6. **Data from outside is hostile.** Messages of the network, saves, resource packs, images and mods can be damaged or made to harm. Limit
    sizes, check names before using them in paths, and show a message instead of closing the game.
 7. **No secrets in the repository.** The key that signs the APK is kept elsewhere.

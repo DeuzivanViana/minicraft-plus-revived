@@ -517,8 +517,10 @@ TEST(ruby_sword_throws_splinters) {
 	attack(Game::player);
 	CHECK_EQUAL(count<ModProjectile>(level), 1);
 	int health = pig->health;
-	pig->x = 8;
-	pig->y = 60;
-	for (int i = 0; i < 20 && pig->health == health; i++) tickTimes(1);
+	for (int i = 0; i < 20 && pig->health == health; i++) {
+		pig->x = 8; // Or it may walk out of the way.
+		pig->y = 60;
+		tickTimes(1);
+	}
 	CHECK(pig->health < health);
 }

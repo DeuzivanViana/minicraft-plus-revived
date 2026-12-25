@@ -31,8 +31,8 @@
 
 **Produces:** in namespace `script`: `Value` (nil, boolean, number, text, or object with a type and an `int64_t` id), `Error` (a message), `Limits`, and `Environment` with `addFunction(library, name, Function)`, `addType(ObjectType)`, `run(file)`, `call(file, function, arguments)`, `startTick()`.
 
-- [ ] Tests: values go in and out; `require` shares code, and refuses cycles and unknown names; errors name file and line; endless loop, `pcall` around an endless loop, endless memory, huge `string.find`, bytecode, deep recursion and changes to `string` are refused; there is no `io`, `os`, `loadstring` or `debug`; a second script does not see the globals of the first.
-- [ ] See them fail, implement, run, commit.
+- [x] Tests: values go in and out; `require` shares code, and refuses cycles and unknown names; errors name file and line; endless loop, `pcall` around an endless loop, endless memory, huge `string.find`, bytecode, deep recursion and changes to `string` are refused; there is no `io`, `os`, `loadstring` or `debug`; a second script does not see the globals of the first.
+- [x] See them fail, implement, run, commit.
 
 ### Task 2: Creatures and projectiles
 
@@ -40,8 +40,8 @@
 
 **Consumes:** `script::Environment`. **Produces:** `ModScripts::callback(file, function, arguments)`, `ModScripts::toValue(Entity*)`, `ModCreature::Kind`, `ModProjectile::Kind`.
 
-- [ ] Tests: wrong files turn off the whole mod with a message; a creature follows, shoots, uses `data`, is saved and loaded with and without its mod; damaged `data`; an error in `tick` stops only that mod and tells the player; the limits of living creatures; one boss for each level; natural spawning happens with a rule; drops and score; the bar of the boss.
-- [ ] See them fail, implement, run, commit.
+- [x] Tests: wrong files turn off the whole mod with a message; a creature follows, shoots, uses `data`, is saved and loaded with and without its mod; damaged `data`; an error in `tick` stops only that mod and tells the player; the limits of living creatures; one boss for each level; natural spawning happens with a rule; drops and score; the bar of the boss.
+- [x] See them fail, implement, run, commit.
 
 ### Task 3: Items with scripts
 
@@ -49,19 +49,19 @@
 
 **Produces:** `Item::onSwing(Player*)`, `Item::onHit(Player*, Mob*, int damage)`, both empty for the items of the game.
 
-- [ ] Tests: `use` spends one item only when it returns true; copies and saved items keep the script; `hit` gets the player, the target and the damage; a guest is the player that a script gets.
-- [ ] See them fail, implement, run, commit.
+- [x] Tests: `use` spends one item only when it returns true; copies and saved items keep the script; `hit` gets the player, the target and the damage; a guest is the player that a script gets.
+- [x] See them fail, implement, run, commit.
 
 ### Task 4: The Ruby King
 
 **Files:** `mods/example/**`; test `tests/ScriptedModTest.cpp`
 
-- [ ] Test: the crown summons the king at night, the king changes to its second phase below half of its health, dies and drops rubies.
-- [ ] See it fail, write the scripts and the pictures, run, look at a screenshot, commit.
+- [x] Test: the crown summons the king at night, the king changes to its second phase below half of its health, dies and drops rubies.
+- [x] See it fail, write the scripts and the pictures, run, look at a screenshot, commit.
 
 ### Task 5: Guides and checks
 
 **Files:** `docs/modding.md`, `docs/architecture.md`, `AGENTS.md`, `ChangeLog.md`, `Credits.md`
 
-- [ ] Write the reference of the API, update the table of stages and layers.
-- [ ] Build with `-DMINICRAFT_DEV_MOD=ON` and for Android (arm64), run all tests, review the whole diff, push to `main`.
+- [x] Write the reference of the API, update the table of stages and layers.
+- [x] Build with `-DMINICRAFT_DEV_MOD=ON` and for Android (arm64), run all tests, review the whole diff, push to `main`.
