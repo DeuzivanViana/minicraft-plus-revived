@@ -48,7 +48,7 @@ public:
 	HashMap<String, String>* texts = new HashMap<String, String>();
 	HashMap<String, Object*>* kept = new HashMap<String, Object*>();
 	ArrayList<Place*>* places = new ArrayList<Place*>();
-	Array<TouchAction*> touchActions {0};
+	Array<TouchAction*> touchActions = newArray<TouchAction*>(0);
 	String focus = nullptr;
 	int ticks = 0; // That it was described
 	bool isTyping = false;

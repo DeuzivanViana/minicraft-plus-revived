@@ -231,6 +231,13 @@ TEST(mod_screens_replace_those_of_the_game) {
 	Game::setDisplay(nullptr);
 }
 
+TEST(mod_screens_can_be_shown_before_their_first_tick) {
+	start("function inventory(ui) ui:text('x') end"); // The picture for a guest can be sent before the script described the screen.
+	auto* opened = cast<ModScreen>(ModInterface::replace(new PlayerInvDisplay(Game::player)));
+	CHECK_EQUAL(opened->getTouchActions().length, 0);
+	Renderer::render();
+}
+
 TEST(mod_screens_have_grids_and_lists) {
 	start(R"(
 function inventory(ui)
