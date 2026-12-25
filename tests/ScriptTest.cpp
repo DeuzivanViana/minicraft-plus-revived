@@ -201,3 +201,28 @@ TEST(scripts_stay_in_the_sandbox) {
 	errorOf("_G.string = {}");
 	errorOf(std::string("\x06\x03\x01\x04", 4) + "bytecode");
 }
+
+TEST(scripts_pass_tables) {
+	Environment environment(from({{"main", "function make() return {title = 'a', cells = {{count = 2}, {count = 3, dim = true}}} end\n"
+											"function list() return {4, 5, 6} end function empty() return {} end function mixed() return {1, 2, x = 3} end\n"
+											"function read(t) return t.title .. #t.cells .. t.cells[2] .. tostring(t.none) end\n"
+											"function circle() local t = {} t.t = t return t end\n"
+											"function many() local t = {} for i = 1, 5000 do t[i] = i end return t end\n"
+											"function long() local s = string.rep('x', 70000) return {s} end\n"
+											"function same(t) return t end"}}));
+	const Value made = environment.call("main", "make", {});
+	CHECK(made.kind == Value::Kind::Table);
+	CHECK_EQUAL(made.find("title")->text, std::string("a"));
+	CHECK(made.find("nothing") == nullptr);
+	const Value* cells = made.find("cells");
+	CHECK(cells != nullptr && cells->kind == Value::Kind::List && cells->list.size() == 2);
+	CHECK_EQUAL(cells->list[1].find("count")->number, 3.0);
+	CHECK(cells->list[1].find("dim")->isTrue());
+	CHECK_EQUAL(environment.call("main", "list", {}).list.size(), size_t(3));
+	CHECK(environment.call("main", "empty", {}).kind == Value::Kind::List);
+	CHECK(environment.call("main", "mixed", {}).kind == Value::Kind::Table);
+	const Value given = Value::tableOf({{"title", "b"}, {"cells", Value::listOf({1, 2})}});
+	CHECK_EQUAL(environment.call("main", "read", {given}).text, std::string("b22nil"));
+	CHECK_EQUAL(environment.call("main", "read", {environment.call("main", "same", {given})}).text, std::string("b22nil"));
+	for (const char* function : {"circle", "many", "long"}) CHECK(environment.call("main", function, {}).kind == Value::Kind::Other);
+}

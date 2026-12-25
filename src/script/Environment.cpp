@@ -32,6 +32,19 @@ Value Value::listOf(std::vector<Value> values) {
 	return value;
 }
 
+Value Value::tableOf(std::vector<std::pair<std::string, Value>> fields) {
+	Value value;
+	value.kind = Kind::Table;
+	value.fields = std::move(fields);
+	return value;
+}
+
+const Value* Value::find(const std::string& name) const {
+	for (const auto& [key, value] : fields)
+		if (key == name) return &value;
+	return nullptr;
+}
+
 void Arguments::refuse(size_t index, const std::string& expected) const {
 	throw Error((isMethod && index == 0 ? "it has to be called with a colon, like object:method()"
 										: "argument " + std::to_string(isMethod ? index : index + 1) + " has to be " + expected));
@@ -75,6 +88,9 @@ int64_t Arguments::object(size_t index, int type) const {
 namespace {
 
 constexpr int OBJECT_TAG = 1;
+constexpr int MAX_DEPTH = 4;             // Of tables inside tables that reach the game
+constexpr size_t MAX_VALUES = 4096;      // In one such table
+constexpr size_t MAX_TEXT = 64 << 10;    // Of all its texts together
 constexpr double MAX_SEARCH = 1 << 26; // The most steps of a search that cannot be interrupted
 
 struct Object {
@@ -154,6 +170,54 @@ struct Environment::State {
 		lua_error(L);
 	}
 
+	/** What a table may still contain while it is read */
+	struct Budget {
+		size_t values = MAX_VALUES, text = MAX_TEXT;
+	};
+
+	/** Reads a table without calling anything of the script. Returns false if it is too large or too deep. */
+	static bool readTable(lua_State* L, int index, int depth, Budget& budget, Value& result) {
+		if (depth > MAX_DEPTH || !lua_checkstack(L, 3)) return false;
+		if (index < 0) index = lua_gettop(L) + index + 1;
+		const auto length = static_cast<size_t>(lua_objlen(L, index));
+		if (length > budget.values) return false;
+		result = Value::listOf(std::vector<Value>(length));
+		lua_pushnil(L);
+		while (lua_next(L, index) != 0) {
+			Value value;
+			bool fits = budget.values-- > 0;
+			if (fits && lua_type(L, -1) == LUA_TTABLE) {
+				fits = readTable(L, -1, depth + 1, budget, value);
+			} else if (fits) {
+				size_t size = 0;
+				if (lua_type(L, -1) == LUA_TSTRING) lua_tolstring(L, -1, &size);
+				fits = size <= budget.text;
+				if (fits) value = read(L, -1);
+				budget.text -= fits ? size : 0;
+			}
+			if (!fits) {
+				lua_pop(L, 2);
+				return false;
+			}
+			if (lua_type(L, -2) == LUA_TNUMBER) {
+				const double key = lua_tonumber(L, -2);
+				if (key >= 1 && key <= static_cast<double>(length) && key == std::floor(key)) result.list[static_cast<size_t>(key) - 1] = std::move(value);
+			} else if (lua_type(L, -2) == LUA_TSTRING) { // Not converted, because that would change the key during the loop
+				size_t size = 0;
+				const char* key = lua_tolstring(L, -2, &size);
+				if (size > budget.text) {
+					lua_pop(L, 2);
+					return false;
+				}
+				budget.text -= size;
+				result.fields.emplace_back(std::string(key, size), std::move(value));
+			}
+			lua_pop(L, 1);
+		}
+		if (!result.fields.empty()) result.kind = Value::Kind::Table;
+		return true;
+	}
+
 	static Value read(lua_State* L, int index) {
 		switch (lua_type(L, index)) {
 			case LUA_TNONE:
@@ -168,6 +232,12 @@ struct Environment::State {
 			case LUA_TUSERDATA:
 				if (auto* object = static_cast<Object*>(lua_touserdatatagged(L, index, OBJECT_TAG))) return Value::object(object->type, object->id);
 				break;
+			case LUA_TTABLE: {
+				Budget budget;
+				Value table;
+				if (readTable(L, index, 1, budget, table)) return table;
+				break;
+			}
 			default: break;
 		}
 		Value other;
@@ -191,6 +261,14 @@ struct Environment::State {
 				for (size_t i = 0; i < value.list.size(); i++) {
 					push(L, value.list[i]);
 					lua_rawseti(L, -2, static_cast<int>(i) + 1);
+				}
+				break;
+			case Value::Kind::Table:
+				luaL_checkstack(L, 2, "table");
+				lua_createtable(L, 0, static_cast<int>(value.fields.size()));
+				for (const auto& [name, field] : value.fields) {
+					push(L, field);
+					lua_rawsetfield(L, -2, name.c_str());
 				}
 				break;
 			default: lua_pushnil(L); break;
