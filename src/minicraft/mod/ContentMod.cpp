@@ -2,6 +2,7 @@
 
 #include "minicraft/core/Renderer.h"
 #include "minicraft/core/io/Localization.h"
+#include "minicraft/core/io/Sound.h"
 #include "minicraft/entity/EntityRegistry.h"
 #include "minicraft/gfx/MinicraftImage.h"
 #include "minicraft/gfx/SpriteLinker.h"
@@ -14,10 +15,13 @@
 #include "minicraft/item/TileItem.h"
 #include "minicraft/item/ToolItem.h"
 #include "minicraft/item/ToolType.h"
+#include "minicraft/level/LevelGen.h"
+#include "minicraft/level/biome/Biomes.h"
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/ContentName.h"
 #include "minicraft/mod/JsonReader.h"
 #include "minicraft/mod/chat/Chat.h"
+#include "minicraft/mod/ModRules.h"
 #include "minicraft/mod/ModTile.h"
 #include "minicraft/mod/ScriptedItem.h"
 #include "minicraft/mod/script/ModScripts.h"
@@ -45,11 +49,19 @@ void ContentMod::createLists() {
 	itemTextures = new HashMap<String, MinicraftImage*>();
 	tileTextures = new HashMap<String, MinicraftImage*>();
 	entityTextures = new HashMap<String, MinicraftImage*>();
+	sounds = new HashMap<String, Sound*>();
 	titles = new HashMap<String, String>();
+	texts = new HashMap<String, String>();
 	itemNames = new HashMap<String, String>();
 	tileNames = new HashMap<String, String>();
 	creatureNames = new HashMap<String, String>();
 	projectileNames = new HashMap<String, String>();
+	biomeNames = new HashMap<String, String>();
+	eventNames = new HashMap<String, String>();
+	events = new ArrayList<ModEvent::Kind*>();
+	features = new ArrayList<ModLand::Feature*>();
+	structures = new ArrayList<ModLand::Structure*>();
+	biomes = new HashMap<String, ModLand::GroundBiome*>();
 	creatures = new HashMap<String, ModCreature::Kind*>();
 	projectiles = new HashMap<String, ModProjectile::Kind*>();
 	items = new ArrayList<Item*>();
@@ -65,6 +77,7 @@ ContentMod::ContentMod(File* file) {
 	try {
 		source = ModSource::open(file);
 		readInformation();
+		readTexts();
 	} catch (Exception* e) {
 		error = e->getMessage();
 	}
@@ -74,6 +87,7 @@ ContentMod::ContentMod(platform::ByteStream* archive) {
 	createLists();
 	source = ModSource::open(archive, u"The file"_s);
 	readInformation();
+	readTexts();
 }
 
 void ContentMod::readInformation() {
@@ -96,6 +110,12 @@ void ContentMod::readInformation() {
 			}
 			interfaceScript = reader->getText(u"interface"_s, 100);
 		}
+		if (reader->has(u"world"_s)) {
+			if (api < 4) {
+				throw new IOException(u"\"world\" needs \"api\" 4"_s);
+			}
+			worldScript = reader->getText(u"world"_s, 100);
+		}
 		JSONArray* givenKeys = reader->getArray(u"keys"_s, MAX_KEYS);
 		if (givenKeys->length() > 0 && interfaceScript == nullptr) {
 			throw new IOException(u"\"keys\" need an \"interface\""_s);
@@ -113,6 +133,32 @@ void ContentMod::readInformation() {
 			key->action = (givenId + u"/"_s + key->name).toUpperCase();
 			keys->add(key);
 		}
+		JSONArray *givenOptions = reader->getArray(u"options"_s, ModOption::MAX_OPTIONS), *givenNeeds = reader->getArray(u"needs"_s, MAX_NEEDS);
+		if (api < 4 && givenOptions->length() + givenNeeds->length() > 0) {
+			throw new IOException(u"\"options\" and \"needs\" need \"api\" 4"_s);
+		}
+		for (int i = 0; i < givenOptions->length(); i++) {
+			at(u"Entry "_s + (i + 1) + u" of \"options\""_s, [&] {
+				ModOption* option = ModOption::read(new JsonReader(givenOptions->getJSONObject(i)));
+				for (ModOption* other : *options) {
+					if (other->name.equals(option->name)) {
+						throw new IOException(u"The name \""_s + option->name + u"\" is used twice"_s);
+					}
+				}
+				options->add(option);
+			});
+		}
+		for (int i = 0; i < givenNeeds->length(); i++) {
+			auto* entry = new JsonReader(givenNeeds->getJSONObject(i));
+			auto* need = new Need();
+			need->id = entry->getText(u"id"_s, 32);
+			need->version = entry->getText(u"version"_s, 20, u""_s);
+			entry->finish();
+			if (!isId(need->id) || need->id.equals(givenId) || (!need->version.isEmpty() && !need->version.matches(u"^[0-9]{1,6}(\\.[0-9]{1,6})*$"_s))) {
+				throw new IOException(u"Entry "_s + (i + 1) + u" of \"needs\" has a wrong id or version"_s);
+			}
+			needs->add(need);
+		}
 		reader->finish();
 		id = givenId;
 		name = givenName;
@@ -120,6 +166,99 @@ void ContentMod::readInformation() {
 	});
 	if (source->has(u"icon.png"_s)) {
 		at(u"icon.png"_s, [&] { icon = new MinicraftImage(platform::ImageFile::read(source->read(u"icon.png"_s, MAX_TEXTURE_SIZE), 16, 16), 16, 16); });
+	}
+}
+
+bool ContentMod::isAtLeast(String wanted) {
+	Array<String> parts = version.split(u"\\."_s), wantedParts = wanted.split(u"\\."_s);
+	auto read = [](const Array<String>& texts, int index) {
+		int number = 0; // Only the digits at the start count, so "2.1-beta" is like 2.1.
+		for (int i = 0; index < texts.length && i < Math::min(texts[index].length(), 6) && texts[index].charAt(i) >= u'0' && texts[index].charAt(i) <= u'9'; i++) {
+			number = number * 10 + (texts[index].charAt(i) - u'0');
+		}
+		return number;
+	};
+	for (int i = 0; i < wantedParts.length; i++) {
+		if (read(parts, i) != read(wantedParts, i)) {
+			return read(parts, i) > read(wantedParts, i);
+		}
+	}
+	return true;
+}
+
+void ContentMod::setNames() {
+	for (auto* title : *titles->entrySet()) {
+		Localization::setName(title->getKey(), translate(title->getValue()));
+	}
+	for (Key* key : *keys) {
+		Localization::setName(key->action, translate(key->title));
+	}
+}
+
+String ContentMod::translate(String text) {
+	String translated = texts->get(text);
+	return translated == nullptr ? text : translated;
+}
+
+void ContentMod::readTexts() {
+	texts->clear();
+	String path = u"lang/"_s + Localization::getSelectedLocale()->toLanguageTag().toLowerCase() + u".json"_s;
+	if (source == nullptr || !source->has(path)) {
+		return;
+	}
+	try {
+		auto* read = new JSONObject(source->read(path, MAX_JSON_SIZE)->readString());
+		for (String text : *read->keySet()) {
+			texts->put(text, read->getString(text));
+		}
+	} catch (Exception* e) { // Better in English than not at all
+		texts->clear();
+		Logging::GAMEHANDLER->warn(u"{} of the mod {} is damaged: {}"_s, Array<Object*> {box(path), box(id), box(e->getMessage())});
+	}
+}
+
+void ContentMod::updateLanguage() {
+	readTexts();
+	if (loaded) {
+		setNames();
+	}
+}
+
+void ContentMod::readSounds() {
+	ArrayList<String>* names = source->list(u"sounds"_s, u".wav"_s);
+	if (names->size() > MAX_SOUNDS) {
+		throw new IOException(u"There are more than "_s + MAX_SOUNDS + u" sounds"_s);
+	}
+	int size = 0;
+	for (String name : *names) {
+		String path = u"sounds/"_s + name + u".wav"_s;
+		at(path, [&] {
+			if (name.length() > 40 || !name.matches(u"^[a-z0-9][a-z0-9 -]*$"_s)) {
+				throw new IOException(u"The name can only have small letters, digits, spaces and -"_s);
+			}
+			platform::ByteStream* stream = source->read(path, MAX_SOUND_SIZE);
+			size += stream->bytes.length;
+			if (size > MAX_SOUNDS_SIZE) {
+				throw new IOException(u"All sounds together are too large"_s);
+			}
+			sounds->put(id + u"/"_s + name, Sound::read(stream));
+		});
+	}
+}
+
+String ContentMod::getSoundKey(String name) {
+	return sounds->containsKey(id + u"/"_s + name) ? id + u"/"_s + name : name;
+}
+
+Array<uint8_t> ContentMod::readSound(String key) {
+	if (!sounds->containsKey(key)) {
+		return nullptr;
+	}
+	try {
+		return source->read(u"sounds/"_s + key.substring(id.length() + 1) + u".wav"_s, MAX_SOUND_SIZE)->bytes;
+	} catch (IOException* e) { // It was deleted since then.
+		(void)e;
+		return nullptr;
 	}
 }
 
@@ -135,12 +274,7 @@ void ContentMod::load() {
 		return;
 	}
 	// Everything was checked, so nothing from here on can fail.
-	for (auto* title : *titles->entrySet()) {
-		Localization::setName(title->getKey(), title->getValue());
-	}
-	for (Key* key : *keys) {
-		Localization::setName(key->action, key->title);
-	}
+	setNames();
 	for (Tile* tile : *tiles) {
 		Tiles::add(tile);
 	}
@@ -156,11 +290,26 @@ void ContentMod::load() {
 			ModCreature::addSpawn(kind);
 		}
 	}
+	for (ModLand::Feature* feature : *features) {
+		ModLand::add(feature);
+	}
+	for (ModLand::Structure* structure : *structures) {
+		ModLand::add(structure);
+	}
+	for (auto* biome : *biomes->entrySet()) {
+		ModLand::add(biome->getKey(), biome->getValue());
+	}
+	for (ModEvent::Kind* event : *events) {
+		ModEvent::add(event);
+	}
+	if (rules != nullptr) {
+		ModRules::add(*rules);
+	}
 	if (scripts != nullptr) {
 		scripts->start();
 	}
 	loaded = true;
-	applyTextures();
+	applyResources();
 	Logging::GAMEHANDLER->info(u"Mod loaded: {} {}"_s, Array<Object*> {box(id), box(version)});
 }
 
@@ -168,7 +317,10 @@ bool ContentMod::hasWorldContent() {
 	if (source == nullptr) {
 		return false; // It cannot be loaded.
 	}
-	for (String file : Array<String> {u"items.json"_s, u"tiles.json"_s, u"recipes.json"_s, u"creatures.json"_s, u"projectiles.json"_s}) {
+	if (worldScript != nullptr) {
+		return true;
+	}
+	for (String file : Array<String> {u"items.json"_s, u"tiles.json"_s, u"recipes.json"_s, u"creatures.json"_s, u"projectiles.json"_s, u"features.json"_s, u"structures.json"_s, u"biomes.json"_s, u"rules.json"_s, u"events.json"_s}) {
 		if (source->has(file)) {
 			return true;
 		}
@@ -196,7 +348,10 @@ void ContentMod::removeRecipes() {
 	}
 }
 
-void ContentMod::applyTextures() {
+void ContentMod::applyResources() {
+	for (auto* sound : *sounds->entrySet()) {
+		Sound::add(sound->getKey(), sound->getValue());
+	}
 	for (auto* texture : *itemTextures->entrySet()) {
 		Renderer::spriteLinker->setSprite(SpriteLinker::SpriteType::Item, texture->getKey(), texture->getValue());
 	}
@@ -220,6 +375,7 @@ JSONArray* ContentMod::readList(String file, int maxEntries) {
 }
 
 void ContentMod::readContent() {
+	readSounds();
 	JSONArray *itemList = nullptr, *tileList = nullptr, *recipeList = nullptr, *creatureList = nullptr, *projectileList = nullptr;
 	at(u"items.json"_s, [&] { itemList = readList(u"items.json"_s, MAX_ITEMS); });
 	at(u"tiles.json"_s, [&] { tileList = readList(u"tiles.json"_s, MAX_TILES); });
@@ -274,6 +430,8 @@ void ContentMod::readContent() {
 	for (int i = 0; i < recipeList->length(); i++) {
 		at(u"recipes.json, entry "_s + (i + 1), [&] { readRecipe(new JsonReader(recipeList->getJSONObject(i))); });
 	}
+	readLand();
+	readWorld();
 	at(u"commands.json"_s, [&] {
 		JSONArray* list = readList(u"commands.json"_s, Chat::MAX_COMMANDS);
 		if (api < 3 && list->length() > 0) {
@@ -289,6 +447,7 @@ void ContentMod::readContent() {
 				throw new IOException(u"The script \""_s + command->script + u"\" has no function \""_s + command->name + u"\""_s);
 			}
 			command->scripts = scripts;
+			command->mod = this;
 			commands->add(command);
 		}
 	});
@@ -315,6 +474,65 @@ void ContentMod::readContent() {
 				scripts = new ModScripts(this, source);
 			}
 			scripts->load(interfaceScript);
+		});
+	}
+}
+
+void ContentMod::readLand() {
+	JSONArray *featureList = nullptr, *structureList = nullptr, *biomeList = nullptr;
+	at(u"features.json"_s, [&] { featureList = readList(u"features.json"_s, ModLand::MAX_FEATURES); });
+	at(u"structures.json"_s, [&] { structureList = readList(u"structures.json"_s, ModLand::MAX_STRUCTURES); });
+	at(u"biomes.json"_s, [&] { biomeList = readList(u"biomes.json"_s, ModLand::MAX_BIOMES); });
+	if (api < 4 && featureList->length() + structureList->length() + biomeList->length() > 0) {
+		throw new IOException(u"Features, structures and biomes need \"api\": 4 in mod.json"_s);
+	}
+	auto readAll = [&](String file, JSONArray* list, HashMap<String, String>* names, auto read) {
+		for (int i = 0; i < list->length(); i++) {
+			at(file + u", entry "_s + (i + 1), [&] {
+				auto* reader = new JsonReader(list->getJSONObject(i));
+				read(reader, readName(reader, names));
+			});
+		}
+	};
+	// The biomes are first, because the others can name them.
+	readAll(u"biomes.json"_s, biomeList, biomeNames, [&](JsonReader* reader, String name) { biomes->put(name, ModLand::GroundBiome::read(reader, this)); });
+	readAll(u"features.json"_s, featureList, new HashMap<String, String>(),
+		[&](JsonReader* reader, String name) { features->add(ModLand::Feature::read(reader, name, this)); });
+	readAll(u"structures.json"_s, structureList, new HashMap<String, String>(),
+		[&](JsonReader* reader, String name) { structures->add(ModLand::Structure::read(reader, name, this)); });
+}
+
+void ContentMod::readWorld() {
+	auto check = [&] {
+		if (api < 4) {
+			throw new IOException(u"This file needs \"api\": 4 in mod.json"_s);
+		}
+	};
+	if (source->has(u"rules.json"_s)) {
+		at(u"rules.json"_s, [&] {
+			check();
+			rules = ModRules::read(new JsonReader(new JSONObject(source->read(u"rules.json"_s, MAX_JSON_SIZE)->readString())));
+		});
+	}
+	JSONArray* list = nullptr;
+	at(u"events.json"_s, [&] {
+		list = readList(u"events.json"_s, ModEvent::MAX_EVENTS);
+		if (list->length() > 0) {
+			check();
+		}
+	});
+	for (int i = 0; i < list->length(); i++) {
+		at(u"events.json, entry "_s + (i + 1), [&] {
+			auto* reader = new JsonReader(list->getJSONObject(i));
+			events->add(ModEvent::Kind::read(reader, readName(reader, eventNames), this));
+		});
+	}
+	if (worldScript != nullptr) {
+		at(u"The script of the world"_s, [&] {
+			if (scripts == nullptr) {
+				scripts = new ModScripts(this, source);
+			}
+			scripts->load(worldScript);
 		});
 	}
 }
@@ -348,32 +566,67 @@ MinicraftImage* ContentMod::readTexture(String folder, String fullName, int widt
 	return image;
 }
 
-static String find(String name, String id, HashMap<String, String>* own, bool known, String kind) {
-	String shortName = name.startsWith(id + u"/"_s) ? name.substring(id.length() + 1) : name;
-	String found = own->get(shortName.toUpperCase());
-	if (found != nullptr) {
+ContentMod* ContentMod::findOwner(String name, HashMap<String, String>* ContentMod::*names, String* found) {
+	auto look = [&](ContentMod* mod, const String& shortName) {
+		*found = (mod->*names)->get(shortName.toUpperCase());
+		return *found != nullptr;
+	};
+	if (look(this, name.startsWith(id + u"/"_s) ? name.substring(id.length() + 1) : name)) {
+		return this;
+	}
+	for (Need* need : *needs) {
+		if (need->mod != nullptr && name.startsWith(need->id + u"/"_s) && look(need->mod, name.substring(need->id.length() + 1))) {
+			return need->mod;
+		}
+	}
+	return nullptr;
+}
+
+String ContentMod::find(String name, HashMap<String, String>* ContentMod::*names, bool known, String kind) {
+	String found;
+	if (findOwner(name, names, &found) != nullptr) {
 		return found;
 	}
 	if (name.contains(u"/"_s) || !known) {
-		throw new IOException(u"There is no "_s + kind + u" \""_s + name + u"\" in the game or in this mod"_s);
+		throw new IOException(u"There is no "_s + kind + u" \""_s + name + u"\" in the game, in this mod or in those that it needs"_s);
 	}
 	return name;
 }
 
 String ContentMod::findItem(String name) {
-	return find(name, id, itemNames, Items::contains(name), u"item"_s);
+	return find(name, &ContentMod::itemNames, Items::contains(name), u"item"_s);
 }
 
 String ContentMod::findTile(String name) {
-	return find(name, id, tileNames, Tiles::contains(name), u"tile"_s);
+	return find(name, &ContentMod::tileNames, Tiles::contains(name), u"tile"_s);
+}
+
+String ContentMod::findBiome(String name) {
+	return find(name, &ContentMod::biomeNames, Biomes::getLayerBiomes(LevelGen::SURFACE_LEVEL)->getBiome(name) != nullptr, u"biome of the surface"_s);
+}
+
+ArrayList<ModCreature::Kind*>* ContentMod::getCreatures() {
+	return new ArrayList<ModCreature::Kind*>(creatures->values());
 }
 
 ModCreature::Kind* ContentMod::findCreature(String name) {
-	return creatures->get(find(name, id, creatureNames, false, u"creature"_s));
+	String found = find(name, &ContentMod::creatureNames, false, u"creature"_s);
+	return findOwner(name, &ContentMod::creatureNames, &found)->creatures->get(found);
 }
 
 ModProjectile::Kind* ContentMod::findProjectile(String name) {
-	return projectiles->get(find(name, id, projectileNames, false, u"projectile"_s));
+	String found = find(name, &ContentMod::projectileNames, false, u"projectile"_s);
+	return findOwner(name, &ContentMod::projectileNames, &found)->projectiles->get(found);
+}
+
+ModEvent::Kind* ContentMod::findEvent(String name) {
+	String found = find(name, &ContentMod::eventNames, false, u"event"_s);
+	for (ModEvent::Kind* event : *findOwner(name, &ContentMod::eventNames, &found)->events) {
+		if (event->name.equals(found)) {
+			return event;
+		}
+	}
+	return nullptr;
 }
 
 static ToolType* findToolType(String name) {
@@ -385,8 +638,8 @@ static ToolType* findToolType(String name) {
 	throw new IOException(u"There is no tool \""_s + name + u"\""_s);
 }
 
-Array<ModTile::Drop> ContentMod::readDrops(JsonReader* entry) {
-	JSONArray* list = entry->getArray(u"drops"_s, 20);
+Array<ModTile::Drop> ContentMod::readDrops(JsonReader* entry, String field) {
+	JSONArray* list = entry->getArray(field, 20);
 	Array<ModTile::Drop> drops(list->length());
 	for (int i = 0; i < list->length(); i++) {
 		auto* reader = new JsonReader(list->getJSONObject(i));

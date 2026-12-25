@@ -29,6 +29,10 @@ bool ModReload::canRun() {
 	return !isWorldOpen() || (Game::player->health > 0 && !Game::player->isRemoved() && !Game::gameOver);
 }
 
+ModReload::Result ModReload::run(String id) {
+	return ContentMods::reloadInterface(id) ? Result::Applied : run();
+}
+
 ModReload::Result ModReload::run() {
 	if (!isWorldOpen()) {
 		ContentMods::reloadAll();

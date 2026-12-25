@@ -9,6 +9,7 @@
 #include "minicraft/level/noise/LevelNoise.h"
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
+#include "minicraft/mod/ModLand.h"
 #include "minicraft/util/Simplex.h"
 
 namespace minicraft {
@@ -616,6 +617,7 @@ ChunkManager::Chunk* LevelGen::createChunk(int x, int y, int level, int64_t seed
 			biome->generate(map, tileX + S * x, tileY + S * y);
 		}
 	}
+	ModLand::decorate(map, x, y, level, seed);
 	map->setChunkStage(x, y, ChunkManager::CHUNK_STAGE_UNFINISHED_STAIRS);
 	return map->getChunk(x, y);
 }

@@ -1,23 +1,24 @@
 -- What a player carries. In the creative mode, all items of the game are next to it.
 
 local style = require("style")
+local T = mod.text -- Finds the words in lang/, or shows these
 
 local function details(ui, item)
 	if not item then
-		ui:text("Nothing here", {color = style.muted, wrap = true})
+		ui:text(T("Nothing here"), {color = style.muted, wrap = true})
 		return
 	end
 	ui:text(item.title, {color = style.title, wrap = true, lines = 3})
 	ui:space(4)
 	if item.damage then
-		ui:text("Damage", {value = item.damage})
+		ui:text(T("Damage"), {value = item.damage})
 	end
 	if item.durability then
 		local left = math.ceil(item.durability * 100)
-		ui:text("Left", {value = `{left}%`, valueColor = if left > 20 then style.good else style.bad})
+		ui:text(T("Left"), {value = `{left}%`, valueColor = if left > 20 then style.good else style.bad})
 	end
 	if item.count > 1 then
-		ui:text("Amount", {value = item.count})
+		ui:text(T("Amount"), {value = item.count})
 	end
 end
 
@@ -61,27 +62,27 @@ end
 -- What is in the hand and what is worn, both ready for dragging
 local function worn(ui, player)
 	local held, armor = player.held, player.armorItem
-	ui:slot("hand", if held then {icon = held.name, count = held.count, bar = held.durability} else nil, if held then held.title else "Hand")
+	ui:slot("hand", if held then {icon = held.name, count = held.count, bar = held.durability} else nil, if held then held.title else T("Hand"))
 	ui:nextColumn()
 	local left = player.armor / player.maxArmor
-	ui:slot("armor", if armor then {icon = armor.name, bar = left} else nil, if armor then `{math.floor(left * 100)}%` else "Armor")
+	ui:slot("armor", if armor then {icon = armor.name, bar = left} else nil, if armor then `{math.floor(left * 100)}%` else T("Armor"))
 end
 
 local function actions(ui, player, items, index)
 	local item = items[index]
 	local wears = item and item.kind == "armor"
-	if ui:key("select", "Hold") and ui:activated("bag") and player:hold(index) then
+	if ui:key("select", T("Hold")) and ui:activated("bag") and player:hold(index) then
 		ui:sound("craft")
 		ui:close()
 	elseif ui:activated("bag") and player:hold(index) then -- With another key, or touched twice
 		ui:close()
 	end
-	if ui:key("drop-one", "Drop", "drop-stack") then
+	if ui:key("drop-one", T("Drop"), "drop-stack") then
 		player:drop(index)
 	elseif ui:pressed("drop-stack") then
 		player:drop(index, true)
 	end
-	if wears and ui:key("pickup", "Wear") then
+	if wears and ui:key("pickup", T("Wear")) then
 		player:wear(index)
 	end
 	local clicked = ui:tapped("bag", "right")
@@ -112,7 +113,7 @@ local function survival(ui, player)
 	worn(ui, player)
 	ui:nextColumn()
 	ui:space(2)
-	if ui:button("sort", "Sort") then
+	if ui:button("sort", T("Sort")) then
 		player:sort("kind")
 	end
 	ui:endColumns()
@@ -154,8 +155,8 @@ local function creative(ui, player)
 
 	local inBag = ui:focused("bag")
 	local shown = if inBag then items[index] elseif wanted then ui:describe(found[wanted]) else nil
-	ui:text(if shown then shown.title else "Nothing here", {color = style.title, value = if inBag then "Yours" else "All items", valueColor = style.muted})
-	ui:remember("search", ui:field("search", {hint = "Search all items", max = 30}))
+	ui:text(if shown then shown.title else T("Nothing here"), {color = style.title, value = if inBag then T("Yours") else T("All items"), valueColor = style.muted})
+	ui:remember("search", ui:field("search", {hint = T("Search all items"), max = 30}))
 	if ui:activated("search") then
 		ui:focus("all")
 	elseif ui:pressed("searcher-bar") then
@@ -175,15 +176,15 @@ local function creative(ui, player)
 		if not drop then
 			actions(ui, player, items, index)
 		end
-		if ui:key("D", "Delete") then
+		if ui:key("D", T("Delete")) then
 			player:delete(index, true)
 		end
 	else
-		ui:key("select", "Take")
+		ui:key("select", T("Take"))
 		if ui:activated("all") then
 			player:take(found[wanted])
 		end
-		if ui:key("pickup", "Stack") and wanted then
+		if ui:key("pickup", T("Stack")) and wanted then
 			player:take(found[wanted], true)
 		end
 	end

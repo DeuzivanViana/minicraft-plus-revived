@@ -42,6 +42,7 @@
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/ModCreature.h"
 #include "minicraft/mod/ModProjectile.h"
+#include "minicraft/mod/WorldNotes.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Load.h"
 #include "minicraft/saveload/SaveWriter.h"
@@ -97,6 +98,8 @@ Save::Save(String worldname, bool notify) : Save(new File(Game::gameDir + u"/sav
 	writeInventory(u"Inventory"_s, Game::player);
 	writeEntities(u"Entities"_s);
 	Host::save([this](String filename, List<String>* values) { writeToFile(location + filename + extension, values); });
+
+	WorldNotes::write(location, batch);
 
 	batch->unsavedTicks = Updater::unsavedTicks;
 	SaveWriter::submit(batch);

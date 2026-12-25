@@ -1,0 +1,16 @@
+[
+	{
+		"name": "ruby raid",
+		"title": "The Ruby Raid",
+		"level": "surface",
+		"time": "night",
+		"chance": 20,
+		"seconds": 240,
+		"waves": [
+			{ "creatures": { "ruby imp": 4 } },
+			{ "creatures": { "ruby imp": 6 } },
+			{ "creatures": { "ruby imp": 9 } }
+		],
+		"prize": [{ "item": "ruby", "min": 8, "max": 12 }]
+	}
+]

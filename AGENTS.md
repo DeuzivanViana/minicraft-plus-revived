@@ -4,7 +4,8 @@ Minicraft+ is a port of a Java game to C++20 and SDL3, for Linux and Android. It
 Portuguese, but keep code, comments, commits and guides in English.
 
 Read [docs/architecture.md](docs/architecture.md) before changing how parts work together, and [docs/modding.md](docs/modding.md) before
-anything about mods ([docs/modding-interface.md](docs/modding-interface.md) for their screens and commands). Designs and plans of past work are in `docs/superpowers`.
+anything about mods ([docs/modding-interface.md](docs/modding-interface.md) for their screens and commands,
+[docs/modding-world.md](docs/modding-world.md) for land, rules and events). Designs and plans of past work are in `docs/superpowers`.
 
 ## Rules that must not be broken
 
@@ -54,6 +55,7 @@ The code keeps the shape of the Java version, on top of the small library in `sr
 - **Static data** is filled by `initClass()`, called in a fixed order by `ClassInitializer.cpp`. A new class with static data needs a call
   there. A class whose name is saved or logged needs a line in `ClassRegistry.cpp`.
 - **Numbers of tiles** (`Tile::id`) of mods change each time the mods are loaded. Save and send names.
+- **Languages:** a new text of the game goes into `en-us.json` and `pt-br.json`, and a test compares them.
 - **Mods are loaded again while the game runs** (`ModReload`). A new list to which mods add needs a `removeMods` that `ContentMods::reloadAll` calls.
 - **Global state of one player**, such as `Game::player`, belongs to a guest while the host works for that guest. A new variable like this has
   to be added to `Guest::exchange`, or guests will change that of the host.

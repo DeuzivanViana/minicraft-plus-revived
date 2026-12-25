@@ -8,7 +8,8 @@ function spawned(self)
 	-- This also runs when a world is opened again. "data" is saved, so it tells both cases apart.
 	if not self.data.phase then
 		self.data.phase = 1
-		world.notifyAll("The Ruby King has come!")
+		world.notifyAll(mod.text("The Ruby King has come!"))
+		world.playSound("ruby") -- sounds/ruby.wav
 	end
 end
 
@@ -41,13 +42,14 @@ end
 function hurt(self)
 	if self.data.phase == 1 and self.health < self.maxHealth * PHASE_TWO then
 		self.data.phase = 2
-		world.notifyAll("The Ruby King is angry!")
+		world.notifyAll(mod.text("The Ruby King is angry!"))
 		world.playSound("bossdeath")
-		world.spawn("ruby imp", self.level, self.x - 24, self.y)
-		world.spawn("ruby imp", self.level, self.x + 24, self.y)
+		for i = 1, mod.option("imps") do -- The player decides it in Options, Mods.
+			world.spawn("ruby imp", self.level, self.x - 48 + i * 24, self.y)
+		end
 	end
 end
 
 function died(self)
-	world.notifyAll("The Ruby King was defeated!")
+	world.notifyAll(mod.text("The Ruby King was defeated!"))
 end

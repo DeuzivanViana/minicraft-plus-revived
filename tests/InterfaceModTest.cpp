@@ -265,6 +265,8 @@ TEST(interface_mod_has_commands) {
 	CHECK(!command("/help give").empty());
 	CHECK_EQUAL(command("/help nothing"), std::string("There is no command nothing"));
 	CHECK_EQUAL(command("/list"), std::string("1 playing: Player"));
+	CHECK_EQUAL(command("/mute Player"), std::string("You cannot mute yourself"));
+	CHECK_EQUAL(command("/unmute bob"), std::string("You did not mute bob"));
 	CHECK_EQUAL(command("/msg nobody hello"), std::string("Nobody here is called nobody"));
 	CHECK_EQUAL(command("/msg Player hello"), std::string("Player to you: hello"));
 	CHECK(command("/msg Player").find("<player>") != std::string::npos); // How it is used

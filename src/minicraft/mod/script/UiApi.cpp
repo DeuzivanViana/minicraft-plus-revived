@@ -326,7 +326,7 @@ void ModScripts::addUiType() {
 	add("close", [this](ModUi*, const Arguments& arguments) -> Value { return requireScreen(arguments)->close(), Value(); });
 	add("sound", [this](ModUi*, const Arguments& arguments) -> Value {
 		String sound = String::fromUtf8(arguments.text(1, api::MAX_NAME));
-		if (mayAct()) Sound::play(sound);
+		if (mayAct()) Sound::play(mod->getSoundKey(sound));
 		return {};
 	});
 

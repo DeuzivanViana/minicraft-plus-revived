@@ -79,6 +79,10 @@ String ToolItem::getDisplayName() {
 		return Item::getDisplayName();
 	}
 	if (!type->noLevel) {
+		String both = LEVEL_NAMES[level] + u" "_s + type->toString();
+		if (Localization::has(both)) { // Not every language puts the material first.
+			return u" "_s + Localization::getLocalized(both, Array<Object*>());
+		}
 		return u" "_s + Localization::getLocalized(LEVEL_NAMES[level], Array<Object*>()) + u" "_s
 			   + Localization::getLocalized(type->toString(), Array<Object*>());
 	} else {

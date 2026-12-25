@@ -11,10 +11,11 @@ Turn on **Developer Mode** in Options, Mods. Then **F10** opens and closes it. T
 | Items | Gives any item, drops it on the ground or puts it in the hand |
 | Player | God mode, noclip, endless stamina and food, speed, stats, potion effects, teleport |
 | World | Time, game speed, game mode, difficulty, level, recipes, saving |
-| Creatures | Chooses what the *Create* tool creates, creates spawners, removes creatures |
+| Creatures | Chooses what the *Create* tool creates, those of mods too, creates spawners, removes creatures |
 | Blocks | Chooses what the *Paint* and *Rectangle* tools place |
 | Performance | Frame, tick and editor times, memory, number of entities by type |
 | Mods | The mods of the player and their errors; loads them again, also by itself when a file changes |
+| Mod editor | Edits the text files of mods in folders and shows the change in the game at once; creates mods, items, blocks and creatures with a first picture |
 | Log | The messages of the game, with filters |
 | Sprites | The sprite sheets that are loaded |
 

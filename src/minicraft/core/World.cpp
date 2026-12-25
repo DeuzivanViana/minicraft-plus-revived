@@ -9,6 +9,9 @@
 #include "minicraft/entity/furniture/Bed.h"
 #include "minicraft/entity/mob/Player.h"
 #include "minicraft/level/Level.h"
+#include "minicraft/mod/ModEvent.h"
+#include "minicraft/mod/ModRules.h"
+#include "minicraft/mod/WorldNotes.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Load.h"
 #include "minicraft/screen/AchievementsDisplay.h"
@@ -93,7 +96,11 @@ void World::resetGame(bool keepPlayer) {
 
 	// Adds a new player
 	if (keepPlayer) {
-		player = new Player(player, input);
+		Player* previous = player;
+		player = new Player(previous, input);
+		if (previous != nullptr && previous->health <= 0 && ModRules::get().keepItems) {
+			player->takeItems(previous);
+		}
 	} else {
 		player = new Player(nullptr, input);
 	}
@@ -114,6 +121,8 @@ void World::initWorld() {
 	// This is a full reset; everything.
 	Logging::WORLD->debug(box(u"Resetting world..."_s));
 	Host::forgetWorld();
+	ModEvent::forgetWorld();
+	WorldNotes::open(WorldSelectDisplay::hasLoadedWorld() ? Game::gameDir + u"/saves/"_s + WorldSelectDisplay::getWorldName() : nullptr);
 
 	PlayerDeathDisplay::shouldRespawn = false;
 	resetGame();

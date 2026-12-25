@@ -155,13 +155,16 @@ Image* ImageFile::read(ByteStream* stream, int width, int height) {
 	return read(stream);
 }
 
-void ImageFile::writePng(Image* image, File* file) {
+void ImageFile::writePng(Image* image, File* file, bool transparent) {
+	const int channels = transparent ? 4 : 3;
 	Array<int> pixels = image->getPixels();
-	Array<uint8_t> colors(pixels.length * 3);
-	for (int i = 0; i < pixels.length; i++)
-		for (int k = 0; k < 3; k++) colors[i * 3 + k] = static_cast<uint8_t>(pixels[i] >> (16 - 8 * k));
+	Array<uint8_t> colors(pixels.length * channels);
+	for (int i = 0; i < pixels.length; i++) {
+		for (int k = 0; k < 3; k++) colors[i * channels + k] = static_cast<uint8_t>(pixels[i] >> (16 - 8 * k));
+		if (transparent) colors[i * 4 + 3] = static_cast<uint8_t>(pixels[i] >> 24);
+	}
 	int size = 0;
-	unsigned char* data = stbi_write_png_to_mem(colors.data(), image->getWidth() * 3, image->getWidth(), image->getHeight(), 3, &size);
+	unsigned char* data = stbi_write_png_to_mem(colors.data(), image->getWidth() * channels, image->getWidth(), image->getHeight(), channels, &size);
 	bool saved = data && SDL_SaveFile(file->getPath().toUtf8().c_str(), data, static_cast<std::size_t>(size));
 	STBIW_FREE(data);
 	if (!saved) throw new IOException(file->getPath() + u": "_s + String::fromUtf8(std::string(SDL_GetError())));

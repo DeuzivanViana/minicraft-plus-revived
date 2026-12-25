@@ -44,7 +44,8 @@ public:
 	static Image* read(ByteStream* stream);
 	/** Reads an image that has to have this size. It is checked before the memory for the pixels is taken. */
 	static Image* read(ByteStream* stream, int width, int height);
-	static void writePng(Image* image, File* file);
+	/** Writes an image without its transparency, unless that is wanted. */
+	static void writePng(Image* image, File* file, bool transparent = false);
 };
 
 } // namespace platform

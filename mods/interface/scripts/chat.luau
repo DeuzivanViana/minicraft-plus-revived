@@ -1,13 +1,13 @@
 -- The chat, and the last messages over the game.
 
 local style = require("style")
+local T = mod.text -- Finds the words in lang/, or shows these
 
 local chat = {}
 
 local LEFT = 4 -- The space between the boxes and the side of the screen
 local WIDTH = 216 -- Of the messages, in pixels
 local ROW = 10
-local SECONDS = 8 -- How long a new message stays over the game
 
 -- The lines of messages, each with the length of the name at its start.
 local function wrap(messages)
@@ -45,7 +45,7 @@ end
 function chat.recent(ui, player)
 	local recent = {}
 	for _, message in player:messages(10) do
-		if message.age < SECONDS then
+		if message.age < mod.option("message-seconds") then
 			table.insert(recent, message)
 		end
 	end
@@ -113,7 +113,7 @@ function chat.screen(ui, player, start)
 	-- From the bottom: the hearts, what is written, the words for it, and the messages. Nothing touches another box.
 	local top = ui.height - 41
 	ui:at(LEFT, top, ui.width - 2 * LEFT, 14)
-	local line = ui:field("line", {hint = "Write something", max = 200})
+	local line = ui:field("line", {hint = T("Write something"), max = 200})
 
 	-- The words are only looked for after the line changed, because there are many items.
 	if line ~= ui:recall("line") then
@@ -132,7 +132,7 @@ function chat.screen(ui, player, start)
 	end
 	show(ui, wrap(player:messages(40)), top)
 	ui:hints(0, -20) -- The buttons of a phone are enough.
-	if ui:key("TAB", "Complete") and ui:recall("word") then
+	if ui:key("TAB", T("Complete")) and ui:recall("word") then
 		ui:setText("line", ui:recall("word"))
 	end
 

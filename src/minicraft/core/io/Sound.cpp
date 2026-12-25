@@ -31,33 +31,51 @@ void Sound::resetSounds() {
 	sounds->clear();
 }
 
+Sound* Sound::convert(platform::WavFile* file) {
+	if (!file->pcm || file->channels < 1 || file->channels > CHANNELS || file->sampleRate != SAMPLE_RATE || file->bitsPerSample != 16) {
+		return nullptr;
+	}
+	if (file->channels == 2) {
+		return new Sound(file->samples);
+	}
+	Array<int16_t> raw = newArray<int16_t>(file->samples.length * 2);
+	for (int i = 0; i < file->samples.length; ++i) {
+		raw[i * 2] = file->samples[i];
+		raw[i * 2 + 1] = file->samples[i];
+	}
+	return new Sound(raw);
+}
+
+Sound* Sound::read(platform::ByteStream* in) {
+	Sound* sound = convert(new platform::WavFile(in));
+	if (sound == nullptr) {
+		throw new IOException(u"Sounds have to be 16 bit PCM with 44100 Hz, mono or stereo"_s);
+	}
+	return sound;
+}
+
+void Sound::add(String key, Sound* sound) {
+	sounds->put(key, sound);
+}
+
+void Sound::removeMods() {
+	for (String key : sounds->keySet()->toArray(newArray<String>(0))) {
+		if (key.contains(u"/"_s)) {
+			sounds->remove(key);
+		}
+	}
+}
+
 void Sound::loadSound(String key, platform::ByteStream* in, String pack) {
 	try {
 		platform::WavFile* file = new platform::WavFile(in);
-		if (!file->pcm || file->channels > CHANNELS || file->sampleRate != SAMPLE_RATE || file->bitsPerSample != 16) {
+		Sound* sound = convert(file);
+		if (sound == nullptr) {
 			Logging::RESOURCEHANDLER_SOUND->error(u"Unsupported audio format of file \"{}\" in pack \"{}\": {} channel(s), {} Hz, {} bit"_s,
 				Array<Object*> {box(key), box(pack), box(file->channels), box(file->sampleRate), box(file->bitsPerSample)});
 			return;
 		}
-
-		Array<int16_t> raw0 = file->samples;
-		Array<int16_t> raw1;
-		if (file->channels == 1) {
-			raw1 = newArray<int16_t>(raw0.length * 2);
-			for (int i = 0; i < raw0.length; ++i) {
-				raw1[i * 2] = raw0[i];
-				raw1[i * 2 + 1] = raw0[i];
-			}
-		} else if (file->channels != 2) { // This should not be executed.
-			Logging::RESOURCEHANDLER_SOUND->error(
-				u"Audio source \"{}\" in pack \"{}\" is neither mono nor stereo, which is not supported."_s,
-				Array<Object*> {box(key), box(pack)});
-			return;
-		} else {
-			raw1 = raw0;
-		}
-
-		sounds->put(key, new Sound(raw1));
+		sounds->put(key, sound);
 	} catch (IOException* e) {
 		(void)e;
 		CrashHandler::errorHandle(e, new CrashHandler::ErrorInfo(u"Audio Could not Load"_s, CrashHandler::ErrorInfo::ErrorType::REPORT,

@@ -79,6 +79,9 @@ the values of that guest into them. Nothing of this runs in a game that is not o
 | What exists in the world | `mod/ModCreature`, `mod/ModProjectile`, `mod/ScriptedItem`, `mod/ModTile` |
 
 | Screens and the status display that scripts describe | `mod/ui/ModUi` (the parts), `mod/ui/ModScreen`, `mod/ui/ModInterface` (which mod shows what) |
+| Veins, structures and biomes in new land (called by `LevelGen` and `Level::linkChunk`) | `mod/ModLand` |
+| Rules and invasions of mods | `mod/ModRules`, `mod/ModEvent` |
+| What a world remembers for players and mods, in its file `mods.json` | `mod/WorldNotes` |
 | Chat and commands | `mod/chat/Chat` |
 | What scripts can do with screens, players and commands | `mod/script/UiApi`, `mod/script/PlayerApi`, `mod/script/ChatApi` |
 
@@ -92,7 +95,8 @@ collector does not have to look into Luau. Everything happens on the game thread
 ## Loading mods again
 
 `ContentMods::reloadAll` takes everything of mods out of the lists of the game and loads the mods as their files are now. A world is full of
-their content, so `ModReload` saves it, closes it, and opens it again after that. If the save fails, nothing changes. Mods that were compiled
+their content, so `ModReload` saves it, closes it, and opens it again after that. If the save fails, nothing changes. A single mod
+without content for worlds is replaced in place, and its open screens start again. Mods that were compiled
 into the game (`mod/Mod.h`) only have to be started and stopped.
 
 ## Tests
@@ -104,6 +108,9 @@ into the game (`mod/Mod.h`) only have to be started and stopped.
 | `SaveTest` | The bytes of the saves, and interrupted or failed saves |
 | `RobustnessTest` | Damaged and hostile files |
 | `JsonModTest` | Mods in the folder `mods`, also damaged ones |
+| `ModPartsTest` | Sounds, options, needs and languages of mods |
+| `ModLandTest`, `ModWorldTest` | New land, rules, events and scripts of worlds |
+| `ModEditorTest` | What the Mod editor of the Developer Mode writes into mods |
 | `ModReloadTest` | Loading mods again, also with a world open, and turning compiled mods on and off |
 | `ScriptTest` | The sandbox: endless loops, memory, forbidden functions |
 | `ScriptedModTest` | Creatures, projectiles, items and the API of scripts, and the whole fight against the Ruby King |

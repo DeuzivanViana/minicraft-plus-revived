@@ -16,15 +16,21 @@ public:
 	static void loadAll();
 	/** Forgets all mods and loads those that are on, as their files are now. No world may be open. */
 	static void reloadAll();
-	/** All mods that were found, also those that are off or have an error. */
 	/**
 	 * Turns mods on and off without touching the world, if all changes are in mods that add nothing to worlds.
 	 * Returns false if that is not possible, and then does nothing.
 	 */
 	static bool applyInterfaces();
+	/** Loads one mod again, as its files are now, if it adds nothing to worlds. Returns false if that is not possible, and then does nothing. */
+	static bool reloadInterface(String id);
+	/** All mods that were found, also those that are off or have an error. */
 	static ArrayList<ContentMod*>* getAll();
-	/** Gives the textures of the mods to the game again, after the resource packs replaced all textures. */
-	static void applyTextures();
+	/** Gives the textures and sounds of the mods to the game again, after the resource packs replaced them. */
+	static void applyResources();
+	/** Has to be called after the player chose another language. */
+	static void updateLanguage();
+	/** The file of a sound of a mod, or null. */
+	static Array<uint8_t> readSound(String key);
 
 	/** Turns a mod on or off, which counts after the next `reloadAll`. */
 	static void setEnabled(ContentMod* mod, bool enabled);

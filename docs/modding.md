@@ -1,7 +1,8 @@
 # Mods
 
 **State:** mods can add items, tiles, recipes, creatures and bosses with JSON files, say in Luau scripts what they do, and replace the screens of
-the game, with a chat and commands. World generation and rules come later. The reasons are in the designs of the
+the game, with a chat and commands. They can also change new land and the rules, and start events ([modding-world.md](modding-world.md)).
+The reasons are in the designs of the
 [foundation](superpowers/specs/2026-12-25-mod-foundation-design.md), of the [JSON mods](superpowers/specs/2026-12-25-json-mods-design.md) and
 of the [behavior](superpowers/specs/2026-12-25-luau-behavior-design.md). Screens, commands and keys have a guide of their own:
 [modding-interface.md](modding-interface.md).
@@ -14,12 +15,15 @@ Android, alone and in multiplayer.
 | 1 | Registries, missing content, guides | done |
 | 2 | Folder of mods, `mod.json`, items, tiles and recipes in JSON, screen to turn mods on and off, import button | done |
 | 3 | Scripts in Luau: creatures, bosses, projectiles, items | done |
-| 3b | Events of the world, such as an invasion at night | planned |
+| 3b | Events of the world, such as an invasion at night | done |
 | 4 | Loading again without a restart, screens, status display, keys, menus, chat, commands | done |
-| 4b | World generation, rules | planned |
+| 4b | World generation, rules | done |
 
 `mods/dev` is something else: the Developer Mode, a tool in C++ that is compiled into the PC version through `minicraft::Mod`. Players turn it
-on in the same screen. It helps to make mods: F10, Mods shows their errors and can load them again whenever one of their files changes.
+on in the same screen. It helps to make mods: F10, Mods shows their errors and can load them again whenever one of their files changes. F10, Mod editor creates a mod,
+adds items, blocks and creatures through forms, with a first picture to paint over, and edits the text files. It only writes into mods that
+are folders. A mod without content for worlds, such as one with only screens, is loaded again while the world goes on. For others the world is
+saved and opened again.
 
 ## Installing
 
@@ -44,13 +48,38 @@ player leaves that screen: a world that is open is saved and opened again. "Relo
     textures/tile/<name>.png   16 x 16 pixels, one for each tile
     textures/projectile/<name>.png   8 x 8 pixels
     icon.png                   16 x 16 pixels, for the list of mods
+    sounds/<name>.wav          what `playSound` plays
+    features.json, structures.json, biomes.json   what is added to new land
+    rules.json, events.json    rules of the game, and invasions
+    lang/<language>.json       translations, like `lang/pt-br.json`
+    touch.json                 where the buttons of a phone are
     textures/creature/<name>.png     four pictures side by side: front, back, and two steps to the right
 
 File names are in lower case. A field that is not listed here is an error, so that a misspelled one does not go unnoticed.
 
-`mod.json`: `api` (4; mods with 3 cannot have touch buttons, mods with 2 also no screens, keys, menus and commands, and mods with 1 also no creatures,
+`mod.json`: `api` (4; mods with 3 cannot have touch buttons, options, `needs` and what
+[modding-world.md](modding-world.md) describes, mods with 2 also no screens, keys, menus and commands, and mods with 1 also no creatures,
 projectiles and scripts), `id` (small letters, digits and `-`, up to 32), `name`, `version`, and optionally `description`, `author`,
-`interface` and `keys`, see [modding-interface.md](modding-interface.md).
+`interface` and `keys`, see [modding-interface.md](modding-interface.md), `world`, the script that hears what happens in the
+world, see [modding-world.md](modding-world.md), and `options` and `needs`:
+
+    "options": [
+        {"name": "hard", "title": "Hard mode", "type": "toggle", "default": true},
+        {"name": "waves", "title": "Waves", "type": "number", "min": 1, "max": 9, "default": 3},
+        {"name": "color", "title": "Color", "type": "choice", "choices": ["red", "blue"]}],
+    "needs": [{"id": "library", "version": "1.2"}]
+
+**Options** are shown with the mod in Options, Mods. A script reads them with `mod.option("waves")`, and cannot change them. A change counts at once,
+so ask each time. In multiplayer, those of the host count. **Needs** are other mods that have to be there, in this version or a newer one (leave
+`version` out for any). They are loaded first, and their items, tiles, creatures and projectiles can be used by their full names, like
+`library/crystal`.
+
+**Sounds** are 16 bit PCM with 44100 Hz, mono or stereo, up to 1 MB each, 100 of them and 16 MB together. Guests get them the first time that
+they are played.
+
+**Translations** are a list of English texts and what is shown instead: `{"Ruby Crown": "Coroa de Rubi"}`. The titles of items, tiles, creatures, keys and
+options, the description of the mod and the help of its commands are found by themselves. Scripts use `mod.text("Hello")`, which returns the same text if
+there is no translation. In multiplayer, everybody sees the language of the host. The letters that the game can draw are in `gfx/Font.h`.
 
 Items and tiles have a `name` and an optional `title`, which is what the player sees. Without it, `ruby lamp` is shown as "Ruby Lamp".
 
@@ -77,7 +106,7 @@ A `material` and a `tool` can also have a `script`.
 Recipes have `station` (hands, workbench, oven, furnace, anvil, enchanter, loom or dye vat), `makes`, `amount` (default 1) and `needs`, up to 8
 items with their amounts. Players know them from the start.
 
-Names of items and tiles are looked up in the mod first, then in the game. Other mods cannot be used yet.
+Names of items and tiles are looked up in the mod first, then in the game. Those of other mods need their full name and an entry in `needs`.
 
 | Creature field | Meaning | Default |
 | --- | --- | --- |
@@ -143,7 +172,7 @@ Only players: `payStamina(amount)`, which returns false if there is none left, `
 | `isAlive(creature, level)` | whether at least one of this kind of the mod lives there |
 | `creatures(level, x, y, radius)` | list of creatures up to 1000 pixels around, without players |
 | `time()` | morning, day, evening or night |
-| `playSound(name)` | a file of `data/assets/sounds` without its ending. Unknown ones are silent |
+| `playSound(name)` | a file of `sounds` of the mod or of `data/assets/sound`, without its ending. Unknown ones are silent |
 | `notifyAll(text)` | |
 | `drop(item, level, x, y, amount)` | |
 
@@ -189,13 +218,13 @@ New kinds of content need the same care, and a test in `tests/ModContentTest.cpp
 - **The API has a version**, which `mod.json` names. Scripts only see the API, never classes of the game.
 - **Multiplayer:** the host runs the mods and sends finished pictures, so guests do not need them. A mod works for guests when it uses the
   player and the level it is given, not `Game::player` stored from before. See [architecture.md](architecture.md#multiplayer).
-- **World generation runs on several threads**, and a Luau state belongs to one thread. Each generator needs its own state, and the result may
-  only depend on the seed and the position.
+- **World generation runs on several threads**, which read the lists of `ModLand`, so it uses only JSON. A Luau state belongs to one thread. With
+  scripts, each generator would need its own state, and the result may only depend on the seed and the position.
 
 ## Known gaps
 
 - `TorchTile` saves the id of the tile below it. Ids of mods are not stable, so this has to change before a torch can stand on a tile of a mod.
   Until then the list of tiles that accept torches, fences and signs has none of mods.
-- Tiles of mods do not appear in new land.
 - `PotionType::valueOf` refuses unknown names. Effects of mods need a way to be kept.
-- Mods have no sounds of their own, no spawners and cannot change creatures of the game.
+- Mods have no spawners and cannot change creatures of the game.
+- An event is over when the world is closed.

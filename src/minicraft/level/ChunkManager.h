@@ -62,6 +62,8 @@ public:
 		Array<int16_t> data;
 		/** Only used while the chunk is generated. */
 		LevelNoise* noise = nullptr;
+		/** What mods put on its tiles, until the chunk becomes a part of a level. Null if there is nothing. See `ModLand`. */
+		ArrayList<Object*>* extras = nullptr;
 		int16_t stage = 0;
 		/** Whether the chunk is waiting for the generator. */
 		bool requested = false;

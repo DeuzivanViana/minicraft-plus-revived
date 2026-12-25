@@ -404,7 +404,7 @@ void ResourcePackDisplay::reloadResources() {
 		}
 	}
 
-	ContentMods::applyTextures();
+	ContentMods::applyResources();
 	SpriteAnimation::refreshAnimations();
 	Renderer::spriteLinker->updateLinkedSheets();
 	Localization::loadLanguage();

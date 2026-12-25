@@ -48,6 +48,8 @@
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/level/tile/WaterTile.h"
+#include "minicraft/mod/ModRules.h"
+#include "minicraft/mod/script/ModScripts.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/screen/AchievementsDisplay.h"
@@ -319,6 +321,7 @@ void Player::tick() {
 		hunger = 0;
 	} // Error correction
 
+	const int hungerTicksBefore = stamHungerTicks;
 	if (stamina < maxStamina) {
 		stamHungerTicks -= diffIdx; // Affect hunger if not at full stamina; this is 2 levels away from a hunger "burger".
 		if (stamina == 0) {
@@ -342,6 +345,12 @@ void Player::tick() {
 		if (stepCount >= hungerStepCount[diffIdx]) {
 			stamHungerTicks--; // hunger due to exercise.
 			stepCount = 0;     // reset.
+		}
+
+		if (ModRules::get().hunger != 100) {
+			const int used = (hungerTicksBefore - stamHungerTicks) * ModRules::get().hunger + hungerRest;
+			stamHungerTicks = hungerTicksBefore - used / 100;
+			hungerRest = used % 100;
 		}
 
 		if (stamHungerTicks <= 0) {
@@ -1212,6 +1221,19 @@ void Player::findStartPos(Level* level, bool setSpawn) {
 	this->y = spawnPos->y * 16 + 8;
 }
 
+void Player::takeItems(Player* other) {
+	for (Item* item : *other->inventory->getItems()) {
+		inventory->add(item);
+	}
+	other->inventory->clearInv();
+	activeItem = other->activeItem;
+	curArmor = other->curArmor;
+	armor = other->armor;
+	armorDamageBuffer = other->armorDamageBuffer;
+	other->activeItem = nullptr;
+	other->curArmor = nullptr;
+}
+
 void Player::respawn(Level* level) {
 	if (!level->getTile(spawnx, spawny)->maySpawn()) {
 		findStartPos(
@@ -1254,6 +1276,12 @@ int Player::getLightRadius() {
 void Player::die() {
 	score -= score / 3; // Subtracts score penalty (minus 1/3 of the original score)
 	resetMultiplier();
+	ModScripts::callWorlds("playerDied", {ModScripts::toValue(this)});
+	if (ModRules::get().keepItems) { // The next player takes them.
+		Sound::play(u"death"_s);
+		Mob::die();
+		return;
+	}
 
 	// Make death chest
 	DeathChest* dc = new DeathChest(this);
@@ -1286,6 +1314,8 @@ void Player::doHurt(int damage, Direction* attackDir) {
 	if (Game::isMode(u"minicraft.settings.mode.creative"_s) || hurtTime > 0 || Bed::inBed(this)) {
 		return;
 	} // Can't get hurt in creative, hurt cooldown, or while someone is in bed
+
+	damage = ModRules::scale(damage, ModRules::get().damageToPlayers);
 
 	int healthDam = 0;
 	int armorDam = 0;

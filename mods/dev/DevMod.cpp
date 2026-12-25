@@ -19,7 +19,7 @@ public:
 	String getId() override { return u"developer-mode"_s; }
 	String getName() override { return u"Developer Mode"_s; }
 	String getDescription() override {
-		return u"F10 opens an editor that pauses the game, changes the world, creates items and creatures, and shows errors of mods."_s;
+		return u"F10 opens an editor that pauses the game, changes the world, edits mods while they run, and creates items, blocks and creatures for them."_s;
 	}
 
 	void start() override {

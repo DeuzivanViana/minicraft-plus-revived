@@ -16,8 +16,11 @@
 #include "minicraft/level/Level.h"
 #include "minicraft/mod/ContentMod.h"
 #include "minicraft/mod/ModCreature.h"
+#include "minicraft/mod/ModEvent.h"
+#include "minicraft/mod/ModOption.h"
 #include "minicraft/mod/ModProjectile.h"
 #include "minicraft/mod/ModSource.h"
+#include "minicraft/mod/WorldNotes.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/util/Logging.h"
 
@@ -87,7 +90,9 @@ ModScripts::ModScripts(ContentMod* mod, ModSource* source)
 	addDataType();
 	addUiType();
 	addWorld();
+	addWorldEvents();
 	addCommandWorld();
+	addMod();
 	environment->addFunction("", "print", guarded([this](const Arguments& arguments) -> Value {
 		if (!mayAct()) return {};
 		std::string line;
@@ -169,6 +174,13 @@ Value ModScripts::call(String name, const char* function, const std::vector<Valu
 	} catch (const Error& error) {
 		stop(error.what());
 		return {};
+	}
+}
+
+void ModScripts::callWorlds(const char* function, const std::vector<Value>& arguments) {
+	if (all == nullptr) return;
+	for (ModScripts* scripts : *all) {
+		if (scripts->mod->worldScript != nullptr) scripts->call(scripts->mod->worldScript, function, arguments);
 	}
 }
 
@@ -366,31 +378,38 @@ void ModScripts::addEntityType() {
 	entityType = environment->addType(std::move(type));
 }
 
+/** A value for a script that something remembered. */
+static Value fromSaved(Object* value) {
+	if (value == nullptr) return {};
+	if (isBoxed<bool>(value)) return unbox<bool>(value);
+	if (isBoxed<String>(value)) return unbox<String>(value).toUtf8();
+	return unbox<double>(value);
+}
+
+/** A value of a script that can be remembered. Nil becomes null. */
+static Object* toSaved(const Value& value, const std::string& place) {
+	if (value.text.size() > ModCreature::MAX_DATA_SIZE) throw Error("this is too long for " + place);
+	switch (value.kind) {
+		case Value::Kind::Nil: return nullptr;
+		case Value::Kind::Boolean: return box(value.boolean);
+		case Value::Kind::Text: return box(String::fromUtf8(value.text));
+		case Value::Kind::Number:
+			if (!std::isfinite(value.number)) throw Error(place + " cannot have endless numbers");
+			return box(value.number);
+		default: throw Error(place + " can only have numbers, texts and booleans");
+	}
+}
+
 void ModScripts::addDataType() {
 	script::ObjectType type;
 	type.name = "data";
 	type.get = [](int64_t id, const std::string& field) -> Value {
-		Object* value = cast<ModCreature>(requireMob(id))->getData(String::fromUtf8(field));
-		if (value == nullptr) return {};
-		if (isBoxed<bool>(value)) return unbox<bool>(value);
-		if (isBoxed<String>(value)) return unbox<String>(value).toUtf8();
-		return unbox<double>(value);
+		return fromSaved(cast<ModCreature>(requireMob(id))->getData(String::fromUtf8(field)));
 	};
 	type.set = [this](int64_t id, const std::string& field, const Value& value) {
 		if (stopped) throw Error("the scripts of this mod were stopped");
-		if (field.size() > ModCreature::MAX_DATA_SIZE || value.text.size() > ModCreature::MAX_DATA_SIZE) throw Error("this is too long for \"data\"");
-		Object* saved = nullptr;
-		switch (value.kind) {
-			case Value::Kind::Nil: break;
-			case Value::Kind::Boolean: saved = box(value.boolean); break;
-			case Value::Kind::Text: saved = box(String::fromUtf8(value.text)); break;
-			case Value::Kind::Number:
-				if (!std::isfinite(value.number)) throw Error("\"data\" cannot have endless numbers");
-				saved = box(value.number);
-				break;
-			default: throw Error("\"data\" can only have numbers, texts and booleans");
-		}
-		cast<ModCreature>(requireMob(id))->setData(String::fromUtf8(field), saved);
+		if (field.size() > ModCreature::MAX_DATA_SIZE) throw Error("this is too long for \"data\"");
+		cast<ModCreature>(requireMob(id))->setData(String::fromUtf8(field), toSaved(value, "\"data\""));
 	};
 	dataType = environment->addType(std::move(type));
 }
@@ -429,7 +448,7 @@ void ModScripts::addWorld() {
 	});
 	add("time", [](const Arguments&) -> Value { return Updater::getTime()->name().toLowerCase().toUtf8(); });
 	add("playSound", [this](const Arguments& arguments) -> Value {
-		String name = String::fromUtf8(arguments.text(0, MAX_NAME));
+		String name = mod->getSoundKey(String::fromUtf8(arguments.text(0, MAX_NAME)));
 		if (mayAct()) Sound::play(name);
 		return {};
 	});
@@ -445,6 +464,43 @@ void ModScripts::addWorld() {
 		const int amount = arguments.integer(4, 1, 100, 1);
 		if (level->isGenerated(x >> 4, y >> 4) && mayAct(amount)) level->dropItem(x, y, amount, Array<Item*> {Items::get(item)});
 		return {};
+	});
+}
+
+void ModScripts::addWorldEvents() {
+	auto add = [&](const char* name, script::Function function) { environment->addFunction("world", name, guarded(std::move(function))); };
+	add("startEvent", [this](const Arguments& arguments) -> Value { return ModEvent::start(mod->findEvent(String::fromUtf8(arguments.text(0, MAX_NAME)))); });
+	add("stopEvent", [](const Arguments&) -> Value {
+		ModEvent::stop();
+		return {};
+	});
+	add("event", [](const Arguments&) -> Value {
+		ModEvent* event = ModEvent::getCurrent();
+		if (event == nullptr) return {};
+		String name = event->getKind()->name;
+		return Value::tableOf({{"name", name.toUtf8()}, {"title", Localization::getLocalized(name, Array<Object*>()).toUtf8()},
+			{"wave", event->getWave()}, {"waves", event->getKind()->waves.length}, {"left", event->getCreaturesLeft()}, {"seconds", event->getSecondsLeft()}});
+	});
+	add("get", [this](const Arguments& arguments) -> Value { return fromSaved(WorldNotes::getValue(mod->id, String::fromUtf8(arguments.text(0, MAX_NAME)))); });
+	add("set", [this](const Arguments& arguments) -> Value {
+		WorldNotes::setValue(mod->id, String::fromUtf8(arguments.text(0, MAX_NAME)), toSaved(arguments.get(1), "world.set"));
+		return {};
+	});
+}
+
+void ModScripts::addMod() {
+	environment->addFunction("mod", "option", [this](const Arguments& arguments) -> Value {
+		String name = String::fromUtf8(arguments.text(0, MAX_NAME));
+		for (ModOption* option : *mod->options) {
+			if (!option->name.equals(name)) continue;
+			if (option->type == ModOption::Type::Toggle) return option->get() == 1;
+			if (option->type == ModOption::Type::Choice) return option->choices[option->get()].toUtf8();
+			return option->get();
+		}
+		throw Error("mod.json has no option \"" + name.toUtf8() + "\"");
+	});
+	environment->addFunction("mod", "text", [this](const Arguments& arguments) -> Value {
+		return mod->translate(String::fromUtf8(arguments.text(0, 4000))).toUtf8();
 	});
 }
 

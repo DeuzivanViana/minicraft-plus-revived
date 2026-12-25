@@ -107,7 +107,7 @@ void MouseTool::update(WorldView* view, Selection* selection) {
 			break;
 		case CREATE:
 			if (clicked)
-				Creatures::create(creature, creatureLevel, x, y);
+				Creatures::create(String::fromUtf8(creature), creatureLevel, x, y);
 			break;
 		default:
 			if (clicked) {

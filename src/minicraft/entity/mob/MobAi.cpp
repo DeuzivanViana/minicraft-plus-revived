@@ -15,6 +15,7 @@
 #include "minicraft/item/PotionType.h"
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/Tile.h"
+#include "minicraft/mod/script/ModScripts.h"
 
 namespace minicraft {
 
@@ -200,6 +201,7 @@ void MobAi::die(int points) {
 }
 
 void MobAi::die(int points, int multAdd) {
+	ModScripts::callWorlds("creatureDied", {ModScripts::toValue(this)});
 	for (Player* p : level->getPlayers()) {
 		p->addScore(points); // Add score for mob death
 		if (multAdd != 0) {

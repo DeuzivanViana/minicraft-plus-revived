@@ -3,12 +3,16 @@
 #include "minicraft/core/Game.h"
 #include "minicraft/core/Renderer.h"
 #include "minicraft/core/io/Localization.h"
+#include "minicraft/core/io/Sound.h"
 #include "minicraft/entity/EntityRegistry.h"
 #include "minicraft/gfx/SpriteAnimation.h"
 #include "minicraft/item/Items.h"
 #include "minicraft/level/ChunkGenerator.h"
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/mod/ContentMod.h"
+#include "minicraft/mod/ModLand.h"
+#include "minicraft/mod/ModOption.h"
+#include "minicraft/mod/ModRules.h"
 #include "minicraft/mod/script/ModScripts.h"
 #include "minicraft/mod/ui/ModInterface.h"
 #include "minicraft/mod/ui/ModUi.h"
@@ -47,6 +51,48 @@ static HashSet<String>* readDisabled() {
 	return disabled;
 }
 
+/** Loads a mod after those that it needs. `waiting` has the ids of the mods that wait for this one. */
+static void load(ContentMod* mod, HashSet<String>* waiting) {
+	if (!mod->enabled || mod->isLoaded() || !mod->error.isEmpty()) {
+		return;
+	}
+	waiting->add(mod->id);
+	for (ContentMod::Need* need : *mod->needs) {
+		String shown = need->version.isEmpty() ? need->id : need->id + u" "_s + need->version;
+		if (waiting->contains(need->id)) {
+			mod->error = u"This mod and "_s + need->id + u" need each other"_s;
+			return;
+		}
+		for (ContentMod* other : *mods) {
+			if (other->id.equals(need->id)) {
+				load(other, waiting);
+				if (other->isLoaded()) {
+					need->mod = other;
+				}
+			}
+		}
+		if (need->mod == nullptr || !need->mod->isAtLeast(need->version)) {
+			mod->error = u"This mod needs "_s + shown + (need->mod != nullptr ? u" or newer"_s : u", which is not installed, off or has an error"_s);
+			return;
+		}
+	}
+	waiting->removeElement(mod->id);
+	ModOption::load(mod);
+	mod->load();
+}
+
+/** Whether another mod has something to do with the content of this one. */
+static bool isConnected(ContentMod* mod) {
+	for (ContentMod* other : *mods) {
+		for (ContentMod::Need* need : *other->needs) {
+			if (other == mod || need->id.equals(mod->id)) {
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 void ContentMods::loadAll() {
 	mods = new ArrayList<ContentMod*>();
 	changed = false;
@@ -77,39 +123,65 @@ void ContentMods::loadAll() {
 		}
 		if (!ids->add(mod->id)) {
 			mod->error = u"Another mod has the same id: "_s + mod->id;
-		} else if (mod->enabled) {
-			mod->load();
 		}
 	}
+	for (ContentMod* mod : *mods) {
+		load(mod, new HashSet<String>());
+	}
 	ModInterface::updateKeys();
+}
+
+/** Puts a mod without content for worlds in the place of its older self. */
+static void replace(int index, ContentMod* next) {
+	ContentMod* mod = mods->get(index);
+	if (mod->isLoaded()) {
+		mod->unload();
+	}
+	next->enabled = next->wasEnabled = mod->enabled;
+	for (ContentMod* other : *mods) {
+		if (other != mod && other->id.equals(next->id) && next->error.isEmpty()) {
+			next->error = u"Another mod has the same id: "_s + next->id;
+		}
+	}
+	mods->set(index, next);
+	if (next->enabled && next->error.isEmpty() && !next->hasWorldContent()) {
+		ModOption::load(next);
+		next->load();
+	}
+}
+
+bool ContentMods::reloadInterface(String id) {
+	if (hasChanges()) {
+		return false;
+	}
+	for (int i = 0; i < getAll()->size(); i++) {
+		ContentMod* mod = mods->get(i);
+		if (!mod->id.equals(id) || mod->hasWorldContent() || isConnected(mod)) {
+			continue;
+		}
+		auto* next = new ContentMod(mod->file);
+		if ((next->error.isEmpty() && !next->id.equals(id)) || !next->needs->isEmpty()) {
+			return false;
+		}
+		replace(i, next);
+		ModInterface::updateKeys();
+		return true;
+	}
+	return false;
 }
 
 bool ContentMods::applyInterfaces() {
 	bool possible = hasChanges() && !changed;
 	for (ContentMod* mod : *getAll()) {
-		possible &= mod->enabled == mod->wasEnabled || !mod->hasWorldContent();
+		possible &= mod->enabled == mod->wasEnabled || (!mod->hasWorldContent() && !isConnected(mod));
 	}
 	if (!possible) {
 		return false;
 	}
 	for (int i = 0; i < mods->size(); i++) {
 		ContentMod* mod = mods->get(i);
-		if (mod->enabled == mod->wasEnabled) {
-			continue;
-		}
-		if (mod->isLoaded()) {
-			mod->unload();
-		}
-		ContentMod* next = new ContentMod(mod->file); // Its files can have changed.
-		next->enabled = next->wasEnabled = mod->enabled;
-		for (ContentMod* other : *mods) {
-			if (other != mod && other->id.equals(next->id) && next->error.isEmpty()) {
-				next->error = u"Another mod has the same id: "_s + next->id;
-			}
-		}
-		mods->set(i, next);
-		if (next->enabled && next->error.isEmpty() && !next->hasWorldContent()) {
-			next->load();
+		if (mod->enabled != mod->wasEnabled) {
+			replace(i, new ContentMod(mod->file)); // Its files can have changed.
 		}
 	}
 	ModInterface::updateKeys();
@@ -124,8 +196,12 @@ void ContentMods::reloadAll() {
 	}
 	ModScripts::discardAll();
 	ModCreature::removeSpawns();
+	ModLand::removeMods();
+	ModEvent::removeMods();
+	ModRules::removeMods();
 	EntityRegistry::removeMods();
 	Items::removeMods();
+	Sound::removeMods();
 	Tiles::removeMods();
 	Localization::removeNames();
 	Renderer::spriteLinker->removeMods();
@@ -142,10 +218,27 @@ ArrayList<ContentMod*>* ContentMods::getAll() {
 	return mods;
 }
 
-void ContentMods::applyTextures() {
+void ContentMods::applyResources() {
 	for (ContentMod* mod : *getAll()) {
-		mod->applyTextures();
+		if (mod->isLoaded()) {
+			mod->applyResources();
+		}
 	}
+}
+
+void ContentMods::updateLanguage() {
+	for (ContentMod* mod : *getAll()) {
+		mod->updateLanguage();
+	}
+}
+
+Array<uint8_t> ContentMods::readSound(String key) {
+	for (ContentMod* mod : *getAll()) {
+		if (Array<uint8_t> bytes = mod->isLoaded() ? mod->readSound(key) : nullptr; bytes != nullptr) {
+			return bytes;
+		}
+	}
+	return nullptr;
 }
 
 void ContentMods::setEnabled(ContentMod* mod, bool enabled) {

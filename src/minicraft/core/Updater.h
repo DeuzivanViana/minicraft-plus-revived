@@ -41,6 +41,7 @@ private:
 	static constexpr int astime = 7200; // tands for Auto-Save Time (interval)
 
 public:
+	static int dayRest;      // The part of a tick of the day that is left after the rule of a mod, in percent of the original game
 	static int asTick;       // The time interval between autosaves.
 	static int unsavedTicks; // How long the world went on since it was saved.
 	static bool saving;      // If the game is performing a save.

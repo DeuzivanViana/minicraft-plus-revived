@@ -15,47 +15,79 @@
 #include "minicraft/entity/mob/Snake.h"
 #include "minicraft/entity/mob/Zombie.h"
 #include "minicraft/level/Level.h"
-
-#include <iterator>
+#include "minicraft/mod/ContentMod.h"
+#include "minicraft/mod/ContentMods.h"
 
 namespace dev {
 
 using namespace minicraft;
 
-const char* const Creatures::NAMES[] = {"Cow", "Pig", "Sheep", "Zombie", "Slime", "Creeper", "Skeleton", "Knight", "Snake", "Air Wizard"};
-const int Creatures::COUNT = static_cast<int>(std::size(NAMES));
+static const char* const NAMES[] = {"Cow", "Pig", "Sheep", "Zombie", "Slime", "Creeper", "Skeleton", "Knight", "Snake", "Air Wizard"};
 
-static MobAi* createMob(int creature, int level) {
-	switch (creature) {
-		case 0:
-			return new Cow();
-		case 1:
-			return new Pig();
-		case 2:
-			return new Sheep();
-		case 3:
-			return new Zombie(level);
-		case 4:
-			return new Slime(level);
-		case 5:
-			return new Creeper(level);
-		case 6:
-			return new Skeleton(level);
-		case 7:
-			return new Knight(level);
-		case 8:
-			return new Snake(level);
-		default:
-			return new AirWizard(1);
+ArrayList<String>* Creatures::getNames() {
+	auto* names = new ArrayList<String>();
+	for (const char* name : NAMES)
+		names->add(String::fromUtf8(name));
+	for (ContentMod* mod : *ContentMods::getAll()) {
+		if (!mod->isLoaded())
+			continue;
+		for (ModCreature::Kind* kind : *mod->getCreatures())
+			names->add(kind->name);
 	}
+	return names;
 }
 
-void Creatures::create(int creature, int level, int x, int y) {
-	GameActions::run([=]() { Game::levels[Game::currentLevel]->add(createMob(creature, level), x, y); });
+ModCreature::Kind* Creatures::findKind(String name) {
+	for (ContentMod* mod : *ContentMods::getAll()) {
+		if (!mod->isLoaded())
+			continue;
+		for (ModCreature::Kind* kind : *mod->getCreatures()) {
+			if (kind->name == name)
+				return kind;
+		}
+	}
+	return nullptr;
 }
 
-void Creatures::createSpawner(int creature, int level, int x, int y) {
-	GameActions::run([=]() { Game::levels[Game::currentLevel]->add(new Spawner(createMob(creature, level)), x, y); });
+MobAi* Creatures::createMob(String name, int level) {
+	if (name == u"Cow"_s)
+		return new Cow();
+	if (name == u"Pig"_s)
+		return new Pig();
+	if (name == u"Sheep"_s)
+		return new Sheep();
+	if (name == u"Zombie"_s)
+		return new Zombie(level);
+	if (name == u"Slime"_s)
+		return new Slime(level);
+	if (name == u"Creeper"_s)
+		return new Creeper(level);
+	if (name == u"Skeleton"_s)
+		return new Skeleton(level);
+	if (name == u"Knight"_s)
+		return new Knight(level);
+	if (name == u"Snake"_s)
+		return new Snake(level);
+	if (name == u"Air Wizard"_s)
+		return new AirWizard(1);
+	ModCreature::Kind* kind = findKind(name);
+	return kind == nullptr ? nullptr : new ModCreature(kind);
+}
+
+void Creatures::create(String name, int level, int x, int y) {
+	GameActions::run([=]() {
+		if (MobAi* mob = createMob(name, level))
+			Game::levels[Game::currentLevel]->add(mob, x, y);
+	});
+}
+
+void Creatures::createSpawner(String name, int level, int x, int y) {
+	if (isOfMod(name))
+		return;
+	GameActions::run([=]() {
+		if (MobAi* mob = createMob(name, level))
+			Game::levels[Game::currentLevel]->add(new Spawner(mob), x, y);
+	});
 }
 
 } // namespace dev

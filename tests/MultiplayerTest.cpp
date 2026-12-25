@@ -7,6 +7,7 @@
 #include "minicraft/core/World.h"
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Settings.h"
+#include "minicraft/core/io/Sound.h"
 #include "minicraft/entity/Direction.h"
 #include "minicraft/entity/furniture/Bed.h"
 #include "minicraft/entity/furniture/Chest.h"
@@ -58,6 +59,8 @@ struct Device {
 	bool welcome = false, saidHello = false;
 	String version = Game::VERSION->toString();
 	std::vector<std::string> sounds, keys;
+	std::string soundName, soundFile;
+	bool soundEnded = false;
 	std::chrono::steady_clock::time_point lastPing {};
 
 	explicit Device(uint8_t id) : token(protocol::TOKEN_SIZE, id) {
@@ -89,8 +92,17 @@ struct Device {
 				case MessageType::Welcome: welcome = true; break;
 				case MessageType::Refused: refusal = reader.readByte(); break;
 				case MessageType::Sounds:
-					for (int i = reader.readByte(); i > 0; i--) sounds.push_back(reader.readText(protocol::MAX_LABEL).toUtf8());
+					for (int i = reader.readByte(); i > 0; i--) sounds.push_back(reader.readText(protocol::MAX_SOUND_NAME).toUtf8());
 					break;
+				case MessageType::SoundData: {
+					soundName = reader.readText(protocol::MAX_SOUND_NAME).toUtf8();
+					const int flags = reader.readByte();
+					CHECK_EQUAL((flags & protocol::FIRST_PART) != 0, soundFile.empty());
+					const std::vector<uint8_t> part = reader.readRest();
+					soundFile.insert(soundFile.end(), part.begin(), part.end());
+					soundEnded = flags & protocol::LAST_PART;
+					break;
+				}
 				case MessageType::Frame: {
 					flags = reader.readByte();
 					reader.readBytes(4);
@@ -691,6 +703,73 @@ TEST(sounds_go_to_the_player_they_belong_to) {
 	tickTimes(5);
 	CHECK(std::count(ana.sounds.begin(), ana.sounds.end(), "craft") == 1);
 	CHECK(std::count(ana.sounds.begin(), ana.sounds.end(), "select") == 0);
+}
+
+TEST(guests_get_the_sounds_of_mods) {
+	namespace fs = std::filesystem;
+	const fs::path folder = fs::path(Game::gameDir.toUtf8()) / "mods/noise";
+	fs::create_directories(folder / "sounds");
+	std::ofstream(folder / "mod.json") << R"({"api": 4, "id": "noise", "name": "Noise", "version": "1"})";
+	std::string bytes("RIFF....WAVEfmt \x10\0\0\0\1\0\1\0\x44\xAC\0\0\x88\x58\1\0\2\0\x10\0data\0\0\2\0", 44);
+	bytes.resize(44 + (2 << 16), '\7');
+	std::ofstream(folder / "sounds/boom.wav", std::ios::binary) << bytes;
+	ContentMods::loadAll();
+	CHECK_EQUAL(ContentMods::getAll()->get(0)->error, u""_s);
+	startWorld(u"mod sounds"_s);
+	Device ana(1);
+	join(ana);
+	inGuest([]() { Sound::play(u"noise/boom"_s); });
+	tickUntil([&]() { return ana.soundEnded; });
+	CHECK_EQUAL(ana.soundName, std::string("noise/boom"));
+	CHECK(ana.soundFile == bytes);
+	ana.soundEnded = false;
+	inGuest([]() { Sound::play(u"noise/boom"_s); });
+	tickTimes(20);
+	CHECK(!ana.soundEnded); // Only once
+	CHECK_EQUAL(std::count(ana.sounds.begin(), ana.sounds.end(), "noise/boom"), 2);
+}
+
+TEST(permissions_and_muted_players_are_kept) {
+	startWorld(u"kept"_s);
+	{
+		Device ana(1), bob(2);
+		join(ana);
+		join(bob);
+		inGuest([]() {
+			CHECK(Chat::mute(guestPlayer(1)));
+			CHECK(!Chat::mute(Game::player));
+			CHECK(Chat::hasMuted(guestPlayer(1)));
+			PlayerInterface::current->isOperator = true;
+		});
+		Host::forEachPlayer([]() {
+			if (Host::getCurrentPlace() == 2) Chat::submit(u"spam"_s);
+		});
+		CHECK_EQUAL(lastMessage(0), std::string("Ana2: spam"));
+		CHECK_EQUAL(lastMessage(2), std::string("Ana2: spam"));
+		inGuest([]() { CHECK(PlayerInterface::current->messages->isEmpty()); });
+		Chat::submit(u"hello"_s);
+		ana.connection->close(); // What it had is kept until the world is saved.
+		tickUntil([]() { return Host::getNames()->size() == 1; });
+		new Save(u"kept"_s);
+		SaveWriter::waitUntilIdle();
+		devices.clear();
+	}
+	test::loadWorld(u"kept"_s);
+	CHECK_EQUAL(lastMessage(0), std::string("Player: hello"));
+	CHECK(Host::start(0));
+	Device bob(2), ana(1);
+	join(bob);
+	inGuest([]() { CHECK(!PlayerInterface::current->isOperator); });
+	join(ana);
+	Host::forEachPlayer([]() {
+		if (Host::getCurrentPlace() != 2) return;
+		CHECK(PlayerInterface::current->isOperator);
+		CHECK_EQUAL(PlayerInterface::current->messages->size(), 1);
+		CHECK(Chat::hasMuted(guestPlayer(0)));
+		CHECK(Chat::unmute(u"ana2"_s));
+		CHECK(!Chat::unmute(u"ana2"_s));
+		CHECK(!Chat::hasMuted(guestPlayer(0)));
+	});
 }
 
 TEST(title_closes_the_world_to_the_network) {

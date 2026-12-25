@@ -13,6 +13,9 @@
 #include "minicraft/gfx/Screen.h"
 #include "minicraft/level/ChunkGenerator.h"
 #include "minicraft/level/Level.h"
+#include "minicraft/mod/ContentMods.h"
+#include "minicraft/mod/WorldNotes.h"
+#include "minicraft/mod/script/ModScripts.h"
 #include "minicraft/mod/ui/ModInterface.h"
 #include "minicraft/mod/ui/ModScreen.h"
 #include "minicraft/mod/ui/PlayerInterface.h"
@@ -51,6 +54,7 @@ constexpr int MESSAGES_PER_TICK = 32;
 constexpr size_t MAX_UNSENT = 96 * 1024; // If more waits, the network is too slow for the next picture.
 constexpr auto TIME_PER_FRAME = std::chrono::milliseconds(33);
 constexpr size_t MAX_SOUNDS = 16;
+constexpr int UPLOAD_SIZE = 16 * 1024; // So much of a sound goes with each picture.
 
 /** What a guest can open. Anything else, such as the settings of the host, is closed at once. */
 bool isAllowed(Display* display) {
@@ -81,6 +85,16 @@ struct Guest::Network {
 	FrameEncoder encoder;
 	std::chrono::steady_clock::time_point lastFrame {};
 	std::vector<std::u16string> sounds;
+
+	std::vector<std::u16string> knownSounds; // Of mods. The guest gets them the first time that they are played.
+	int uploadedBytes = 0;
+};
+
+class Guest::Upload : public Object {
+public:
+	String name;
+	Array<uint8_t> bytes;
+	int sent = 0;
 };
 
 Guest::Guest(std::unique_ptr<SecureConnection> connection, int place) : network(new Network), place(place) {
@@ -88,6 +102,7 @@ Guest::Guest(std::unique_ptr<SecureConnection> connection, int place) : network(
 	displayQuery = new ArrayDeque<Display*>();
 	notifications = new ArrayList<String>();
 	interface = new PlayerInterface();
+	uploads = new ArrayList<Upload*>();
 	modKeys = new ArrayList<ContentMod::Key*>();
 }
 
@@ -195,6 +210,7 @@ void Guest::join(MessageReader& reader) {
 void Guest::enterWorld(GuestSave* save) {
 	Player* host = Game::player;
 	PlayerScope scope(this);
+	WorldNotes::restore(id);
 	Player::extraHealth = 0;
 	Game::player = new Player(host, Game::input); // Has the same spawn point
 	static constexpr int SHIRTS[Host::MAX_GUESTS][3] = {{40, 90, 200}, {190, 50, 50}, {50, 150, 70}};
@@ -204,6 +220,7 @@ void Guest::enterWorld(GuestSave* save) {
 		Level* level = Game::levels[Game::currentLevel];
 		Game::player->respawn(level);
 		level->add(Game::player);
+		ModScripts::callWorlds("playerJoined", {ModScripts::toValue(Game::player)});
 		return;
 	}
 	try {
@@ -212,6 +229,7 @@ void Guest::enterWorld(GuestSave* save) {
 		if (Game::player->getLevel() != nullptr) Game::player->remove();
 		throw;
 	}
+	ModScripts::callWorlds("playerJoined", {ModScripts::toValue(Game::player)});
 }
 
 void Guest::setView(MessageReader& reader) {
@@ -284,11 +302,12 @@ void Guest::render() {
 		MessageWriter writer(MessageType::Sounds);
 		writer.writeByte(static_cast<int>(network->sounds.size()));
 		for (const auto& sound : network->sounds) {
-			writer.writeText(String::copyOf(sound.data(), static_cast<int>(sound.size())), protocol::MAX_LABEL);
+			writer.writeText(String::copyOf(sound.data(), static_cast<int>(sound.size())), protocol::MAX_SOUND_NAME);
 		}
 		connection.send(writer.get());
 		network->sounds.clear();
 	}
+	sendUploads();
 	const auto now = std::chrono::steady_clock::now();
 	if (joined && now - network->lastFrame >= TIME_PER_FRAME && connection.getUnsentBytes() < MAX_UNSENT) {
 		network->lastFrame = now;
@@ -330,11 +349,37 @@ void Guest::sendFrame() {
 }
 
 void Guest::playSound(String sound) {
-	if (joined && network->sounds.size() < MAX_SOUNDS) network->sounds.emplace_back(sound.data(), static_cast<size_t>(sound.length()));
+	if (!joined || network->sounds.size() >= MAX_SOUNDS) return;
+	const std::u16string name(sound.data(), static_cast<size_t>(sound.length()));
+	network->sounds.push_back(name);
+	std::vector<std::u16string>& known = network->knownSounds;
+	if (!sound.contains(u"/"_s) || std::find(known.begin(), known.end(), name) != known.end()) return;
+	known.push_back(name);
+	Array<uint8_t> bytes = ContentMods::readSound(sound);
+	if (bytes == nullptr || network->uploadedBytes + bytes.length > protocol::MAX_SOUND_BYTES) return;
+	network->uploadedBytes += bytes.length;
+	auto* upload = new Upload();
+	upload->name = sound;
+	upload->bytes = bytes;
+	uploads->add(upload);
+}
+
+void Guest::sendUploads() {
+	if (uploads->isEmpty() || network->connection->getUnsentBytes() >= MAX_UNSENT) return;
+	Upload* upload = uploads->get(0);
+	const int size = Math::min(UPLOAD_SIZE, upload->bytes.length - upload->sent);
+	MessageWriter writer(MessageType::SoundData);
+	writer.writeText(upload->name, protocol::MAX_SOUND_NAME);
+	writer.writeByte((upload->sent == 0 ? protocol::FIRST_PART : 0) | (upload->sent + size == upload->bytes.length ? protocol::LAST_PART : 0));
+	writer.writeBytes({upload->bytes.begin() + upload->sent, upload->bytes.begin() + upload->sent + size});
+	network->connection->send(writer.get());
+	upload->sent += size;
+	if (upload->sent == upload->bytes.length) uploads->remove(0);
 }
 
 GuestSave* Guest::save() {
 	PlayerScope scope(this);
+	WorldNotes::keep(id);
 	auto* save = new GuestSave();
 	Player* saved = Game::player;
 	const bool isBetweenLevels = instanceOf<LevelTransitionDisplay>(Game::currentDisplay);

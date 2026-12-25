@@ -93,4 +93,8 @@ void Biomes::BiomeCollection::addBiome(String id, Biome* b) {
 	biomes->put(id, b);
 }
 
+void Biomes::BiomeCollection::removeBiome(String id) {
+	biomes->remove(id);
+}
+
 } // namespace minicraft

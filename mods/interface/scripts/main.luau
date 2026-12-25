@@ -6,17 +6,18 @@ local crafting_ = require("crafting")
 local goals = require("goals")
 local inventory_ = require("inventory")
 local style = require("style")
+local T = mod.text -- Finds the words in lang/, or shows these
 
 -- The window with tabs. `first` is the one that is open at first.
 local function window(ui, player, first)
 	style.window(ui)
 	local quests, achievements = ui:quests(), ui:achievements()
-	local tabs = {{id = "inventory", icon = "Chest", text = "Inventory"}, {id = "crafting", icon = "Workbench", text = "Crafting"}}
+	local tabs = {{id = "inventory", icon = "Chest", text = T("Inventory")}, {id = "crafting", icon = "Workbench", text = T("Crafting")}}
 	if quests then
-		table.insert(tabs, {id = "quests", icon = "Book", text = "Quests"})
+		table.insert(tabs, {id = "quests", icon = "Book", text = T("Quests")})
 	end
 	if achievements then -- Those of the host are not shown to guests.
-		table.insert(tabs, {id = "achievements", icon = "Gem", text = "Achievements"})
+		table.insert(tabs, {id = "achievements", icon = "Gem", text = T("Achievements")})
 	end
 	local start = 1
 	for i, tab in tabs do
@@ -35,7 +36,7 @@ local function window(ui, player, first)
 	else
 		goals.achievements(ui, achievements)
 	end
-	if ui:key("interface/chat", "Chat") then
+	if ui:key("interface/chat", T("Chat")) then
 		ui:open("chat")
 	end
 end
@@ -97,7 +98,9 @@ function hud(ui, player)
 	ui:hide("notifications")
 	if not ui.covered then
 		chatParts.recent(ui, player)
-		quickBar(ui, player)
+		if mod.option("quick-bar") then
+			quickBar(ui, player)
+		end
 	end
 	local held = player.held
 	if held and held.durability then

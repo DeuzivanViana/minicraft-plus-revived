@@ -25,6 +25,7 @@ public:
 		Biome* getBiome(String name);
 		Biome* getClosestBiome(LevelNoise* noise, int x, int y);
 		void addBiome(String id, Biome* b);
+		void removeBiome(String id);
 	};
 
 	/** Runs the static initializers of this class once. */

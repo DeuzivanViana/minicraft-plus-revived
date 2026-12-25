@@ -15,6 +15,8 @@ class TouchAction;
 class Client {
 	Client();
 	static void handle(const std::vector<uint8_t>& message);
+	static void playSound(String name);
+	static void readSound(MessageReader& reader);
 	static void readFrame(MessageReader& reader);
 	static void sendHello();
 	static void sendView();
