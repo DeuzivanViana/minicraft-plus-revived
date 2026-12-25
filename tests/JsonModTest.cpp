@@ -304,9 +304,13 @@ TEST(mods_screen_shows_every_mod) {
 	removeMods();
 	writeMod("shown", R"([{"name": "thing", "type": "material"}])");
 	writeMod("broken", "[");
+	writeMod("picture", "[]");
+	fs::copy(fs::path(TEST_INTERFACE_MOD) / "icon.png", modsFolder() / "picture/icon.png");
 	ContentMods::loadAll();
+	CHECK(find(u"picture"_s)->getIcon() != nullptr);
+	CHECK(find(u"shown"_s)->getIcon() == nullptr);
 	auto* display = new ModsDisplay();
-	CHECK_EQUAL(display->menus[0]->getNumOptions(), 2 + 2 + ModLoader::getAll()->size()); // And the buttons to import and reload
+	CHECK_EQUAL(display->menus[0]->getNumOptions(), 2 + 3 + ModLoader::getAll()->size()); // And the buttons to import and reload
 	platform::Window::show();
 	Game::setDisplay(display);
 	Renderer::render();

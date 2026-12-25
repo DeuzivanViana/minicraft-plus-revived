@@ -458,8 +458,30 @@ void drawText(TouchLayout::Rect area, String text) {
 	Font::draw(text, symbolScreen, area.x + (area.width - Font::textWidth(text)) / 2, area.y + (area.height - 8) / 2, Color::WHITE);
 }
 
+std::vector<TouchLayout::Rect> largeIcons; // Where a sprite is that has to be drawn with double size
+
 void drawIcon(TouchLayout::Rect area, SpriteLinker::LinkedSprite* sprite) {
-	symbolScreen->render(area.x + (area.width - 8) / 2, area.y + (area.height - 8) / 2, sprite);
+	const TouchLayout::Rect place {area.x + (area.width - 8) / 2, area.y + (area.height - 8) / 2, 8, 8};
+	symbolScreen->render(place.x, place.y, sprite);
+	if (arrangement != nullptr && std::min(area.width, area.height) >= 24) largeIcons.push_back(place);
+}
+
+/** Doubles the pixels around the middle of each large icon. */
+void enlargeIcons(Array<int> pixels) {
+	const int width = image->getWidth(), height = image->getHeight();
+	for (const TouchLayout::Rect& place : largeIcons) {
+		int icon[8][8];
+		auto isInside = [&](int x, int y) { return x >= 0 && y >= 0 && x < width && y < height; };
+		for (int y = 0; y < 8; y++)
+			for (int x = 0; x < 8; x++) icon[y][x] = isInside(place.x + x, place.y + y) ? pixels[(place.y + y) * width + place.x + x] : EMPTY;
+		for (int y = 0; y < 16; y++) {
+			for (int x = 0; x < 16; x++) {
+				const int px = place.x - 4 + x, py = place.y - 4 + y;
+				if (isInside(px, py)) pixels[py * width + px] = icon[y / 2][x / 2];
+			}
+		}
+	}
+	largeIcons.clear();
 }
 
 bool isPressed(Finger::Target target, int index) {
@@ -541,6 +563,7 @@ platform::Image* TouchControls::render() {
 	}
 
 	symbolScreen->flush();
+	enlargeIcons(symbols->getPixels());
 	const int* symbol = symbols->getPixels().data();
 	for (int i = 0; i < pixels.length; i++) {
 		if ((symbol[i] & 0xFFFFFF) != EMPTY) pixels[i] = symbol[i] | static_cast<int>(0xFF000000);

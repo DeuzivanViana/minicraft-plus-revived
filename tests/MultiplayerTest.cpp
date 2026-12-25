@@ -121,6 +121,14 @@ struct Device {
 		writer.writeLong(uint64_t {1} << (actions::FIRST_MOD_KEY + index));
 		connection->send(writer.get());
 	}
+	void point(platform::TouchPhase phase, int x, int y) {
+		MessageWriter writer(MessageType::Pointer);
+		writer.writeByte(static_cast<int>(phase));
+		writer.writeByte(protocol::IS_MOUSE);
+		writer.writeShort(x);
+		writer.writeShort(y);
+		connection->send(writer.get());
+	}
 	void type(const String& text) {
 		MessageWriter writer(MessageType::Text);
 		writer.writeText(text, protocol::MAX_TEXT);
@@ -496,6 +504,17 @@ TEST(guests_use_the_interface_mod) {
 	tickUntil([&]() { return ana.flags == 0; });
 	CHECK_EQUAL(guestPlayer()->activeItem->getName(), u"Torch"_s);
 	CHECK(Game::player->activeItem == nullptr);
+
+	open(u"MENU"); // Drags the torch back from the hand into the bag
+	tickTimes(3);
+	ana.point(platform::TouchPhase::Down, 24, 102);
+	ana.point(platform::TouchPhase::Move, 24, 60);
+	ana.point(platform::TouchPhase::Up, 24, 60);
+	tickUntil([&]() { return guestPlayer()->activeItem == nullptr; });
+	CHECK_EQUAL(guestPlayer()->getInventory()->count(Items::get(u"Torch"_s)), 1);
+	checkMod();
+	ana.press(u"EXIT");
+	tickUntil([&]() { return ana.flags == 0; });
 
 	auto say = [&](const String& text) {
 		ana.pressModKey(0);

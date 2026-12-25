@@ -111,6 +111,7 @@ local function survival(ui, player)
 	ui:columns(94, 70, 76)
 	worn(ui, player)
 	ui:nextColumn()
+	ui:space(2)
 	if ui:button("sort", "Sort") then
 		player:sort("kind")
 	end

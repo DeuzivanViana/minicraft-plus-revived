@@ -42,7 +42,7 @@ static void showMessage(String title, String message) {
 static void drawIcon(Screen* screen, int x, int y, MinicraftImage* icon, String item) {
 	screen->fillRect(x - 1, y - 1, 18, 18, 0x100C46);
 	if (icon != nullptr) {
-		screen->render(x, y, 0, 0, 2, 2, icon);
+		screen->render(x, y, 0, 0, 16, 16, icon);
 	} else if (Item* found = Items::get(item, true); found != nullptr) {
 		screen->render(x + 4, y + 4, found->sprite);
 	}
@@ -70,7 +70,7 @@ public:
 		Font::draw(name.length() > space ? name.substring(0, space) : name, screen, x + TEXT, y, getColor(isSelected));
 		Font::draw(state, screen, x + WIDTH - state.length() * 8, y, getColor(isSelected));
 		String more = description.length() > LETTERS ? description.substring(0, LETTERS - 2) + u".."_s : description;
-		Font::draw(more, screen, x + TEXT, y + 9, isSelected ? Color::GRAY : Color::DARK_GRAY);
+		Font::draw(more, screen, x + TEXT, y + 9, isSelected ? Color::GRAY : Color::get(1, 90, 90, 90));
 	}
 };
 

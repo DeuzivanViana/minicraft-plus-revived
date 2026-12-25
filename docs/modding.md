@@ -43,12 +43,13 @@ player leaves that screen: a world that is open is saved and opened again. "Relo
     textures/item/<name>.png   8 x 8 pixels, one for each item
     textures/tile/<name>.png   16 x 16 pixels, one for each tile
     textures/projectile/<name>.png   8 x 8 pixels
+    icon.png                   16 x 16 pixels, for the list of mods
     textures/creature/<name>.png     four pictures side by side: front, back, and two steps to the right
 
 File names are in lower case. A field that is not listed here is an error, so that a misspelled one does not go unnoticed.
 
-`mod.json`: `api` (3; mods with 2 still work, but cannot have screens, keys, menus and commands, and mods with 1 also no creatures,
-projectiles and scripts), `id` (small letters, digits and `-`, up to 32), `name`, `version`, and optionally `description`,
+`mod.json`: `api` (4; mods with 3 cannot have touch buttons, mods with 2 also no screens, keys, menus and commands, and mods with 1 also no creatures,
+projectiles and scripts), `id` (small letters, digits and `-`, up to 32), `name`, `version`, and optionally `description`, `author`,
 `interface` and `keys`, see [modding-interface.md](modding-interface.md).
 
 Items and tiles have a `name` and an optional `title`, which is what the player sees. Without it, `ruby lamp` is shown as "Ruby Lamp".

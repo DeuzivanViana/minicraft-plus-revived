@@ -4,7 +4,7 @@
 	"name": "Interface+",
 	"version": "1.1",
 	"author": "Minicraft+",
-	"description": "A tidier game: drag items with the mouse or a finger, a quick bar, a stick for phones, and a chat with commands.",
+	"description": "Drag items with the mouse or a finger, a quick bar, a stick for phones, and a chat with commands.",
 	"interface": "main",
 	"keys": [
 		{"name": "chat", "key": "T", "title": "Chat"},

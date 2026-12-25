@@ -27,15 +27,16 @@ local function wrap(messages)
 end
 
 -- Shows the last lines that have space, with the newest one at the bottom. The space around the text is the same on all sides.
-local function show(ui, lines, bottom)
+local function show(ui, lines, bottom, left)
 	if #lines == 0 then
 		return
 	end
 	local most = (bottom - 8) // ROW
 	local first = math.max(1, #lines - most + 1)
 	local height = (#lines - first + 1) * ROW + 3
-	ui:panel(LEFT, bottom - height, WIDTH, height, 0x000000, 0.55)
-	ui:at(LEFT + 4, bottom - height + 3, WIDTH - 8, height)
+	left = left or LEFT
+	ui:panel(left, bottom - height, WIDTH, height, 0x000000, 0.55)
+	ui:at(left + 4, bottom - height + 3, WIDTH - 8, height)
 	for i = first, #lines do
 		ui:text(lines[i].text, lines[i])
 	end
@@ -52,7 +53,8 @@ function chat.recent(ui, player)
 		table.insert(recent, {text = text, color = style.title})
 	end
 	local lines = wrap(recent)
-	show(ui, table.move(lines, math.max(1, #lines - 6), #lines, 1, {}), ui.height - 40) -- Above the quick bar
+	local left = if ui.touch and ui.width > 340 then (ui.width - WIDTH) // 2 else nil -- Next to the stick
+	show(ui, table.move(lines, math.max(1, #lines - 6), #lines, 1, {}), ui.height - 40, left) -- Above the quick bar
 end
 
 local function startsWith(text, start)
