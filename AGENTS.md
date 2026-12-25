@@ -27,8 +27,9 @@ anything about mods. Designs and plans of past work are in `docs/superpowers`.
     ctest --test-dir build --output-on-failure -j 4       # all tests, about 20 seconds
     ctest --test-dir build --output-on-failure -R missing # only the tests with this in their name
 
-No screen is needed for the tests. Check that the build succeeded before reading the test results, because CTest runs the old executable
-after a failed build. Changes to `mods/dev` need a build with `-DMINICRAFT_DEV_MOD=ON`. Packages: [platforms/README.md](platforms/README.md).
+No screen is needed for the tests. A test that measures time needs a name that ends with `_is_short`, to run alone. Check that the build
+succeeded before reading the test results, because CTest runs the old executable after a failed build. Changes to `mods/dev` need a build
+with `-DMINICRAFT_DEV_MOD=ON`. Packages: [platforms/README.md](platforms/README.md).
 
 ## How to work
 

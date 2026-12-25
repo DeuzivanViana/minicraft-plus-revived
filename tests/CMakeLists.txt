@@ -13,6 +13,9 @@ foreach(SOURCE ${TEST_SOURCES})
 	foreach(LINE ${LINES})
 		string(REGEX REPLACE "^TEST\\(([a-z0-9_]+)\\).*" "\\1" NAME ${LINE})
 		add_test(NAME ${NAME} COMMAND minicraft-tests ${NAME})
+		if(NAME MATCHES "_is_short$") # It measures time, so other tests must not take the processor from it.
+			set_tests_properties(${NAME} PROPERTIES RUN_SERIAL ON)
+		endif()
 	endforeach()
 endforeach()
 
