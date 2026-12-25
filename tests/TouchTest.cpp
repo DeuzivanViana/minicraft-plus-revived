@@ -19,6 +19,7 @@
 #include "minicraft/screen/Menu.h"
 #include "minicraft/screen/PlayerInvDisplay.h"
 #include "minicraft/screen/RelPos.h"
+#include "minicraft/screen/MultiplayerDisplay.h"
 #include "minicraft/screen/WorldGenDisplay.h"
 #include "minicraft/screen/entry/SelectEntry.h"
 #include "minicraft/core/Action.h"
@@ -339,6 +340,24 @@ TEST(text_field_opens_keyboard) {
 	CHECK(TouchControls::isTyping());
 	const int bottom = Game::getDisplay()->getTypingBottom(); // The name of the world is in the upper half.
 	CHECK(bottom > 16 && bottom < Screen::h * 2 / 3);
+}
+
+TEST(keyboard_hides_no_field_of_multiplayer) {
+	Phone phone;
+	Game::setDisplay(new MultiplayerDisplay());
+	Updater::tick();
+	int last = 0;
+	for (int i = 0; i < 3; i++) { // Name, address and code
+		CHECK(TouchControls::isTyping());
+		const int bottom = Game::getDisplay()->getTypingBottom();
+		CHECK(bottom > last && bottom < Screen::h / 2 - 8);
+		last = bottom;
+		Game::input->setAction(u"cursor-down"_s, true);
+		phone.tick();
+		Game::getDisplay()->tick(Game::input);
+		Game::input->setAction(u"cursor-down"_s, false);
+		phone.tick();
+	}
 }
 
 TEST(fast_typing_keeps_letters) {

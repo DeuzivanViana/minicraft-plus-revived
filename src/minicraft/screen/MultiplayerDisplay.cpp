@@ -6,6 +6,7 @@
 #include "minicraft/gfx/Color.h"
 #include "minicraft/gfx/Font.h"
 #include "minicraft/gfx/FontStyle.h"
+#include "minicraft/gfx/Point.h"
 #include "minicraft/gfx/Screen.h"
 #include "minicraft/multiplayer/Client.h"
 #include "minicraft/saveload/Save.h"
@@ -40,6 +41,7 @@ MultiplayerDisplay::MultiplayerDisplay() : Display(true, true) {
 	auto* connecting = new SelectEntry(u"minicraft.displays.multiplayer.connect"_s, lambda<Action>([this]() { connect(); }));
 	menus = Array<Menu*> {(new Menu::Builder(false, 6, RelPos::CENTER, Array<ListEntry*> {name, address, code, new BlankEntry(), connecting}))
 							  ->setTitle(u"minicraft.displays.multiplayer"_s)
+							  ->setPositioning(new Point(Screen::w / 2, 12), RelPos::BOTTOM) // The keyboard of a phone covers the lower half.
 							  ->createMenu()};
 }
 
@@ -69,7 +71,8 @@ void MultiplayerDisplay::render(Screen* screen) {
 		message = Localization::getLocalized(u"minicraft.displays.multiplayer.help"_s, Array<Object*>());
 		color = Color::GRAY;
 	}
-	Font::drawParagraph(message, screen, (new FontStyle(color))->setYPos(Screen::h - 44), 2);
+	constexpr int WIDTH = 200; // Fits between the buttons of a phone.
+	Font::drawParagraph(message, screen, WIDTH, Screen::h, (new FontStyle(color))->setYPos(Screen::h / 2 + 12), 2);
 }
 
 } // namespace minicraft
