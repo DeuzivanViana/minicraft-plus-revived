@@ -60,7 +60,7 @@ CraftingDisplay::CraftingDisplay(List<Recipe*>* recipes, String title, Player* p
 void CraftingDisplay::refreshDisplayRecipes() {
 	List<Recipe*>* recipes =
 		availableRecipes->stream()
-			->filter(lambda<Predicate<Recipe*>>([=, this](Recipe* arg) -> bool { return arg->alwaysUnlocked || unlockedRecipes->contains(arg); }))
+			->filter(lambda<Predicate<Recipe*>>([=](Recipe* arg) -> bool { return isUnlocked(arg); }))
 			->collect(Collectors::toList());
 	recipeMenu = new RecipeMenu(recipes, title, player);
 	this->recipes = recipes->toArray(newArray<Recipe*>(0));
@@ -173,36 +173,7 @@ void CraftingDisplay::tick(InputHandler* input) {
 				return;
 			}
 			Recipe* selectedRecipe = recipes[recipeMenu->getSelection()];
-			if (selectedRecipe->getCanCraft()) {
-				if (selectedRecipe->getProduct()->equals(Items::get(u"Workbench"_s))) {
-					AchievementsDisplay::setAchievement(u"minicraft.achievement.benchmarking"_s, true);
-				} else if (selectedRecipe->getProduct()->equals(Items::get(u"Plank"_s))) {
-					AchievementsDisplay::setAchievement(u"minicraft.achievement.planks"_s, true);
-				} else if (selectedRecipe->getProduct()->equals(Items::get(u"Wood Door"_s))) {
-					AchievementsDisplay::setAchievement(u"minicraft.achievement.doors"_s, true);
-				} else if (selectedRecipe->getProduct()->equals(Items::get(u"Rock Sword"_s))
-						   || selectedRecipe->getProduct()->equals(Items::get(u"Rock Pickaxe"_s))
-						   || selectedRecipe->getProduct()->equals(Items::get(u"Rock Axe"_s))
-						   || selectedRecipe->getProduct()->equals(Items::get(u"Rock Shovel"_s))
-						   || selectedRecipe->getProduct()->equals(Items::get(u"Rock Hoe"_s))
-						   || selectedRecipe->getProduct()->equals(Items::get(u"Rock Bow"_s))
-						   || selectedRecipe->getProduct()->equals(Items::get(u"Rock Claymore"_s))) {
-					AchievementsDisplay::setAchievement(u"minicraft.achievement.upgrade"_s, true);
-				} else if (selectedRecipe->getProduct()->equals(Items::get(u"blue clothes"_s))
-						   || selectedRecipe->getProduct()->equals(Items::get(u"green clothes"_s))
-						   || selectedRecipe->getProduct()->equals(Items::get(u"yellow clothes"_s))
-						   || selectedRecipe->getProduct()->equals(Items::get(u"black clothes"_s))
-						   || selectedRecipe->getProduct()->equals(Items::get(u"orange clothes"_s))
-						   || selectedRecipe->getProduct()->equals(Items::get(u"purple clothes"_s))
-						   || selectedRecipe->getProduct()->equals(Items::get(u"cyan clothes"_s))
-						   || selectedRecipe->getProduct()->equals(Items::get(u"reg clothes"_s))) {
-					AchievementsDisplay::setAchievement(u"minicraft.achievement.clothes"_s, true);
-				} else if (selectedRecipe->getProduct()->equals(Items::get(u"Boat"_s))) {
-					AchievementsDisplay::setAchievement(u"minicraft.achievement.boat"_s, true);
-				}
-
-				selectedRecipe->craft(player);
-
+			if (craft(selectedRecipe, player)) {
 				Sound::play(u"craft"_s);
 
 				refreshData();
@@ -212,6 +183,44 @@ void CraftingDisplay::tick(InputHandler* input) {
 			}
 		}
 	}
+}
+
+bool CraftingDisplay::isUnlocked(Recipe* recipe) {
+	return recipe->alwaysUnlocked || unlockedRecipes->contains(recipe);
+}
+
+bool CraftingDisplay::craft(Recipe* selectedRecipe, Player* player) {
+	if (!selectedRecipe->checkCanCraft(player)) {
+		return false;
+	}
+	if (selectedRecipe->getProduct()->equals(Items::get(u"Workbench"_s))) {
+		AchievementsDisplay::setAchievement(u"minicraft.achievement.benchmarking"_s, true);
+	} else if (selectedRecipe->getProduct()->equals(Items::get(u"Plank"_s))) {
+		AchievementsDisplay::setAchievement(u"minicraft.achievement.planks"_s, true);
+	} else if (selectedRecipe->getProduct()->equals(Items::get(u"Wood Door"_s))) {
+		AchievementsDisplay::setAchievement(u"minicraft.achievement.doors"_s, true);
+	} else if (selectedRecipe->getProduct()->equals(Items::get(u"Rock Sword"_s))
+			   || selectedRecipe->getProduct()->equals(Items::get(u"Rock Pickaxe"_s))
+			   || selectedRecipe->getProduct()->equals(Items::get(u"Rock Axe"_s))
+			   || selectedRecipe->getProduct()->equals(Items::get(u"Rock Shovel"_s))
+			   || selectedRecipe->getProduct()->equals(Items::get(u"Rock Hoe"_s))
+			   || selectedRecipe->getProduct()->equals(Items::get(u"Rock Bow"_s))
+			   || selectedRecipe->getProduct()->equals(Items::get(u"Rock Claymore"_s))) {
+		AchievementsDisplay::setAchievement(u"minicraft.achievement.upgrade"_s, true);
+	} else if (selectedRecipe->getProduct()->equals(Items::get(u"blue clothes"_s))
+			   || selectedRecipe->getProduct()->equals(Items::get(u"green clothes"_s))
+			   || selectedRecipe->getProduct()->equals(Items::get(u"yellow clothes"_s))
+			   || selectedRecipe->getProduct()->equals(Items::get(u"black clothes"_s))
+			   || selectedRecipe->getProduct()->equals(Items::get(u"orange clothes"_s))
+			   || selectedRecipe->getProduct()->equals(Items::get(u"purple clothes"_s))
+			   || selectedRecipe->getProduct()->equals(Items::get(u"cyan clothes"_s))
+			   || selectedRecipe->getProduct()->equals(Items::get(u"reg clothes"_s))) {
+		AchievementsDisplay::setAchievement(u"minicraft.achievement.clothes"_s, true);
+	} else if (selectedRecipe->getProduct()->equals(Items::get(u"Boat"_s))) {
+		AchievementsDisplay::setAchievement(u"minicraft.achievement.boat"_s, true);
+	}
+
+	return selectedRecipe->craft(player);
 }
 
 void CraftingDisplay::refreshInstanceIfNeeded() {

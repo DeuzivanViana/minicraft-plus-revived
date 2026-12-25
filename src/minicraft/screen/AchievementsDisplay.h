@@ -46,6 +46,8 @@ public:
 	 * @return A string array with each unlocked achievement's id in it.
 	 */
 	static Array<String> getUnlockedAchievements();
+	/** All achievements by their ids. */
+	static HashMap<String, Achievement*>* getAll() { return achievements; }
 	static List<ListEntry*>* getAchievemensAsEntries();
 
 	/**

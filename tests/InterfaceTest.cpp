@@ -1,0 +1,371 @@
+#include "TestFramework.h"
+#include "TestWorld.h"
+
+#include "minicraft/core/Game.h"
+#include "minicraft/core/Renderer.h"
+#include "minicraft/core/Updater.h"
+#include "minicraft/core/io/InputHandler.h"
+#include "minicraft/core/io/Settings.h"
+#include "minicraft/entity/furniture/Chest.h"
+#include "minicraft/entity/mob/Player.h"
+#include "minicraft/item/Inventory.h"
+#include "minicraft/item/Items.h"
+#include "minicraft/item/Recipe.h"
+#include "minicraft/item/Recipes.h"
+#include "minicraft/item/StackableItem.h"
+#include "minicraft/level/Level.h"
+#include "minicraft/mod/ContentMod.h"
+#include "minicraft/mod/ContentMods.h"
+#include "minicraft/mod/ui/ModScreen.h"
+#include "minicraft/screen/ContainerDisplay.h"
+#include "minicraft/screen/CraftingDisplay.h"
+#include "minicraft/screen/PlayerInvDisplay.h"
+
+#include <filesystem>
+#include <fstream>
+
+using namespace minicraft;
+namespace fs = std::filesystem;
+
+/** Screens of mods: the parts, what the player does to them, and the actions on items. */
+
+namespace {
+
+fs::path modsFolder() { return fs::path(Game::gameDir.toUtf8()) / "mods"; }
+
+void write(const fs::path& path, const std::string& content) {
+	fs::create_directories(path.parent_path());
+	std::ofstream(path, std::ios::binary) << content;
+}
+
+void install(const std::string& id, const std::string& script, int api = 3, const std::string& more = "") {
+	const fs::path folder = modsFolder() / id;
+	write(folder / "mod.json", R"({"api": )" + std::to_string(api) + R"(, "id": ")" + id + R"(", "name": "Test", "version": "1", "interface": "main")" + more + "}");
+	write(folder / "scripts/main.luau", script);
+}
+
+ContentMod* load(const std::string& script) {
+	fs::remove_all(modsFolder());
+	install("test", script);
+	ContentMods::reloadAll();
+	ContentMod* mod = ContentMods::getAll()->get(0);
+	CHECK_EQUAL(mod->error, u""_s);
+	return mod;
+}
+
+/** A world with an empty inventory, and a mod with this script. */
+ContentMod* start(const std::string& script) {
+	test::createWorld(u"Interface"_s);
+	Settings::set(u"mode"_s, box(u"minicraft.settings.mode.survival"_s));
+	Game::player->getInventory()->clearInv();
+	Game::player->activeItem = nullptr;
+	return load(script);
+}
+
+void open(Display* display) {
+	Game::setDisplay(display);
+	Updater::tick();
+	Updater::tick();
+}
+
+ModScreen* screen() { return cast<ModScreen>(Game::getDisplay()); }
+
+/** Presses keys, each in a tick of its own. */
+void press(std::initializer_list<const char*> keys) {
+	for (const char* key : keys) {
+		String name = String::fromUtf8(key);
+		Game::input->setAction(name, true);
+		Updater::tick();
+		Game::input->setAction(name, false);
+		Updater::tick();
+	}
+}
+
+void type(const String& text) {
+	for (char16_t c : text.toCharArray()) Game::input->keyTyped(c);
+	Updater::tick();
+}
+
+void tap(int x, int y) {
+	Game::getDisplay()->tap(x, y);
+	Updater::tick();
+}
+
+/** What the script put into the text field "out", to look at its variables. */
+std::string out() { return screen()->getMemory()->texts->getOrDefault(u"out"_s, u""_s).toUtf8(); }
+
+void give(const char* name, int count = 1) {
+	Item* item = Items::get(String::fromUtf8(name))->copy();
+	if (instanceOf<StackableItem>(item)) cast<StackableItem>(item)->count = count;
+	Game::player->getInventory()->add(item);
+}
+
+int count(Inventory* inventory, const char* name) { return inventory->count(Items::get(String::fromUtf8(name))); }
+Inventory* inventory() { return Game::player->getInventory(); }
+
+} // namespace
+
+TEST(mod_screens_replace_those_of_the_game) {
+	start("function inventory(ui, player) ui:window('Bag', 8, 4, 272, 160) ui:text(player.name) end");
+	open(new PlayerInvDisplay(Game::player));
+	CHECK(instanceOf<ModScreen>(Game::getDisplay()));
+	Renderer::render();
+	press({"exit"});
+	CHECK(Game::getDisplay() == nullptr);
+	open(new CraftingDisplay(Recipes::craftRecipes, u"Crafting"_s, Game::player, true)); // The mod has no function for it.
+	CHECK(instanceOf<CraftingDisplay>(Game::getDisplay()));
+	Game::setDisplay(nullptr);
+}
+
+TEST(mod_screens_have_grids_and_lists) {
+	start(R"(
+function inventory(ui)
+	ui:window("Test", 8, 4, 272, 160)
+	local cells = {}
+	for i = 1, 20 do cells[i] = {icon = "Wood", count = i} end
+	local cell = ui:grid("grid", cells, 9)
+	local row = ui:list("list", {"one", "two", "three"})
+	local used = if ui:activated("grid") then "grid" elseif ui:activated("list") then "list" else ""
+	if used ~= "" then last = used end
+	ui:setText("out", `{cell} {row} {last}`)
+end)");
+	open(new PlayerInvDisplay(Game::player));
+	CHECK_EQUAL(out(), std::string("1 1 nil"));
+	press({"cursor-right", "cursor-right", "cursor-down"});
+	CHECK_EQUAL(out(), std::string("12 1 nil"));
+	press({"cursor-down"}); // The last row has only two cells.
+	CHECK_EQUAL(out(), std::string("20 1 nil"));
+	press({"select"});
+	CHECK_EQUAL(out(), std::string("20 1 grid"));
+	press({"cursor-down"}); // To the list, whose selection stays
+	CHECK_EQUAL(screen()->getMemory()->focus, u"list"_s);
+	press({"cursor-down", "select"});
+	CHECK_EQUAL(out(), std::string("20 2 list"));
+
+	const int x = 16 + 18 * 4 + 5, y = 24 + 5; // The fifth cell
+	tap(x, y);
+	CHECK_EQUAL(out(), std::string("5 2 list"));
+	tap(x, y);
+	CHECK_EQUAL(out(), std::string("5 2 grid"));
+	Renderer::render();
+	Game::setDisplay(nullptr);
+}
+
+TEST(mod_screens_have_tabs_buttons_and_toggles) {
+	start(R"(
+presses = 0
+function inventory(ui)
+	ui:window("", 8, 4, 272, 160)
+	local tab = ui:tabs("tabs", {{icon = "Wood", text = "Items"}, {icon = "Torch", text = "Craft"}})
+	ui:columns(1, 1)
+	if ui:button("a" .. tab, "Left") then presses += 1 end
+	ui:nextColumn()
+	local on = ui:toggle("switch", "Right")
+	ui:endColumns()
+	ui:setText("out", `{tab} {presses} {on}`)
+end)");
+	open(new PlayerInvDisplay(Game::player));
+	press({"select"});
+	CHECK_EQUAL(out(), std::string("1 1 false"));
+	press({"cursor-right", "select"});
+	CHECK_EQUAL(out(), std::string("1 1 true"));
+	press({"page-down"});
+	CHECK_EQUAL(out(), std::string("2 1 true"));
+	CHECK_EQUAL(screen()->getMemory()->focus, u"a2"_s);
+	press({"cursor-up", "cursor-left"}); // The tabs can have the focus too.
+	CHECK_EQUAL(out(), std::string("1 1 true"));
+	Game::setDisplay(nullptr);
+}
+
+TEST(mod_screens_have_text_fields) {
+	start(R"(
+keys = 0
+function inventory(ui)
+	ui:window("Test", 8, 4, 272, 160)
+	local text = ui:field("text", {hint = "Search", max = 8})
+	if ui:key("drop-one", "Drop") or ui:pressed("menu") then keys += 1 end
+	if ui:activated("text") then sent = text ui:setText("text", "") end
+	ui:list("list", {"one", "two"})
+	ui:setText("out", `{text}|{keys}|{sent}`)
+end)");
+	open(new PlayerInvDisplay(Game::player));
+	CHECK(Game::getDisplay()->isTyping());
+	Game::input->setAction(u"drop-one"_s, true); // The letter Q is only written.
+	Game::input->setAction(u"menu"_s, true);
+	type(u"Qué\bção"_s);
+	Game::input->releaseAll();
+	CHECK_EQUAL(out(), std::string("Qução|0|nil"));
+	type(u"123456"_s);
+	CHECK_EQUAL(out(), std::string("Qução123|0|nil"));
+	press({"select"});
+	CHECK_EQUAL(out(), std::string("|0|Qução123"));
+	press({"cursor-down", "drop-one"});
+	CHECK(!Game::getDisplay()->isTyping());
+	CHECK_EQUAL(out(), std::string("|1|Qução123"));
+	type(u"abc"_s); // The field does not have the focus.
+	CHECK_EQUAL(out(), std::string("|1|Qução123"));
+	press({"cursor-up", "exit"});
+	CHECK(Game::getDisplay() == nullptr);
+}
+
+TEST(broken_mod_screens_give_way_to_those_of_the_game) {
+	for (const char* script : {"error('broken')", "while true do end", "for i = 1, 5000 do ui:at(0, 0, 100, 100) ui:text('x') end", "ui:text({})",
+			 "ui:grid('a', {}, 9) ui:grid('a', {}, 9)", "ui:nextColumn()", "ui:columns(0 / 0)", "kept = kept or ui kept:text('x')"}) {
+		ContentMod* mod = start(std::string("function inventory(ui) ") + script + " end");
+		open(new PlayerInvDisplay(Game::player));
+		Updater::tick();
+		CHECK(instanceOf<PlayerInvDisplay>(Game::getDisplay()));
+		CHECK(!mod->error.isEmpty());
+		press({"exit"});
+		CHECK(Game::getDisplay() == nullptr);
+	}
+}
+
+TEST(strange_sizes_in_mod_screens_are_harmless) {
+	start(R"(
+function inventory(ui)
+	ui:window("A title that is much longer than its window", 280, 180, 3, -5)
+	ui:at(-500, -500, -3, 9000)
+	ui:columns(1, 1000, 0.01)
+	ui:text("á" .. string.rep("long ", 200), {wrap = true, icon = "no such item", value = 5})
+	ui:nextColumn() ui:nextColumn()
+	ui:grid("g", {"Wood", "nothing"}, 100) ui:list("l", {{text = "x", value = "y", icon = "?"}}) ui:button("b", "x") ui:toggle("t", "x") ui:field("f") ui:bar(0/0 ~= 0 and 5 or 1)
+	ui:tabs("tabs", {"one", "two"}) ui:key("exit", "x") ui:separator() ui:icon("") ui:space(-5000)
+	ui:panel(200, 100, 9000, 9000, 0xFF0000, 0.5) ui:text("Outside", {center = true, shadow = true}) ui:text("")
+end)");
+	open(new PlayerInvDisplay(Game::player));
+	CHECK(instanceOf<ModScreen>(Game::getDisplay()));
+	press({"cursor-down", "cursor-right", "cursor-up", "cursor-left", "page-up", "select"});
+	Renderer::render();
+	CHECK_EQUAL(ContentMods::getAll()->get(0)->error, u""_s);
+	Game::setDisplay(nullptr);
+}
+
+TEST(only_the_first_mod_shows_a_screen) {
+	start("");
+	fs::remove_all(modsFolder());
+	install("a", "function inventory(ui) ui:setText('out', 'a') if fail then error('x') end fail = true end");
+	install("b", "function inventory(ui) ui:setText('out', 'b') end");
+	install("c", "", 2);
+	ContentMods::reloadAll();
+	CHECK(ContentMods::getAll()->get(2)->error.contains(u"needs \"api\" 3"_s));
+	Game::setDisplay(new PlayerInvDisplay(Game::player));
+	Updater::tick();
+	CHECK_EQUAL(out(), std::string("a"));
+	Updater::tick();
+	Updater::tick();
+	CHECK_EQUAL(out(), std::string("b"));
+	Game::setDisplay(nullptr);
+}
+
+TEST(mod_screens_use_the_inventory) {
+	start(R"(
+function inventory(ui, player)
+	ui:window("Bag", 8, 4, 272, 160)
+	local i = ui:grid("grid", (function() local cells = {} for n, item in player:items() do cells[n] = item.name end return cells end)(), 9) or 1
+	if ui:activated("grid") then player:hold(i) end
+	if ui:key("drop-one", "Drop") then player:drop(i) end
+	if ui:pressed("drop-stack") then player:drop(i, true) end
+	if ui:pressed("D") then result = `{player:delete(i)} {player:take("Wood")} {player:hold(99)} {player:drop(99)}` end
+	ui:setText("out", `{i} {result} {if player.held then player.held.title else "-"} {player.stamina}/{player.maxStamina} {player.isHost}`)
+end)");
+	give("Wood", 5);
+	give("Torch", 2);
+	give("Rock Sword");
+	open(new PlayerInvDisplay(Game::player));
+	press({"drop-one"});
+	CHECK_EQUAL(count(inventory(), "Wood"), 4);
+	press({"drop-stack"});
+	CHECK_EQUAL(count(inventory(), "Wood"), 0);
+	press({"cursor-right", "select"});
+	CHECK_EQUAL(Game::player->activeItem->getName(), u"Rock Sword"_s);
+	CHECK_EQUAL(out(), std::string("1 nil Rock Sword 10/10 true")); // The selection stays inside.
+	press({"select"}); // Exchanges what is held
+	CHECK_EQUAL(Game::player->activeItem->getName(), u"Torch"_s);
+	CHECK_EQUAL(count(inventory(), "Rock Sword"), 1);
+	press({"D"});
+	CHECK(out().starts_with("1 false false false false"));
+	Settings::set(u"mode"_s, box(u"minicraft.settings.mode.creative"_s));
+	press({"D"});
+	CHECK(out().starts_with("1 true true false false"));
+	CHECK_EQUAL(count(inventory(), "Wood"), 1);
+	Settings::set(u"mode"_s, box(u"minicraft.settings.mode.survival"_s));
+	Game::setDisplay(nullptr);
+}
+
+TEST(mod_screens_craft) {
+	start(R"(
+function crafting(ui, player)
+	ui:window("Crafting", 8, 4, 272, 160)
+	local names = {}
+	for i, recipe in ui:recipes() do names[i] = recipe.title if recipe.name == "Plank" then plank = i end end
+	ui:list("list", names, 5)
+	local cost = ui:costs(plank)[1]
+	if ui:pressed("select") then made = ui:craft(plank) end
+	ui:setText("out", `{made} {cost.name} {cost.have}/{cost.need} {ui:craft(1000)}`)
+end)");
+	give("Wood", 1);
+	for (Recipe* recipe : *Recipes::craftRecipes) {
+		if (recipe->getProduct()->getName().equals(u"Plank"_s)) CraftingDisplay::unlockRecipe(recipe);
+	}
+	open(new CraftingDisplay(Recipes::craftRecipes, u"Crafting"_s, Game::player, true));
+	CHECK_EQUAL(out(), std::string("nil Wood 1/1 false"));
+	press({"select"});
+	CHECK(count(inventory(), "Plank") > 0);
+	const int planks = count(inventory(), "Plank");
+	press({"select"}); // There is no wood left.
+	CHECK_EQUAL(count(inventory(), "Plank"), planks);
+	CHECK_EQUAL(out(), std::string("false Wood 0/1 false"));
+	press({"craft"}); // Closes it, like the original
+	CHECK(Game::getDisplay() == nullptr);
+}
+
+TEST(mod_screens_use_chests) {
+	start(R"(
+function chest(ui, player)
+	ui:window(ui:chestTitle() or "", 8, 4, 272, 160)
+	if ui:pressed("D") then ui:store(1) end
+	if ui:pressed("F") then ui:store(1, true) end
+	if ui:pressed("G") then ui:takeOut(1, true) end
+	if ui:pressed("H") then same = ui:storeSame() end
+	ui:setText("out", `{#ui:chestItems()} {same} {ui:store(50)}`)
+end)");
+	auto* chest = new Chest();
+	Game::levels[Game::currentLevel]->add(chest, Game::player->x, Game::player->y);
+	give("Wood", 5);
+	give("Rock Sword");
+	open(new ContainerDisplay(Game::player, chest));
+	press({"D"});
+	CHECK_EQUAL(count(chest->getInventory(), "Wood"), 1);
+	press({"H"});
+	CHECK_EQUAL(count(chest->getInventory(), "Wood"), 5);
+	CHECK_EQUAL(out(), std::string("1 4 false"));
+	press({"F", "G"}); // The sword goes in, the wood comes back.
+	CHECK_EQUAL(count(chest->getInventory(), "Rock Sword"), 1);
+	CHECK_EQUAL(count(inventory(), "Wood"), 5);
+	chest->remove();
+	Updater::tick();
+	Updater::tick();
+	CHECK(Game::getDisplay() == nullptr);
+	CHECK_EQUAL(count(inventory(), "Wood"), 5);
+}
+
+TEST(mod_screens_show_quests_and_achievements) {
+	start(R"(
+function inventory(ui)
+	ui:window("", 8, 4, 272, 160)
+	local quests, achievements, items = ui:quests(), ui:achievements(), ui:allItems("rock sw")
+	ui:setText("out", `{quests and #quests > 0 and #quests[1].quests > 0} {#achievements > 5 and achievements[1].title ~= ""} {items[1]} {#ui:describe("Wood").description > 0}`)
+	if ui:button("more", "More") then ui:open("more", "hello") end
+end
+function more(ui, player, text) ui:setText("out", text) if ui:pressed("select") then ui:close() end end)");
+	Settings::set(u"quests"_s, box(true));
+	open(new PlayerInvDisplay(Game::player));
+	CHECK_EQUAL(out(), std::string("true true Rock Sword true"));
+	press({"select"});
+	CHECK_EQUAL(out(), std::string("hello"));
+	press({"select"});
+	CHECK_EQUAL(out(), std::string("true true Rock Sword true")); // Back in the first screen
+	Settings::set(u"quests"_s, box(false));
+	Game::setDisplay(nullptr);
+}

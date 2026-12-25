@@ -244,7 +244,6 @@ void ContainerDisplay::tick(InputHandler* input) {
 	bool mainMethod = false;
 
 	Menu* curMenu = menus[selection];
-	int otherIdx = getOtherIdx();
 	if (onScreenKeyboardMenu == nullptr || (!curMenu->isSearcherBarActive() && !onScreenKeyboardMenu->isVisible())) {
 		Display::tick(input);
 
@@ -301,40 +300,41 @@ void ContainerDisplay::tick(InputHandler* input) {
 				to = player->getInventory();
 			}
 
-			int toSel = menus[otherIdx]->getSelection();
-			int fromSel = curMenu->getSelection();
-
-			Item* fromItem = from->get(fromSel);
-
-			bool transferAll = input->getMappedKey(u"shift"_s)->isDown() || !(instanceOf<StackableItem>(fromItem))
-							   || cast<StackableItem>(fromItem)->count == 1;
-
-			Item* toItem = fromItem->copy();
-
-			if (instanceOf<StackableItem>(fromItem)) {
-				int move = 1;
-				if (!transferAll) {
-					cast<StackableItem>(toItem)->count = 1;
-				} else {
-					move = cast<StackableItem>(toItem)->count;
-				}
-
-				if (to->add(toItem) != nullptr) {
-					cast<StackableItem>(fromItem)->count -= move - cast<StackableItem>(toItem)->count;
-				} else if (!transferAll) {
-					cast<StackableItem>(fromItem)->count--;
-				} else {
-					from->remove(fromSel);
-				}
+			if (transfer(from, curMenu->getSelection(), to, input->getMappedKey(u"shift"_s)->isDown())) {
 				update();
-			} else {
-				if (to->add(toItem) == nullptr) {
-					from->remove(fromSel);
-					update();
-				}
 			}
 		}
 	}
+}
+
+bool ContainerDisplay::transfer(Inventory* from, int index, Inventory* to, bool all) {
+	Item* fromItem = from->get(index);
+	Item* toItem = fromItem->copy();
+	if (!instanceOf<StackableItem>(fromItem)) {
+		if (to->add(toItem) != nullptr) {
+			return false;
+		}
+		from->remove(index);
+		return true;
+	}
+
+	StackableItem* stack = cast<StackableItem>(fromItem);
+	bool transferAll = all || stack->count == 1;
+	int move = 1;
+	if (!transferAll) {
+		cast<StackableItem>(toItem)->count = 1;
+	} else {
+		move = cast<StackableItem>(toItem)->count;
+	}
+
+	if (to->add(toItem) != nullptr) {
+		stack->count -= move - cast<StackableItem>(toItem)->count;
+	} else if (!transferAll) {
+		stack->count--;
+	} else {
+		from->remove(index);
+	}
+	return true;
 }
 
 void ContainerDisplay::onInvUpdate(ItemHolder* holder) {

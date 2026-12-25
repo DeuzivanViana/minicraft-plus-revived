@@ -29,6 +29,7 @@ class ContentMod : public Object {
 	HashMap<String, ModCreature::Kind*>* creatures = nullptr; // By the full name
 	HashMap<String, ModProjectile::Kind*>* projectiles = nullptr;
 	ModScripts* scripts = nullptr; // Null if there are none
+	bool loaded = false;
 	int api = 1;                   // The version that the mod was made for
 
 	JSONArray* readList(String file, int maxEntries);
@@ -46,7 +47,7 @@ class ContentMod : public Object {
 
 public:
 	/** The version of the format of mods, which each mod names. */
-	static constexpr int API_VERSION = 2;
+	static constexpr int API_VERSION = 3;
 	static constexpr int MAX_JSON_SIZE = 1 << 20, MAX_TEXTURE_SIZE = 1 << 18;
 	static constexpr int MAX_ITEMS = 2000, MAX_TILES = 1000, MAX_RECIPES = 5000, MAX_CREATURES = 500, MAX_PROJECTILES = 500;
 
@@ -55,6 +56,7 @@ public:
 	String error = u""_s; // Why it is not in the game. Empty if nothing is wrong
 	bool enabled = true;
 	bool wasEnabled = true; // When the mods were loaded
+	String interfaceScript = nullptr; // The script with the screens of the mod, or null
 
 	/** Reads only `mod.json`. If it is wrong, the mod has an error and its id is the name of the file. */
 	explicit ContentMod(File* file);
@@ -63,6 +65,9 @@ public:
 
 	/** Reads and checks everything and adds it to the game. If something is wrong, nothing is added and the mod has an error. */
 	void load();
+	/** Whether the content of the mod is in the game. */
+	bool isLoaded() { return loaded; }
+	ModScripts* getScripts() { return scripts; }
 	/** Takes the recipes out of the game again. The other content is removed by the lists that it is in. */
 	void removeRecipes();
 	/** Finds an item of this mod or of the game. Throws an `IOException` if there is none, like the next two. */

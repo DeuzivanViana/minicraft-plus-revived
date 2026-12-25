@@ -284,6 +284,8 @@ public:
 	String getKeysTyped(String pattern);
 	String getKeysTyped(String typing, String pattern);
 	String getKeysTyped(String typing, String pattern, bool multiline);
+	/** All that was typed, also letters with accents. `\b` and other invisible characters are not handled. */
+	String takeTyped();
 	static String handleBackspaceChars(String typing);
 	/**
 	 * This handles and erases backspace control characters `\b` from the given string.

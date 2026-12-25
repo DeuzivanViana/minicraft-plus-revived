@@ -1,3 +1,4 @@
+#include "minicraft/mod/ui/ModScreen.h"
 #include "minicraft/multiplayer/Host.h"
 
 #include "minicraft/core/Game.h"
@@ -193,6 +194,7 @@ bool Host::isInUse(Chest* chest) {
 		forEachPlayer([&]() {
 			for (Display* display : *Game::displayQuery) {
 				found |= instanceOf<ContainerDisplay>(display) && cast<ContainerDisplay>(display)->getChest() == chest;
+				found |= instanceOf<ModScreen>(display) && cast<ModScreen>(display)->getChest() == chest;
 			}
 		});
 	}

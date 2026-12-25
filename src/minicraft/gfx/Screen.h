@@ -209,6 +209,8 @@ public:
 		int xp, int yp, int xt, int yt, int tw, int th, MinicraftImage* sheet, int mirrors, int whiteTint, bool fullBright, int color);
 	void fillRect(int xp, int yp, int w, int h, int color);
 	void drawRect(int xp, int yp, int w, int h, int color);
+	/** Like `fillRect`, but what was there stays visible as far as the opacity from 0 to 1 allows. */
+	void blendRect(int xp, int yp, int w, int h, int color, float opacity);
 
 	/**
 	 * Draw a straight line along an axis.

@@ -86,6 +86,12 @@ void ContentMod::readInformation() {
 		}
 		String givenName = reader->getText(u"name"_s, 40), givenVersion = reader->getText(u"version"_s, 20);
 		description = reader->getText(u"description"_s, 300, u""_s);
+		if (reader->has(u"interface"_s)) {
+			if (api < 3) {
+				throw new IOException(u"\"interface\" needs \"api\" 3"_s);
+			}
+			interfaceScript = reader->getText(u"interface"_s, 100);
+		}
 		reader->finish();
 		id = givenId;
 		name = givenName;
@@ -126,6 +132,7 @@ void ContentMod::load() {
 	if (scripts != nullptr) {
 		scripts->start();
 	}
+	loaded = true;
 	applyTextures();
 	Logging::GAMEHANDLER->info(u"Mod loaded: {} {}"_s, Array<Object*> {box(id), box(version)});
 }
@@ -220,6 +227,14 @@ void ContentMod::readContent() {
 	}
 	for (int i = 0; i < recipeList->length(); i++) {
 		at(u"recipes.json, entry "_s + (i + 1), [&] { readRecipe(new JsonReader(recipeList->getJSONObject(i))); });
+	}
+	if (interfaceScript != nullptr) {
+		at(u"The interface"_s, [&] {
+			if (scripts == nullptr) {
+				scripts = new ModScripts(this, source);
+			}
+			scripts->load(interfaceScript);
+		});
 	}
 }
 

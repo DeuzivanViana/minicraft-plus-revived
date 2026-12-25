@@ -492,6 +492,12 @@ String InputHandler::getKeysTyped(String typing, String pattern, bool multiline)
 	return typed->toString();
 }
 
+String InputHandler::takeTyped() {
+	String typed = lastKeyTyped;
+	lastKeyTyped = u""_s;
+	return typed;
+}
+
 String InputHandler::handleBackspaceChars(String typing) {
 	return handleBackspaceChars(typing, false);
 }

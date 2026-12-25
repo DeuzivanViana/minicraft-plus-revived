@@ -84,6 +84,7 @@ ModScripts::ModScripts(ContentMod* mod, ModSource* source)
 	environment = new script::Environment([this](const std::string& name) { return readScript(name); });
 	addEntityType();
 	addDataType();
+	addUiType();
 	addWorld();
 	environment->addFunction("", "print", guarded([this](const Arguments& arguments) -> Value {
 		if (!mayAct()) return {};
@@ -224,6 +225,7 @@ Value ModScripts::getField(Entity* entity, const std::string& field) {
 		}
 		return Value::object(dataType, mob->eid);
 	}
+	if (Value value; getPlayerField(mob, field, value)) return value;
 	throw Error("creatures and players have no field \"" + field + "\"");
 }
 
@@ -344,6 +346,7 @@ void ModScripts::addEntityType() {
 		}
 		return {};
 	});
+	addPlayerMethods(type);
 	entityType = environment->addType(std::move(type));
 }
 

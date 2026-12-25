@@ -13,6 +13,7 @@
 #include "minicraft/gfx/Screen.h"
 #include "minicraft/level/ChunkGenerator.h"
 #include "minicraft/level/Level.h"
+#include "minicraft/mod/ui/ModScreen.h"
 #include "minicraft/multiplayer/Actions.h"
 #include "minicraft/multiplayer/FrameCodec.h"
 #include "minicraft/multiplayer/Host.h"
@@ -51,6 +52,10 @@ constexpr size_t MAX_SOUNDS = 16;
 
 /** What a guest can open. Anything else, such as the settings of the host, is closed at once. */
 bool isAllowed(Display* display) {
+	if (instanceOf<ModScreen>(display)) {
+		Display* original = cast<ModScreen>(display)->getOriginal();
+		return original == nullptr || isAllowed(original);
+	}
 	return instanceOf<PlayerInvDisplay>(display) || instanceOf<CraftingDisplay>(display) || instanceOf<ContainerDisplay>(display)
 		   || instanceOf<SignDisplay>(display) || instanceOf<BookDisplay>(display) || instanceOf<InfoDisplay>(display)
 		   || instanceOf<PopupDisplay>(display) || instanceOf<PlayerDeathDisplay>(display) || instanceOf<LevelTransitionDisplay>(display)
