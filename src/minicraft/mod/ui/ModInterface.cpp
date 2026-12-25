@@ -65,6 +65,13 @@ String ModInterface::describeConflicts(ContentMod* mod) {
 	return text;
 }
 
+TouchArrangement* ModInterface::getTouchArrangement() {
+	for (ContentMod* mod : *ContentMods::getAll()) {
+		if (mod->isLoaded() && mod->getTouchArrangement() != nullptr) return mod->getTouchArrangement();
+	}
+	return nullptr;
+}
+
 ArrayList<ContentMod::Key*>* ModInterface::getKeys() {
 	auto* keys = new ArrayList<ContentMod::Key*>();
 	for (ContentMod* mod : *ContentMods::getAll()) {
@@ -106,11 +113,28 @@ void ModInterface::tick() {
 	if (mod == nullptr) return;
 	UiInput input;
 	input.isTouch = Game::input->getLastInputType() == 2;
+	input.isHud = true;
+	input.tapped = state->hudTapped;
+	input.tapX = state->hudTapX;
+	input.tapY = state->hudTapY;
+	state->hudTapped = false;
 	auto* hud = new ModUi(state->hudMemory, input, state->hudWidth, Screen::h);
 	mod->getScripts()->runUi(mod->interfaceScript, u"hud"_s, hud, nullptr, u""_s);
 	if (mod->getScripts()->isStopped()) return;
 	hud->finish();
 	state->hud = hud;
+}
+
+bool ModInterface::tapHud(int x, int y) {
+	PlayerInterface* state = PlayerInterface::current;
+	if (state->hud == nullptr || Game::getDisplay() != nullptr) return false;
+	x += (state->hudWidth - Renderer::WIDTH) / 2; // A display is always as wide as on a PC.
+	UiMemory::Place* place = state->hudMemory->findPlace(x, y);
+	if (place == nullptr) return false;
+	state->hudTapped = true;
+	state->hudTapX = x;
+	state->hudTapY = y;
+	return true;
 }
 
 HudPart::HudPart(const char* name) {

@@ -22,6 +22,7 @@
 #include "minicraft/mod/ScriptedItem.h"
 #include "minicraft/mod/script/ModScripts.h"
 #include "minicraft/mod/ui/MenuLayout.h"
+#include "minicraft/touch/TouchArrangement.h"
 #include "minicraft/util/Logging.h"
 #include "platform/Image.h"
 
@@ -88,6 +89,7 @@ void ContentMod::readInformation() {
 		}
 		String givenName = reader->getText(u"name"_s, 40), givenVersion = reader->getText(u"version"_s, 20);
 		description = reader->getText(u"description"_s, 300, u""_s);
+		author = reader->getText(u"author"_s, 40, u""_s);
 		if (reader->has(u"interface"_s)) {
 			if (api < 3) {
 				throw new IOException(u"\"interface\" needs \"api\" 3"_s);
@@ -116,6 +118,9 @@ void ContentMod::readInformation() {
 		name = givenName;
 		version = givenVersion;
 	});
+	if (source->has(u"icon.png"_s)) {
+		at(u"icon.png"_s, [&] { icon = new MinicraftImage(platform::ImageFile::read(source->read(u"icon.png"_s, MAX_TEXTURE_SIZE), 16, 16), 16, 16); });
+	}
 }
 
 void ContentMod::load() {
@@ -294,6 +299,14 @@ void ContentMod::readContent() {
 			}
 			menus = new JSONObject(source->read(u"menus.json"_s, MAX_JSON_SIZE)->readString());
 			MenuLayout::check(menus);
+		});
+	}
+	if (source->has(u"touch.json"_s)) {
+		at(u"touch.json"_s, [&] {
+			if (api < 4) {
+				throw new IOException(u"Touch buttons need \"api\": 4 in mod.json"_s);
+			}
+			touch = TouchArrangement::read(new JSONObject(source->read(u"touch.json"_s, MAX_JSON_SIZE)->readString()), id);
 		});
 	}
 	if (interfaceScript != nullptr) {

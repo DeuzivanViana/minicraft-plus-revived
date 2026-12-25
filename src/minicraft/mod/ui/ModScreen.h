@@ -1,6 +1,7 @@
 #pragma once
 
 #include "minicraft/mod/ui/ModUi.h"
+#include "minicraft/mod/ui/UiPointer.h"
 #include "minicraft/screen/Display.h"
 
 namespace minicraft {
@@ -27,6 +28,7 @@ class ModScreen : public Display {
 	ArrayList<Recipe*>* recipes = nullptr;
 	int waitingScroll = 0, tapX = 0, tapY = 0;
 	bool tapped = false;
+	UiPointer uiPointer;
 
 	UiInput readInput(InputHandler* input);
 	void fail();
@@ -38,7 +40,8 @@ public:
 	void render(Screen* screen) override;
 	Array<TouchAction*> getTouchActions() override;
 	String tap(int x, int y) override;
-	bool usesMouse() override { return true; }
+	bool usesPointer() override { return true; }
+	void pointer(const Pointer& pointer) override { uiPointer.add(pointer, memory); }
 	void scroll(int rows) override;
 	int getTouchRowHeight() override { return ModUi::CELL; }
 	bool isTyping() override { return memory->isTyping; }

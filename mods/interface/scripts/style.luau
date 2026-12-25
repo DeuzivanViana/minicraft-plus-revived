@@ -12,14 +12,17 @@ function style.window(ui, title)
 	ui:window(title or "", 8, 4, ui.width - 16, 160)
 end
 
--- The cells of a grid for a list of items, and empty ones up to a number.
-function style.cells(items, slots)
+-- The cells of a grid for a list of items, and empty ones up to a number. The first ones can be marked, for the quick bar.
+function style.cells(items, slots, marked)
 	local cells = {}
 	for i, item in items do
 		cells[i] = {icon = item.name, count = item.count, bar = item.durability}
 	end
 	for i = #cells + 1, slots or 0 do
 		cells[i] = {}
+	end
+	for i = 1, math.min(marked or 0, #cells) do
+		cells[i].mark = true
 	end
 	return cells
 end

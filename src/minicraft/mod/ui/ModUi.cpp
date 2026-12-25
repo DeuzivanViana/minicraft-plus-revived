@@ -35,6 +35,23 @@ int UiMemory::getNumber(String id, int fallback) {
 	return numbers->containsKey(id) ? static_cast<int>(numbers->get(id)) : fallback;
 }
 
+UiMemory::Place* UiMemory::findPlace(int x, int y) {
+	for (int i = places->size() - 1; i >= 0; i--) {
+		if (places->get(i)->contains(x, y)) return places->get(i);
+	}
+	return nullptr;
+}
+
+void UiMemory::focusAt(int x, int y) {
+	Place* found = findPlace(x, y);
+	if (found == nullptr) return;
+	for (Place* whole : *places) { // The first of a part says what it is.
+		if (!whole->id.equals(found->id)) continue;
+		if (whole->focusable) focus = found->id;
+		return;
+	}
+}
+
 /** Something that is drawn. */
 class ModUi::Element : public Object {
 public:
@@ -75,25 +92,22 @@ private:
 
 ModUi::ModUi(UiMemory* memory, const UiInput& input, int width, int height)
 	: memory(memory), input(input), startFocus(memory->focus), region {0, 0, width, height}, elements(new ArrayList<Element*>()), width(width), height(height) {
-	if (!input.tapped) return;
-	for (int i = memory->places->size() - 1; i >= 0; i--) { // What is on top was added last.
-		UiMemory::Place* place = memory->places->get(i);
-		if (input.tapX < place->x || input.tapY < place->y || input.tapX >= place->x + place->width || input.tapY >= place->y + place->height) continue;
-		tappedId = place->id;
-		tappedIndex = place->index;
-		tappedAgain = memory->has(place->id);
-		if (place->index < 0) {
-			for (UiMemory::Place* whole : *memory->places) { // The first of a part says what it is.
-				if (whole->id.equals(place->id)) {
-					if (whole->focusable) memory->focus = place->id;
-					break;
-				}
-			}
-		} else {
-			memory->focus = place->id;
+	if (input.hovers && !memory->isTyping && input.dragPart == nullptr) {
+		UiMemory::Place* place = memory->findPlace(input.pointerX, input.pointerY);
+		if (place != nullptr && place->hovers) {
+			memory->focusAt(input.pointerX, input.pointerY);
+			if (place->index >= 0) memory->numbers->put(place->id, Integer(place->index));
 		}
-		break;
 	}
+	if (!input.tapped) return;
+	UiMemory::Place* place = memory->findPlace(input.tapX, input.tapY);
+	if (place == nullptr) return;
+	tappedId = place->id;
+	tappedIndex = place->index;
+	tappedAgain = memory->has(place->id);
+	secondTap = input.isSecondTap;
+	if (place->index < 0) memory->focusAt(input.tapX, input.tapY);
+	else memory->focus = place->id;
 }
 
 void ModUi::add(Element* element) {
@@ -171,6 +185,7 @@ String ModUi::fit(String text, int width) {
 
 void ModUi::window(String title, int x, int y, int width, int height) {
 	addFrame(x, y, width, height);
+	newWindow = new UiMemory::Window(x, y, width, height);
 	columns.clear();
 	region = {x + BOX, y + BOX, width - 2 * BOX, y + height - BOX - ROW};
 	hintX = region.x;
@@ -282,6 +297,7 @@ void ModUi::addCell(UiCell* cell, int x, int y, bool selected) {
 	if (selected) addFill(x - 1, y - 1, CELL, CELL, 0xFFFFFF);
 	const int fill = selected ? FILL_SELECTED : FILL;
 	addFill(x, y, 16, 16, fill);
+	if (cell->mark) addFill(x, y, 16, 1, LINE);
 	const bool counted = cell->count > 1;
 	addIcon(cell->icon, counted ? x + 1 : x + 4, counted ? y + 1 : y + 4);
 	if (cell->dim) addFill(x, y, 16, 16, fill, 0.65);
@@ -373,7 +389,7 @@ int ModUi::select(String id, int count, int perRow, int visibleRows, int& top) {
 		confirmed = input.confirm;
 	}
 	if (tappedId != nullptr && tappedId.equals(id) && tappedIndex >= 0 && tappedIndex < count) {
-		confirmed = tappedAgain && tappedIndex == before;
+		confirmed = tappedAgain && tappedIndex == before && !secondTap;
 		selected = tappedIndex;
 	}
 	if (selected != before) Sound::play(u"select"_s);
@@ -388,7 +404,24 @@ int ModUi::select(String id, int count, int perRow, int visibleRows, int& top) {
 	return selected;
 }
 
-int ModUi::grid(String id, Array<UiCell*> cells, int perRow, int rows) {
+void ModUi::addDrag(UiCell* cell, int x, int y) {
+	UiMemory::Place* place = places->get(places->size() - 1);
+	place->canDrag = cell->icon != nullptr;
+	place->canDrop = true;
+	if (input.dragPart == nullptr) return;
+	if (input.dragPart.equals(place->id) && input.dragIndex == place->index && cell->icon != nullptr) {
+		if (memory->draggedIcon == nullptr) memory->draggedIcon = cell->icon;
+		if (memory->draggedIcon.equals(cell->icon)) dragged = cell;
+		addFill(x, y, 16, 16, FILL, 0.65);
+	} else if (place->contains(input.pointerX, input.pointerY)) { // Where it would go
+		addFill(x, y, 16, 1, Color::YELLOW);
+		addFill(x, y + 15, 16, 1, Color::YELLOW);
+		addFill(x, y + 1, 1, 14, Color::YELLOW);
+		addFill(x + 15, y + 1, 1, 14, Color::YELLOW);
+	}
+}
+
+int ModUi::grid(String id, Array<UiCell*> cells, int perRow, int rows, bool canDrag) {
 	perRow = std::clamp(perRow, 1, Math::max(1, (region.width + GAP) / CELL));
 	const int fitting = Math::max(1, (region.bottom - region.y + GAP) / CELL);
 	const int visibleRows = rows <= 0 ? fitting : Math::min(rows, fitting);
@@ -396,10 +429,20 @@ int ModUi::grid(String id, Array<UiCell*> cells, int perRow, int rows) {
 	const int selected = select(id, cells.length, perRow, visibleRows, top);
 	const int allRows = (cells.length + perRow - 1) / perRow;
 	addPlace(id, -1, region.x, region.y, perRow * CELL, visibleRows * CELL, cells.length > 0);
+	if (canDrag) {
+		places->get(places->size() - 1)->canDrop = true;
+		if (input.dragPart != nullptr && input.dragPart.equals(id) && input.dragIndex >= 0 && input.dragIndex < cells.length) { // It can be scrolled out of sight.
+			UiCell* cell = cells[input.dragIndex];
+			if (cell->icon != nullptr && cell->icon.equals(memory->draggedIcon)) dragged = cell;
+		}
+	}
 	for (int i = top * perRow; i < Math::min(cells.length, (top + visibleRows) * perRow); i++) {
 		const int x = region.x + i % perRow * CELL, y = region.y + (i / perRow - top) * CELL;
-		addCell(cells[i], x, y, i == selected && memory->has(id));
+		addCell(cells[i], x, y, i == selected && memory->has(id) && !input.isHud);
 		addPlace(id, i, x, y, CELL, CELL, false);
+		places->get(places->size() - 1)->hovers = true;
+		places->get(places->size() - 1)->scrolls = allRows > visibleRows;
+		if (canDrag) addDrag(cells[i], x, y);
 	}
 	if (allRows > visibleRows) { // Which part of all rows is visible
 		const int length = visibleRows * CELL - GAP, x = region.x + perRow * CELL;
@@ -408,6 +451,20 @@ int ModUi::grid(String id, Array<UiCell*> cells, int perRow, int rows) {
 	}
 	region.y += Math::min(rows <= 0 ? allRows : rows, visibleRows) * CELL + GAP;
 	return selected;
+}
+
+void ModUi::slot(String id, UiCell* cell, String label) {
+	if (region.y + CELL > region.bottom + GAP) return;
+	if (memory->focus == nullptr) memory->focus = id;
+	const bool hasFocus = memory->has(id);
+	const bool tapped = tappedId != nullptr && tappedId.equals(id) && tappedAgain && !secondTap;
+	if ((hasFocus && input.confirm) || tapped) activated = id;
+	addCell(cell, region.x, region.y, hasFocus && !input.isHud);
+	addText(fit(label, region.width - CELL - GAP), region.x + CELL + GAP, region.y + 4, cell->icon == nullptr ? Color::GRAY : cell->color);
+	addPlace(id, -1, region.x, region.y, CELL, CELL, true);
+	places->get(places->size() - 1)->hovers = true;
+	addDrag(cell, region.x, region.y);
+	region.y += CELL + GAP;
 }
 
 int ModUi::list(String id, Array<UiCell*> cells, int rows) {
@@ -434,6 +491,7 @@ int ModUi::list(String id, Array<UiCell*> cells, int rows) {
 		}
 		addText(fit(cell->text, space), left, y, cell->dim ? Color::GRAY : cell->color);
 		addPlace(id, i, region.x, y - 1, region.width, ROW, false);
+		places->get(places->size() - 1)->hovers = true;
 	}
 	if (scrolls) {
 		const int length = visibleRows * ROW - GAP, x = region.x + region.width - 2;
@@ -445,20 +503,21 @@ int ModUi::list(String id, Array<UiCell*> cells, int rows) {
 }
 
 bool ModUi::button(String id, String label, String icon) {
-	if (region.y + 14 > region.bottom) return false;
+	if (region.y + 15 > region.bottom) return false;
 	if (memory->focus == nullptr) memory->focus = id;
 	const bool hasFocus = memory->has(id), tapped = tappedId != nullptr && tappedId.equals(id);
 	if ((hasFocus && input.confirm) || tapped) activated = id;
-	if (hasFocus) addFill(region.x - 1, region.y - 1, region.width + 2, 14, 0xFFFFFF);
-	addFill(region.x, region.y, region.width, 12, hasFocus ? FILL_SELECTED : FILL);
+	if (hasFocus) addFill(region.x - 1, region.y - 1, region.width + 2, 15, 0xFFFFFF);
+	addFill(region.x, region.y, region.width, 13, hasFocus ? FILL_SELECTED : FILL);
 	int left = region.x + 3, space = region.width - 4;
 	if (icon != nullptr) {
-		addIcon(icon, left, region.y + 2);
+		addIcon(icon, left, region.y + 3);
 		left += LETTER + GAP;
 		space -= LETTER + GAP;
 	}
-	addText(fit(label, space), left, region.y + 2, hasFocus ? Color::YELLOW : Color::WHITE);
-	addPlace(id, -1, region.x, region.y, region.width, 12, true);
+	addText(fit(label, space), left, region.y + 3, hasFocus ? Color::YELLOW : Color::WHITE);
+	addPlace(id, -1, region.x, region.y, region.width, 13, true);
+	places->get(places->size() - 1)->hovers = true;
 	region.y += 16;
 	return isActivated(id);
 }
@@ -494,18 +553,18 @@ String ModUi::field(String id, String hint, int maxLength) {
 	if (text.length() > maxLength) text = text.substring(0, maxLength);
 	memory->texts->put(id, text);
 
-	if (region.y + 12 > region.bottom + ROW) return text; // It may use the row of the hints.
-	addFill(region.x, region.y, region.width, 12, hasFocus ? FILL_SELECTED : FILL);
-	const int letters = Math::max(1, (region.width - 4) / LETTER);
+	if (region.y + 13 > region.bottom + ROW) return text; // It may use the row of the hints.
+	addFill(region.x, region.y, region.width, 13, hasFocus ? FILL_SELECTED : FILL);
+	const int letters = Math::max(1, (region.width - 8) / LETTER);
 	if (text.isEmpty() && !hasFocus) {
-		addText(fit(hint, region.width - 4), region.x + 2, region.y + 2, Color::GRAY);
+		addText(fit(hint, region.width - 8), region.x + 4, region.y + 3, Color::GRAY);
 	} else {
 		String shown = hasFocus ? text + u"_"_s : text;
-		addText(shown.length() > letters ? shown.substring(shown.length() - letters) : shown, region.x + 2, region.y + 2, Color::WHITE);
+		addText(shown.length() > letters ? shown.substring(shown.length() - letters) : shown, region.x + 4, region.y + 3, Color::WHITE);
 	}
-	addPlace(id, -1, region.x, region.y, region.width, 12, true);
+	addPlace(id, -1, region.x, region.y, region.width, 13, true);
 	places->get(places->size() - 1)->isField = true;
-	region.y += 14;
+	region.y += 15;
 	return text;
 }
 
@@ -526,6 +585,26 @@ bool ModUi::hint(String action, String key, String label, String heldAction) {
 		hintX += hintWidth + 2 * LETTER;
 	}
 	return tapped;
+}
+
+int ModUi::getTapped(String id, bool withSecondButton) {
+	return tappedId != nullptr && tappedId.equals(id) && secondTap == withSecondButton ? Math::max(tappedIndex, 0) : -1;
+}
+
+bool ModUi::getDrop(Drop& drop) {
+	if (!input.dropped || dragged == nullptr) return false;
+	drop.from = input.dragPart;
+	drop.index = Math::max(input.dragIndex, 0);
+	drop.one = input.dragsOne;
+	UiMemory::Place* place = memory->findPlace(input.pointerX, input.pointerY); // What the player saw
+	if (place != nullptr && place->canDrop) {
+		drop.to = place->id;
+		drop.toIndex = place->index;
+		return !(place->id.equals(input.dragPart) && place->index == input.dragIndex);
+	}
+	UiMemory::Window* window = memory->window;
+	return window != nullptr && (input.pointerX < window->x || input.pointerY < window->y || input.pointerX >= window->x + window->width
+		|| input.pointerY >= window->y + window->height);
 }
 
 void ModUi::remember(String name, Object* value) {
@@ -587,6 +666,15 @@ void ModUi::finish() {
 	memory->focus = focused == nullptr ? String(nullptr) : focused->id;
 	memory->isTyping = focused != nullptr && focused->isField;
 	memory->typingBottom = memory->isTyping ? focused->y + focused->height : 0;
+	if (dragged != nullptr && !input.dropped) { // Above a finger, so that it is visible
+		const int x = std::clamp(input.pointerX - 8, 0, Math::max(0, width - 17)), y = std::clamp(input.pointerY - (input.isFinger ? 26 : 8), 0, Math::max(0, height - 17));
+		auto* cell = new UiCell();
+		cell->icon = dragged->icon;
+		cell->count = input.dragsOne ? 1 : dragged->count;
+		addCell(cell, x, y, false);
+	}
+	if (input.dragPart == nullptr || input.dropped) memory->draggedIcon = nullptr;
+	memory->window = newWindow;
 	memory->places = places;
 	memory->ticks++;
 	memory->touchActions = touchActions->toArray();

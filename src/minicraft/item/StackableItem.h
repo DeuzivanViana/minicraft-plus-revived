@@ -14,7 +14,7 @@ public:
 	int maxCount = 100;
 	StackableItem(String name, SpriteLinker::LinkedSprite* sprite);
 	StackableItem(String name, SpriteLinker::LinkedSprite* sprite, int count);
-	bool stacksWith(Item* other);
+	virtual bool stacksWith(Item* other);
 
 protected:
 	// This is used by (most) subclasses, to standardize the count decrement behavior. This is not the normal interactOn method.

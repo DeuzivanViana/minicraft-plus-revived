@@ -1,5 +1,6 @@
 #pragma once
 
+#include "platform/Window.h"
 #include "runtime/Runtime.h"
 
 namespace minicraft {
@@ -8,6 +9,14 @@ class InputHandler;
 class Menu;
 class Screen;
 class TouchAction;
+
+/** What a finger or the mouse does on a display, in pixels of the game. A mouse also moves while no button is down. */
+struct Pointer {
+	platform::TouchPhase phase;
+	int x, y;
+	bool isMouse = false;
+	bool isSecondButton = false; // The right one of a mouse
+};
 
 class Display : public Object {
 	Display* parent = nullptr;
@@ -53,8 +62,12 @@ public:
 	virtual Array<TouchAction*> getTouchActions();
 	/** Selects what is at a place. Returns the actions to press if it was already selected, or null. */
 	virtual String tap(int x, int y);
-	/** Whether clicks and the wheel of a mouse act like taps and drags. The menus of the game are only for keys, like in the Java version. */
-	virtual bool usesMouse() { return false; }
+	/**
+	 * Whether the display gets the mouse, its wheel and all movements of a finger, instead of only `tap` and `scroll` from fingers.
+	 * The menus of the game are only for keys, like in the Java version.
+	 */
+	virtual bool usesPointer() { return false; }
+	virtual void pointer(const Pointer&) {}
 	/** Moves the selection by a number of rows. */
 	virtual void scroll(int rows);
 	/** The height of the rows of `scroll`. */

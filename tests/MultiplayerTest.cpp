@@ -425,7 +425,7 @@ function kick(player, words) return `{world.kick(find(words[1]))}` end)";
 	auto say = [&](Device& device, const String& text) {
 		device.pressModKey(0);
 		tickUntil([&]() { return device.flags & protocol::TYPING; });
-		CHECK(device.flags & protocol::MOUSE);
+		CHECK(device.flags & protocol::POINTER);
 		device.type(text);
 		device.press(u"SELECT");
 		tickUntil([&]() { return device.flags == 0; });
@@ -472,7 +472,7 @@ TEST(guests_use_the_interface_mod) {
 	startWorld(u"guest interface"_s);
 	Device ana(1);
 	join(ana);
-	CHECK_EQUAL(ana.keys.size(), size_t(2));
+	CHECK_EQUAL(ana.keys.size(), size_t(8));
 	auto checkMod = [&]() { CHECK_EQUAL(ContentMods::getAll()->get(0)->error, u""_s); };
 	auto open = [&](const char16_t* key) {
 		ana.press(key);

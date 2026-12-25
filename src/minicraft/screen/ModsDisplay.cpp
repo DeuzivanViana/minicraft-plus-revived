@@ -4,6 +4,9 @@
 #include "minicraft/core/io/InputHandler.h"
 #include "minicraft/core/io/Localization.h"
 #include "minicraft/gfx/Color.h"
+#include "minicraft/gfx/MinicraftImage.h"
+#include "minicraft/item/Item.h"
+#include "minicraft/item/Items.h"
 #include "minicraft/gfx/Font.h"
 #include "minicraft/gfx/Point.h"
 #include "minicraft/gfx/Screen.h"
@@ -35,12 +38,52 @@ static void showMessage(String title, String message) {
 	Game::setDisplay(new PopupDisplay(new PopupDisplay::PopupConfig(title, nullptr, 0), arrayCast<ListEntry*>(StringEntry::useLines(Color::WHITE, false, Array<String> {message}))));
 }
 
-/** The name of a mod, in a color that shows its state. */
-class ModEntry : public SelectEntry {
-	ContentMod* mod;
+/** The picture of a mod in a dark square, or that of an item if it has none. */
+static void drawIcon(Screen* screen, int x, int y, MinicraftImage* icon, String item) {
+	screen->fillRect(x - 1, y - 1, 18, 18, 0x100C46);
+	if (icon != nullptr) {
+		screen->render(x, y, 0, 0, 2, 2, icon);
+	} else if (Item* found = Items::get(item, true); found != nullptr) {
+		screen->render(x + 4, y + 4, found->sprite);
+	}
+}
+
+/** An entry with a picture, and a second line that says more. */
+class PictureEntry : public SelectEntry {
+	static constexpr int WIDTH = 248, TEXT = 21, LETTERS = (WIDTH - TEXT) / 8;
+	String description, item;
+	MinicraftImage* icon;
+
+protected:
+	virtual String getState() { return u""_s; }
 
 public:
-	ModEntry(ContentMod* mod, Action* onSelect) : SelectEntry(mod->name + u" "_s + mod->version, onSelect, false), mod(mod) {}
+	PictureEntry(String text, String description, MinicraftImage* icon, String item, Action* onSelect)
+		: SelectEntry(text, onSelect, false), description(description), item(item), icon(icon) {}
+
+	int getWidth() override { return WIDTH; }
+
+	void render(Screen* screen, int x, int y, bool isSelected) override {
+		String state = getState(), name = toString();
+		const int space = LETTERS - (state.isEmpty() ? 0 : state.length() + 1);
+		drawIcon(screen, x, y, icon, item);
+		Font::draw(name.length() > space ? name.substring(0, space) : name, screen, x + TEXT, y, getColor(isSelected));
+		Font::draw(state, screen, x + WIDTH - state.length() * 8, y, getColor(isSelected));
+		String more = description.length() > LETTERS ? description.substring(0, LETTERS - 2) + u".."_s : description;
+		Font::draw(more, screen, x + TEXT, y + 9, isSelected ? Color::GRAY : Color::DARK_GRAY);
+	}
+};
+
+/** A mod, in a color that shows its state. */
+class ModEntry : public PictureEntry {
+	ContentMod* mod;
+
+protected:
+	String getState() override { return minicraft::localize(!mod->error.isEmpty() ? u"minicraft.displays.mods.error"_s : mod->enabled ? u"minicraft.displays.mods.on"_s : u"minicraft.displays.mods.off"_s); }
+
+public:
+	ModEntry(ContentMod* mod, Action* onSelect)
+		: PictureEntry(mod->name + u" "_s + mod->version, mod->error.isEmpty() ? mod->description : mod->error, mod->getIcon(), u"Book"_s, onSelect), mod(mod) {}
 	int getColor(bool isSelected) override {
 		if (!mod->error.isEmpty()) {
 			return isSelected ? Color::RED : Color::get(1, 150, 40, 40);
@@ -49,17 +92,38 @@ public:
 	}
 };
 
-class BuiltInEntry : public SelectEntry {
+class BuiltInEntry : public PictureEntry {
 	Mod* mod;
 
+protected:
+	String getState() override { return minicraft::localize(mod->isEnabled() ? u"minicraft.displays.mods.on"_s : u"minicraft.displays.mods.off"_s); }
+
 public:
-	BuiltInEntry(Mod* mod, Action* onSelect) : SelectEntry(mod->getName(), onSelect, false), mod(mod) {}
+	BuiltInEntry(Mod* mod, Action* onSelect) : PictureEntry(mod->getName(), mod->getDescription(), nullptr, u"Workbench"_s, onSelect), mod(mod) {}
 	int getColor(bool isSelected) override { return mod->isEnabled() ? SelectEntry::getColor(isSelected) : Color::DARK_GRAY; }
+};
+
+/** The picture, the version and the author of a mod. It takes two rows. */
+class HeaderEntry : public StringEntry {
+	ContentMod* mod;
+
+public:
+	explicit HeaderEntry(ContentMod* mod) : StringEntry(u""_s), mod(mod) {}
+	String getAuthor() { return mod->author.isEmpty() ? u""_s : Localization::getLocalized(u"minicraft.displays.mods.author"_s, Array<Object*> {box(mod->author)}); }
+	int getWidth() override { return 21 + 8 * Math::max(mod->version.length(), getAuthor().length()); }
+	void render(Screen* screen, int x, int y, bool) override {
+		drawIcon(screen, x, y, mod->getIcon(), u"Book"_s);
+		Font::draw(mod->version, screen, x + 21, y, Color::WHITE);
+		Font::draw(getAuthor(), screen, x + 21, y + 9, Color::GRAY);
+	}
 };
 
 /** One mod: what it is, what is wrong with it, and what can be done with it. */
 static Display* createDetails(ContentMod* mod) {
 	auto* entries = new ArrayList<ListEntry*>();
+	entries->add(new HeaderEntry(mod));
+	entries->add(new BlankEntry());
+	entries->add(new BlankEntry());
 	String text = mod->error.isEmpty() ? mod->description : mod->error;
 	if (!text.isEmpty()) {
 		for (StringEntry* line : StringEntry::useLines(mod->error.isEmpty() ? Color::GRAY : Color::RED, false, Array<String> {text})) {
@@ -156,10 +220,10 @@ ModsDisplay::ModsDisplay() : Display(true, true) {
 
 void ModsDisplay::refresh() {
 	auto* entries = new ArrayList<ListEntry*>();
-	entries->add(new SelectEntry(u"minicraft.displays.mods.import"_s, lambda<Action>([]() {
+	entries->add(new PictureEntry(localize(u"minicraft.displays.mods.import"_s), localize(u"minicraft.displays.mods.import.description"_s), nullptr, u"Chest"_s, lambda<Action>([]() {
 		platform::FileDialog::show(localize(u"minicraft.displays.mods"_s), u"zip"_s);
 	})));
-	entries->add(new SelectEntry(u"minicraft.displays.mods.reload"_s, lambda<Action>([this]() {
+	entries->add(new PictureEntry(localize(u"minicraft.displays.mods.reload"_s), localize(u"minicraft.displays.mods.reload.description"_s), nullptr, u"Gem"_s, lambda<Action>([this]() {
 		askToReload(false);
 		refresh();
 	})));
@@ -172,9 +236,9 @@ void ModsDisplay::refresh() {
 		entries->add(new ModEntry(mod, lambda<Action>([=]() { Game::setDisplay(createDetails(mod)); })));
 	}
 	int selected = menus.length == 0 ? 0 : Math::min(menus[0]->getSelection(), entries->size() - 1);
-	menus = Array<Menu*> {(new Menu::Builder(false, 2, RelPos::CENTER, entries))
-							  ->setPositioning(new Point(Screen::w / 2, 32), RelPos::BOTTOM)
-							  ->setDisplayLength(Math::min(entries->size(), 10))
+	menus = Array<Menu*> {(new Menu::Builder(false, 16, RelPos::CENTER, entries))
+							  ->setPositioning(new Point(Screen::w / 2, 24), RelPos::BOTTOM)
+							  ->setDisplayLength(Math::min(entries->size(), 6))
 							  ->setSelection(selected)
 							  ->createMenu()};
 }

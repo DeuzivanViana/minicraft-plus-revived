@@ -9,6 +9,7 @@
 #include "minicraft/item/Inventory.h"
 #include "minicraft/item/Items.h"
 #include "minicraft/item/PotionType.h"
+#include "minicraft/item/PowerGloveItem.h"
 #include "minicraft/item/StackableItem.h"
 #include "minicraft/item/TileItem.h"
 #include "minicraft/item/ToolItem.h"
@@ -39,6 +40,7 @@ Value api::itemOf(Item* item, int index) {
 		auto* tool = cast<ToolItem>(item);
 		fields.emplace_back("durability", static_cast<double>(tool->dur) / tool->maxDur);
 	}
+	if (instanceOf<ArmorItem>(item) && cast<ArmorItem>(item)->isWorn()) fields.emplace_back("durability", cast<ArmorItem>(item)->getLeft());
 	if (instanceOf<ToolItem>(item) && cast<ToolItem>(item)->getDamage() > 0) fields.emplace_back("damage", cast<ToolItem>(item)->getDamage());
 	return Value::tableOf(std::move(fields));
 }
@@ -52,6 +54,20 @@ static bool isCreative() { return Game::isMode(u"minicraft.settings.mode.creativ
 
 /** The item at an index that starts at 1, or null. */
 static Item* itemAt(Player* player, int index) { return index <= player->getInventory()->invSize() ? player->getInventory()->get(index - 1) : nullptr; }
+
+/** Puts an item into the inventory, at the place that another one left if it does not go on a stack. */
+static void putBack(Player* player, Item* item, int index) {
+	if (item == nullptr) return;
+	Inventory* inventory = player->getInventory();
+	const int before = inventory->invSize();
+	player->tryAddToInvOrDrop(item);
+	if (inventory->invSize() == before + 1) inventory->move(before, Math::min(index, before));
+}
+
+/** The order of the kinds when a player sorts the inventory. */
+static int rankOf(Item* item) {
+	return instanceOf<ToolItem>(item) ? 0 : instanceOf<ArmorItem>(item) ? 1 : instanceOf<FoodItem>(item) ? 2 : instanceOf<TileItem>(item) ? 4 : instanceOf<StackableItem>(item) ? 3 : 5;
+}
 
 bool ModScripts::getPlayerField(Mob* mob, const std::string& field, Value& value) {
 	if (!instanceOf<Player>(mob)) return false;
@@ -100,9 +116,47 @@ void ModScripts::addPlayerMethods(script::ObjectType& type) {
 	add("hold", [readIndex](Player* self, const Arguments& arguments) -> Value {
 		Item* item = itemAt(self, readIndex(arguments));
 		if (item == nullptr) return false;
+		const int index = readIndex(arguments) - 1;
 		Item* before = self->activeItem;
-		self->activeItem = self->getInventory()->remove(arguments.integer(1, 1, 1'000'000) - 1);
-		if (before != nullptr) self->tryAddToInvOrDrop(before);
+		self->activeItem = self->getInventory()->remove(index);
+		putBack(self, before, index);
+		return true;
+	});
+	add("swap", [readIndex](Player* self, const Arguments& arguments) -> Value {
+		const int first = readIndex(arguments), second = arguments.integer(2, 1, 1'000'000);
+		if (itemAt(self, first) == nullptr || itemAt(self, second) == nullptr) return false;
+		self->getInventory()->swap(first - 1, second - 1);
+		return true;
+	});
+	add("sort", [](Player* self, const Arguments& arguments) -> Value {
+		const std::string by = arguments.get(1).isNil() ? "kind" : arguments.text(1, api::MAX_NAME);
+		if (by != "kind" && by != "name") throw Error("items can only be sorted by \"kind\" or \"name\"");
+		auto rank = [&](Item* item) { return by == "name" ? 0 : rankOf(item); };
+		self->getInventory()->sort(lambda<Comparator<Item*>>([=](Item* a, Item* b) -> int {
+			return rank(a) != rank(b) ? rank(a) - rank(b) : String::fromUtf8(api::titleOf(a)).compareTo(String::fromUtf8(api::titleOf(b)));
+		}));
+		return {};
+	});
+	add("wear", [readIndex](Player* self, const Arguments& arguments) -> Value {
+		const int index = readIndex(arguments) - 1;
+		Item* item = itemAt(self, index + 1);
+		if (!instanceOf<ArmorItem>(item)) return false;
+		auto* armor = cast<ArmorItem>(item->copy());
+		armor->count = 1;
+		ArmorItem* before = ArmorItem::takeOff(self);
+		if (!armor->putOn(self)) {
+			if (before != nullptr) before->putOn(self, true);
+			return false;
+		}
+		auto* stack = cast<ArmorItem>(item);
+		if (--stack->count <= 0) self->getInventory()->remove(index);
+		putBack(self, before, index);
+		return true;
+	});
+	add("takeOff", [](Player* self, const Arguments&) -> Value {
+		ArmorItem* before = ArmorItem::takeOff(self);
+		if (before == nullptr) return false;
+		self->tryAddToInvOrDrop(before);
 		return true;
 	});
 	add("putAway", [](Player* self, const Arguments&) -> Value {
@@ -113,6 +167,14 @@ void ModScripts::addPlayerMethods(script::ObjectType& type) {
 		return true;
 	});
 	add("drop", [this, readIndex](Player* self, const Arguments& arguments) -> Value {
+		if (arguments.get(1).kind == Value::Kind::Text) {
+			if (arguments.text(1, 10) != "held") throw Error("only an index or \"held\" can be dropped");
+			if (self->activeItem == nullptr || self->getLevel() == nullptr || !mayAct()) return false;
+			Item* held = self->activeItem;
+			self->activeItem = nullptr;
+			if (!instanceOf<PowerGloveItem>(held)) self->getLevel()->dropItem(self->x, self->y, held);
+			return true;
+		}
 		const int index = readIndex(arguments);
 		Item* item = itemAt(self, index);
 		if (item == nullptr || self->getLevel() == nullptr || !mayAct()) return false;

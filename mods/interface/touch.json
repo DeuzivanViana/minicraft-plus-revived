@@ -1,0 +1,28 @@
+{
+	"fullScreen": {
+		"stick": {"corner": "bottom-left", "x": 4, "y": 28, "size": 64},
+		"buttons": [
+			{"button": "attack", "corner": "bottom-right", "x": 4, "y": 28, "size": 42, "round": true},
+			{"button": "pickup", "corner": "bottom-right", "x": 54, "y": 32, "size": 30, "round": true},
+			{"button": "drop", "corner": "bottom-right", "x": 42, "y": 70, "size": 30, "round": true},
+			{"button": "inventory", "corner": "top-right", "x": 0, "y": 0, "width": 30, "height": 26},
+			{"button": "craft", "corner": "top-right", "x": 48, "y": 0, "width": 30, "height": 26},
+			{"button": "pause", "corner": "top-left", "x": 0, "y": 0, "width": 28, "height": 20},
+			{"button": "actions", "corner": "top-right", "x": 0, "y": 0, "width": 58, "height": 18},
+			{"key": "chat", "icon": "Book", "corner": "top-left", "x": 44, "y": 0, "width": 28, "height": 20}
+		]
+	},
+	"sidePanels": {
+		"stick": {"corner": "bottom-left", "x": 0, "y": 30, "size": 64},
+		"buttons": [
+			{"button": "attack", "corner": "bottom-right", "x": 0, "y": 24, "size": 42, "round": true},
+			{"button": "pickup", "corner": "bottom-right", "x": 0, "y": 76, "size": 28, "round": true},
+			{"button": "drop", "corner": "bottom-right", "x": 36, "y": 76, "size": 28, "round": true},
+			{"button": "inventory", "corner": "top-right", "x": 0, "y": 0, "width": 30, "height": 26},
+			{"button": "craft", "corner": "top-right", "x": 34, "y": 34, "width": 30, "height": 26},
+			{"button": "pause", "corner": "top-left", "x": 0, "y": 0, "width": 28, "height": 20},
+			{"button": "actions", "corner": "top-right", "x": 0, "y": 0, "width": 58, "height": 18},
+			{"key": "chat", "icon": "Book", "corner": "top-left", "x": 36, "y": 0, "width": 28, "height": 20}
+		]
+	}
+}

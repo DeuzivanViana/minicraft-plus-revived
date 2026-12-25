@@ -165,13 +165,13 @@ void Initializer::WindowHandler::touch(int64_t finger, platform::TouchPhase phas
 	TouchControls::touch(finger, phase, x, y);
 }
 
-void Initializer::WindowHandler::mousePressed(float x, float y) {
-	TouchControls::mousePressed(x, y);
+void Initializer::WindowHandler::mouse(platform::TouchPhase phase, bool isSecondButton, float x, float y) {
+	TouchControls::mouse(phase, isSecondButton, x, y);
 }
 
 void Initializer::WindowHandler::mouseWheel(int lines) {
 	Display* display = getDisplay();
-	if (display != nullptr && display->usesMouse()) {
+	if (display != nullptr && display->usesPointer()) {
 		display->scroll(lines);
 	}
 }

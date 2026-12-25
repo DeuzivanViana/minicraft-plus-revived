@@ -36,7 +36,7 @@ public:
 		void keyReleased(int keyCode) override;
 		void keyTyped(char16_t c) override;
 		void touch(int64_t finger, platform::TouchPhase phase, float x, float y) override;
-		void mousePressed(float x, float y) override;
+		void mouse(platform::TouchPhase phase, bool isSecondButton, float x, float y) override;
 		void mouseWheel(int lines) override;
 		void resized(int w, int h) override;
 		void closing() override;

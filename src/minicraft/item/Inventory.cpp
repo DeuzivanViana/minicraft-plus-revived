@@ -36,6 +36,20 @@ Item* Inventory::remove(int idx) {
 	return items->remove(idx);
 }
 
+void Inventory::swap(int first, int second) {
+	Item* item = items->get(first);
+	items->set(first, items->get(second));
+	items->set(second, item);
+}
+
+void Inventory::move(int from, int to) {
+	items->add(to, items->remove(from));
+}
+
+void Inventory::sort(Comparator<Item*>* order) {
+	items->sort(order);
+}
+
 List<Item*>* Inventory::add(Item* item, int num) {
 	ArrayList<Item*>* remaining = new ArrayList<Item*>();
 	for (int i = 0; i < num; i++) {

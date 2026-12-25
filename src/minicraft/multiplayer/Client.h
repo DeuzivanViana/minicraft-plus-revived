@@ -1,6 +1,7 @@
 #pragma once
 
 #include "minicraft/multiplayer/Message.h"
+#include "minicraft/screen/Display.h"
 #include "runtime/Runtime.h"
 
 #include <string>
@@ -19,6 +20,8 @@ class Client {
 	static void sendView();
 	static void sendActions(uint64_t down, uint64_t clicked);
 	static void end(String message);
+	/** Sends where the pointer moved to since the last tick. */
+	static void sendMovement();
 
 public:
 	/** What the host sent last. */
@@ -27,7 +30,7 @@ public:
 		int width = 0;
 		bool inMenu = false;
 		bool isTyping = false;
-		bool usesMouse = false;
+		bool usesPointer = false;
 		int typingBottom = 0;
 		int rowHeight = 8;
 		Array<TouchAction*> buttons;
@@ -52,6 +55,7 @@ public:
 	/** Sends what the player presses and types. */
 	static void sendInput(InputHandler* input);
 	static void sendTap(int x, int y);
+	static void sendPointer(const Pointer& pointer);
 	static void sendScroll(int rows);
 };
 
