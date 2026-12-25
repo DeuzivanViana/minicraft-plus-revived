@@ -24,7 +24,9 @@ public:
 	// Tiles (as IDs) included cannot be damaged by explosions such as by TNTs and creepers.
 	static Set<Short>* explosionBlacklist;
 	static void initTileList();
-	static void add(int id, Tile* tile);
+	/** Adds a tile of a mod with the next free id. The id is only valid until the game is closed, so nothing may save it. */
+	static void add(Tile* tile);
+	static bool contains(String name);
 
 	static Tile* get(String name);
 	static Tile* get(int16_t id);

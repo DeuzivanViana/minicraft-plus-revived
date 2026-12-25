@@ -23,11 +23,16 @@ private:
 	 * If you want to access one of those items, you do it through this class, by calling get("item name"); casing does not matter.
 	 */
 	static ArrayList<Item*>* items;
-	static void add(Item* i);
+	/** The items by their names in upper case, for a fast search. */
+	static HashMap<String, Item*>* itemsByName;
+	static void addVanilla(Item* i);
 	static void addAll(ArrayList<Item*>* items);
 
 public:
 	static ArrayList<Item*>* getAll();
+
+	/** Adds an item of a mod. */
+	static void add(Item* item);
 
 	/**
 	 * fetches an item from the list given its name.

@@ -12,6 +12,7 @@
 #include "minicraft/core/io/Settings.h"
 #include "minicraft/core/io/Sound.h"
 #include "minicraft/entity/Direction.h"
+#include "minicraft/entity/EntityRegistry.h"
 #include "minicraft/entity/FireSpark.h"
 #include "minicraft/entity/furniture/Bed.h"
 #include "minicraft/entity/furniture/Composter.h"
@@ -136,6 +137,7 @@ void initializeClasses() {
 	Tile::Material::initClass();
 	AchievementsDisplay::initClass();
 	Load::initClass();
+	EntityRegistry::initClass();
 	Cow::initClass();
 	Pig::initClass();
 	DyeItem::DyeColor::initClass();

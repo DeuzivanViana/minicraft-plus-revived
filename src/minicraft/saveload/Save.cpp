@@ -413,6 +413,7 @@ void Save::writeEntities(String filename) {
 				data->add(saved);
 			}
 		}
+		data->addAll(Game::levels[l]->missingEntities);
 	}
 
 	writeToFile(location + filename + extension, data);

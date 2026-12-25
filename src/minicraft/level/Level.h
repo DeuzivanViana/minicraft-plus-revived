@@ -17,6 +17,9 @@ class Tile;
 
 class Level : public Object {
 public:
+	/** The lines of the save with the entities of mods that are not installed. */
+	List<String>* missingEntities = new ArrayList<String>();
+
 	class TileCheck;
 	class CustomToIntFunction;
 

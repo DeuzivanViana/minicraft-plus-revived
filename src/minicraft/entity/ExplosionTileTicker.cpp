@@ -5,6 +5,7 @@
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/ExplodedTile.h"
 #include "minicraft/level/tile/Tile.h"
+#include "minicraft/level/tile/MissingTile.h"
 #include "minicraft/level/tile/Tiles.h"
 
 namespace minicraft {
@@ -24,7 +25,7 @@ void ExplosionTileTicker::addTicker(Level* level, int x, int y, int r) {
 }
 
 bool ExplosionTileTicker::explodeBlacklistCheck(Tile* tile, int x, int y) {
-	return !Tiles::explosionBlacklist->contains(Short(tile->id));
+	return !Tiles::explosionBlacklist->contains(Short(tile->id)) && !instanceOf<MissingTile>(tile);
 }
 
 bool ExplosionTileTicker::explodedTileCheck(Tile* tile, int x, int y) {

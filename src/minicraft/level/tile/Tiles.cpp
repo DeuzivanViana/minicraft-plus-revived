@@ -43,6 +43,7 @@
 #include "minicraft/level/tile/farming/PotatoTile.h"
 #include "minicraft/level/tile/farming/TomatoTile.h"
 #include "minicraft/level/tile/farming/WheatTile.h"
+#include "minicraft/mod/ContentName.h"
 #include "minicraft/util/Logging.h"
 
 namespace minicraft {
@@ -266,11 +267,24 @@ void Tiles::initTileList() {
 	index();
 }
 
-void Tiles::add(int id, Tile* tile) {
-	tiles->put(Short((int16_t)id), tile);
+void Tiles::add(Tile* tile) {
+	if (!ContentName::isFromMod(tile->name) || contains(tile->name)) {
+		throw new IllegalArgumentException(u"The name of the tile is invalid or already used: "_s + tile->name);
+	}
+	int id = tilesById.length; // The tiles of the game itself end with 255.
+	if (id > INT16_MAX) {
+		throw new IllegalStateException(u"There are too many tiles"_s);
+	}
 	Logging::TILES->debug(box(u"Adding "_s + tile->name + u" to tile list with id "_s + id));
 	tile->id = (int16_t)id;
-	index();
+	tiles->put(Short(tile->id), tile);
+	tilesByName->put(tile->name, tile);
+	tilesById = Arrays::copyOf(tilesById, id + 1);
+	tilesById[id] = tile;
+}
+
+bool Tiles::contains(String name) {
+	return tilesByName->containsKey(name.toUpperCase());
 }
 
 Tile* Tiles::get(String name) {

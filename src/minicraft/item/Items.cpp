@@ -29,6 +29,7 @@
 #include "minicraft/item/FurnitureItem.h"
 #include "minicraft/item/HeartItem.h"
 #include "minicraft/item/Item.h"
+#include "minicraft/item/MissingItem.h"
 #include "minicraft/item/PotionItem.h"
 #include "minicraft/item/PotionType.h"
 #include "minicraft/item/PowerGloveItem.h"
@@ -41,11 +42,13 @@
 #include "minicraft/item/WateringCanItem.h"
 #include "minicraft/item/WoolItem.h"
 #include "minicraft/level/tile/FlowerTile.h"
+#include "minicraft/mod/ContentName.h"
 #include "minicraft/util/Logging.h"
 
 namespace minicraft {
 
 ArrayList<Item*>* Items::items = nullptr;
+HashMap<String, Item*>* Items::itemsByName = nullptr;
 Item* Items::arrowItem = nullptr;
 
 void Items::initClass() {
@@ -82,8 +85,9 @@ void Items::initClass() {
 	Logging::initClass();
 
 	items = new ArrayList<Item*>();
+	itemsByName = new HashMap<String, Item*>();
 
-	add(new PowerGloveItem());
+	addVanilla(new PowerGloveItem());
 	addAll(FurnitureItem::getAllInstances());
 	addAll(BucketItem::getAllInstances());
 	addAll(BookItem::getAllInstances());
@@ -105,13 +109,24 @@ void Items::initClass() {
 	arrowItem = get(u"arrow"_s);
 }
 
-void Items::add(Item* i) {
+void Items::add(Item* item) {
+	if (!ContentName::isFromMod(item->getName()) || itemsByName->containsKey(item->getName().toUpperCase())) {
+		throw new IllegalArgumentException(u"The name of the item is invalid or already used: "_s + item->getName());
+	}
+	addVanilla(item);
+}
+
+void Items::addVanilla(Item* i) {
 	items->add(i);
+	String name = i->getName().toUpperCase();
+	if (!itemsByName->containsKey(name)) { // The first one is the one that a search in the list would find.
+		itemsByName->put(name, i);
+	}
 }
 
 void Items::addAll(ArrayList<Item*>* items) {
 	for (Item* i : *items) {
-		add(i);
+		addVanilla(i);
 	}
 }
 
@@ -128,6 +143,7 @@ Item* Items::get(String name) {
 }
 
 Item* Items::get(String name, bool allowNull) {
+	String savedData = name;
 	name = name.toUpperCase();
 	//System.out.println("fetching name: \"" + name + "\"");
 	int data = 1;
@@ -165,13 +181,7 @@ Item* Items::get(String name, bool allowNull) {
 		return new UnknownItem(u"BLANK"_s);
 	}
 
-	Item* i = nullptr;
-	for (Item* cur : *items) {
-		if (cur->getName().equalsIgnoreCase(name)) {
-			i = cur;
-			break;
-		}
-	}
+	Item* i = itemsByName->get(name);
 
 	if (i != nullptr) {
 		i = i->copy();
@@ -185,6 +195,8 @@ Item* Items::get(String name, bool allowNull) {
 			cast<WateringCanItem>(i)->content = data;
 		}
 		return i;
+	} else if (ContentName::isFromMod(name)) {
+		return new MissingItem(savedData);
 	} else {
 		Logging::ITEMS->error(u"Requested invalid item with name: '{}'"_s, Array<Object*> {box(name)});
 		return new UnknownItem(name);

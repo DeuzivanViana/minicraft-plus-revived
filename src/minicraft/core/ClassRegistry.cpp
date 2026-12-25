@@ -84,6 +84,7 @@
 #include "minicraft/item/Inventory.h"
 #include "minicraft/item/Item.h"
 #include "minicraft/item/Items.h"
+#include "minicraft/item/MissingItem.h"
 #include "minicraft/item/PotionItem.h"
 #include "minicraft/item/PotionType.h"
 #include "minicraft/item/PowerGloveItem.h"
@@ -139,6 +140,7 @@
 #include "minicraft/level/tile/LavaStoneWallTile.h"
 #include "minicraft/level/tile/LavaTile.h"
 #include "minicraft/level/tile/MaterialTile.h"
+#include "minicraft/level/tile/MissingTile.h"
 #include "minicraft/level/tile/OreTile.h"
 #include "minicraft/level/tile/PathTile.h"
 #include "minicraft/level/tile/RockTile.h"
@@ -367,6 +369,7 @@ void registerClasses() {
 	Class::add<Item, void>(u"minicraft.item.Item"_s, nullptr, nullptr);
 	Class::add<Items, void>(u"minicraft.item.Items"_s, nullptr, nullptr);
 	Class::add<Items::CreativeModeInventory, Inventory>(u"minicraft.item.Items$CreativeModeInventory"_s, nullptr, nullptr);
+	Class::add<MissingItem, Item>(u"minicraft.item.MissingItem"_s, nullptr, nullptr);
 	Class::add<PotionItem, StackableItem>(u"minicraft.item.PotionItem"_s, nullptr, nullptr);
 	Class::add<PotionType, void>(u"minicraft.item.PotionType"_s, nullptr, nullptr);
 	Class::add<PowerGloveItem, Item>(u"minicraft.item.PowerGloveItem"_s, nullptr, nullptr);
@@ -410,6 +413,7 @@ void registerClasses() {
 	Class::add<BossWallTile, WallTile>(u"minicraft.level.tile.BossWallTile"_s, nullptr, nullptr);
 	Class::add<CactusTile, Tile>(u"minicraft.level.tile.CactusTile"_s, nullptr, nullptr);
 	Class::add<CloudTile, Tile>(u"minicraft.level.tile.CloudTile"_s, nullptr, nullptr);
+	Class::add<MissingTile, Tile>(u"minicraft.level.tile.MissingTile"_s, nullptr, nullptr);
 	Class::add<ConnectTile, Tile>(u"minicraft.level.tile.ConnectTile"_s, nullptr, nullptr);
 	Class::add<DecorTile, Tile>(u"minicraft.level.tile.DecorTile"_s, nullptr, nullptr);
 	Class::add<DecorTile::decorType, void>(u"minicraft.level.tile.DecorTile$decorType"_s, nullptr, nullptr);

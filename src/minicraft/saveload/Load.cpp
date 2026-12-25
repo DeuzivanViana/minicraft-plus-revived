@@ -10,6 +10,7 @@
 #include "minicraft/entity/Arrow.h"
 #include "minicraft/entity/Direction.h"
 #include "minicraft/entity/Entity.h"
+#include "minicraft/entity/EntityRegistry.h"
 #include "minicraft/entity/FireSpark.h"
 #include "minicraft/entity/ItemEntity.h"
 #include "minicraft/entity/Spark.h"
@@ -21,24 +22,14 @@
 #include "minicraft/entity/furniture/KnightStatue.h"
 #include "minicraft/entity/furniture/Lantern.h"
 #include "minicraft/entity/furniture/Spawner.h"
-#include "minicraft/entity/furniture/Tnt.h"
 #include "minicraft/entity/mob/AirWizard.h"
-#include "minicraft/entity/mob/Cow.h"
-#include "minicraft/entity/mob/Creeper.h"
 #include "minicraft/entity/mob/EnemyMob.h"
-#include "minicraft/entity/mob/Knight.h"
 #include "minicraft/entity/mob/Mob.h"
 #include "minicraft/entity/mob/MobAi.h"
 #include "minicraft/entity/mob/ObsidianKnight.h"
-#include "minicraft/entity/mob/Pig.h"
 #include "minicraft/entity/mob/Player.h"
 #include "minicraft/entity/mob/Sheep.h"
-#include "minicraft/entity/mob/Skeleton.h"
-#include "minicraft/entity/mob/Slime.h"
 #include "minicraft/entity/mob/Snake.h"
-#include "minicraft/entity/mob/Zombie.h"
-#include "minicraft/entity/particle/FireParticle.h"
-#include "minicraft/entity/particle/SmashParticle.h"
 #include "minicraft/entity/particle/TextParticle.h"
 #include "minicraft/entity/vehicle/Boat.h"
 #include "minicraft/gfx/Color.h"
@@ -48,14 +39,17 @@
 #include "minicraft/item/Inventory.h"
 #include "minicraft/item/Item.h"
 #include "minicraft/item/Items.h"
+#include "minicraft/item/MissingItem.h"
 #include "minicraft/item/PotionItem.h"
 #include "minicraft/item/PotionType.h"
 #include "minicraft/item/Recipe.h"
 #include "minicraft/item/StackableItem.h"
 #include "minicraft/level/ChunkManager.h"
 #include "minicraft/level/Level.h"
+#include "minicraft/level/tile/MissingTile.h"
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
+#include "minicraft/mod/ContentName.h"
 #include "minicraft/network/Network.h"
 #include "minicraft/saveload/LegacyLoad.h"
 #include "minicraft/saveload/SaveWriter.h"
@@ -1202,7 +1196,8 @@ void Load::loadTile(Version* worldVer, ChunkManager* map, int x, int y, String t
 		if (worldVer->compareTo(new Version(u"2.3.0-dev1"_s)) > 0 || !tileName.equalsIgnoreCase(u"FLOWER"_s)) {
 			data = Short::parseShort(tileData);
 		}
-		map->setTile(x, y, Tiles::get(tileName), data);
+		Tile* tile = ContentName::isFromMod(tileName) ? MissingTile::get(tileName) : Tiles::get(tileName);
+		map->setTile(x, y, tile, data);
 	}
 }
 
@@ -1235,7 +1230,14 @@ void Load::loadPlayer(Player* player, List<String>* origData) {
 			player->armorDamageBuffer = Integer::parseInt(data->remove(data->size() - 1));
 		} else {
 			player->armorDamageBuffer = Integer::parseInt(data->remove(0));
-			player->curArmor = cast<ArmorItem>(Items::get(data->remove(0), true));
+			Item* armor = Items::get(data->remove(0), true);
+			if (instanceOf<MissingItem>(armor)) { // Without its mod it does not protect, but is kept.
+				player->armor = 0;
+				player->armorDamageBuffer = 0;
+				loadItem(player->getInventory(), armor);
+			} else {
+				player->curArmor = cast<ArmorItem>(armor);
+			}
 		}
 	}
 	player->setScore(Integer::parseInt(data->remove(0)));
@@ -1411,6 +1413,11 @@ String Load::subOldName(String name, Version* worldVer) {
 	return name;
 }
 
+/** Whether the game no longer has this item. The items of mods can have similar names. */
+static bool isRemovedItem(String item) {
+	return !item.contains(u"/"_s) && (item.contains(u"Power Glove"_s) || item.contains(u"Totem of Wind"_s));
+}
+
 void Load::loadInventory(String filename, Inventory* inventory) {
 	deathChest = new DeathChest();
 	loadFromFile(location + filename + extension);
@@ -1429,10 +1436,7 @@ void Load::loadInventory(Inventory* inventory, List<String>* data) {
 		// Apply name changes.
 		item = subOldName(item, worldVer);
 
-		if (item.contains(u"Power Glove"_s)) {
-			continue;
-		} // Ignore the power glove.
-		if (item.contains(u"Totem of Wind"_s)) {
+		if (isRemovedItem(item)) {
 			continue;
 		}
 
@@ -1470,6 +1474,7 @@ void Load::loadEntities(String filename) {
 
 	for (int i = 0; i < Game::levels.length; i++) {
 		Game::levels[i]->clearEntities();
+		Game::levels[i]->missingEntities->clear();
 	}
 	for (String name : *data) {
 		if (name.startsWith(u"Player"_s)) {
@@ -1482,6 +1487,11 @@ void Load::loadEntities(String filename) {
 		Game::levels[i]->checkChestCount();
 		Game::levels[i]->checkAirWizard();
 	}
+}
+
+/** Whether the entity is from a mod that is not installed. */
+static bool isMissing(String entityName) {
+	return ContentName::isFromMod(entityName) && !EntityRegistry::contains(entityName);
 }
 
 Entity* Load::loadEntity(String entityData, Version* worldVer, bool isLocalSave) {
@@ -1498,6 +1508,11 @@ Entity* Load::loadEntity(String entityData, Version* worldVer, bool isLocalSave)
 
 	int x = Integer::parseInt(info->get(0));
 	int y = Integer::parseInt(info->get(1));
+
+	if (isLocalSave && (isMissing(entityName) || (entityName.equals(u"Spawner"_s) && isMissing(info->get(2))))) {
+		Game::levels[Integer::parseInt(info->get(info->size() - 1))]->missingEntities->add(entityData);
+		return nullptr;
+	}
 
 	int eid = -1;
 	if (!isLocalSave) {
@@ -1613,10 +1628,7 @@ Entity* Load::loadEntity(String entityData, Version* worldVer, bool isLocalSave)
 		for (int idx = 0; idx < endIdx; idx++) {
 			String itemData = subOldName(chestInfo->get(idx), worldVer);
 
-			if (itemData.contains(u"Power Glove"_s)) {
-				continue;
-			}
-			if (itemData.contains(u"Totem of Wind"_s)) {
+			if (isRemovedItem(itemData)) {
 				continue;
 			}
 
@@ -1689,85 +1701,11 @@ Entity* Load::loadEntity(String entityData, Version* worldVer, bool isLocalSave)
 }
 
 Entity* Load::getEntity(String string, int mobLevel) {
-	switch (indexOfString(string,
-		{u"Player"_s, u"RemotePlayer"_s, u"Cow"_s, u"Sheep"_s, u"Pig"_s, u"Zombie"_s, u"Slime"_s, u"Creeper"_s, u"Skeleton"_s, u"Knight"_s,
-			u"Snake"_s, u"AirWizard"_s, u"Spawner"_s, u"Workbench"_s, u"Chest"_s, u"DeathChest"_s, u"DungeonChest"_s, u"Anvil"_s,
-			u"Enchanter"_s, u"Loom"_s, u"Furnace"_s, u"Oven"_s, u"Bed"_s, u"Tnt"_s, u"Lantern"_s, u"Arrow"_s, u"ItemEntity"_s,
-			u"FireParticle"_s, u"SmashParticle"_s, u"TextParticle"_s, u"KnightStatue"_s, u"ObsidianKnight"_s, u"DyeVat"_s, u"Boat"_s})) {
-		case 0: // "Player"
-		case 1: // "RemotePlayer"
-			return nullptr;
-		case 2: // "Cow"
-			return new Cow();
-		case 3: // "Sheep"
-			return new Sheep();
-		case 4: // "Pig"
-			return new Pig();
-		case 5: // "Zombie"
-			return new Zombie(mobLevel);
-		case 6: // "Slime"
-			return new Slime(mobLevel);
-		case 7: // "Creeper"
-			return new Creeper(mobLevel);
-		case 8: // "Skeleton"
-			return new Skeleton(mobLevel);
-		case 9: // "Knight"
-			return new Knight(mobLevel);
-		case 10: // "Snake"
-			return new Snake(mobLevel);
-		case 11: // "AirWizard"
-			if (mobLevel > 1) {
-				return nullptr;
-			}
-			return new AirWizard();
-		case 12: // "Spawner"
-			return new Spawner(new Zombie(1));
-		case 13: // "Workbench"
-			return new Crafter(Crafter::Type::Workbench);
-		case 14: // "Chest"
-			return new Chest();
-		case 15: // "DeathChest"
-			return new DeathChest();
-		case 16: // "DungeonChest"
-			return new DungeonChest((Random*)nullptr);
-		case 17: // "Anvil"
-			return new Crafter(Crafter::Type::Anvil);
-		case 18: // "Enchanter"
-			return new Crafter(Crafter::Type::Enchanter);
-		case 19: // "Loom"
-			return new Crafter(Crafter::Type::Loom);
-		case 20: // "Furnace"
-			return new Crafter(Crafter::Type::Furnace);
-		case 21: // "Oven"
-			return new Crafter(Crafter::Type::Oven);
-		case 22: // "Bed"
-			return new Bed();
-		case 23: // "Tnt"
-			return new Tnt();
-		case 24: // "Lantern"
-			return new Lantern(Lantern::Type::NORM);
-		case 25: // "Arrow"
-			return new Arrow(new Skeleton(0), 0, 0, Direction::NONE, 0);
-		case 26: // "ItemEntity"
-			return new ItemEntity(Items::get(u"unknown"_s), 0, 0);
-		case 27: // "FireParticle"
-			return new FireParticle(0, 0);
-		case 28: // "SmashParticle"
-			return new SmashParticle(0, 0);
-		case 29: // "TextParticle"
-			return new TextParticle(u""_s, 0, 0, 0);
-		case 30: // "KnightStatue"
-			return new KnightStatue(0);
-		case 31: // "ObsidianKnight"
-			return new ObsidianKnight(0);
-		case 32: // "DyeVat"
-			return new Crafter(Crafter::Type::DyeVat);
-		case 33: // "Boat"
-			return new Boat(Direction::NONE);
-		default:
-			Logging::SAVELOAD->error(box(u"LOAD ERROR: Unknown or outdated entity requested: "_s + string));
-			return nullptr;
+	if (!EntityRegistry::contains(string)) {
+		Logging::SAVELOAD->error(box(u"LOAD ERROR: Unknown or outdated entity requested: "_s + string));
+		return nullptr;
 	}
+	return EntityRegistry::create(string, mobLevel);
 }
 
 } // namespace minicraft

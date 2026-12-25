@@ -66,6 +66,7 @@ int main(int argc, char** argv) {
 	std::filesystem::create_directories(test::folder);
 
 	int failures = 0;
+	std::size_t executed = 0;
 	initializeMemory();
 	try {
 		registerClasses();
@@ -73,6 +74,7 @@ int main(int argc, char** argv) {
 		Game::load(Array<String> {u"--savedir"_s, test::temporaryFolder()});
 		for (const auto& test : test::tests()) {
 			if (!wanted.empty() && std::find(wanted.begin(), wanted.end(), test.name) == wanted.end()) continue;
+			executed++;
 			std::string error;
 			int64_t start = System::nanoTime();
 			try {
@@ -89,6 +91,10 @@ int main(int argc, char** argv) {
 		}
 	} catch (Throwable* exception) {
 		std::printf("FAIL to start: %s\n", exception->toString().toUtf8().c_str());
+		failures++;
+	}
+	if (executed < wanted.size() && failures == 0) {
+		std::printf("FAIL: a requested test does not exist\n");
 		failures++;
 	}
 	std::error_code ignored;

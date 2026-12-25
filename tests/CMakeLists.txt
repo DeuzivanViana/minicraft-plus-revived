@@ -14,3 +14,5 @@ foreach(SOURCE ${TEST_SOURCES})
 		add_test(NAME ${NAME} COMMAND minicraft-tests ${NAME})
 	endforeach()
 endforeach()
+
+add_test(NAME layers_are_respected COMMAND ${CMAKE_COMMAND} -DSOURCE=${CMAKE_SOURCE_DIR} -P ${CMAKE_CURRENT_SOURCE_DIR}/CheckLayers.cmake)
