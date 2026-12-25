@@ -140,6 +140,40 @@ TEST(full_screen_keeps_height) {
 	CHECK_EQUAL(TouchLayout(2048, 1536, TouchLayout::FullScreen, 4, {}, true).getGameWidth(), 288); // Never less than on a PC
 }
 
+/** Draws the game for a screen of this width, and returns the space on the left and on the right of the black bar of the item. */
+static std::pair<int, int> findItemBar(int windowWidth) {
+	TouchControls::update(windowWidth, 1080, {});
+	const int width = TouchControls::getLayout().getGameWidth();
+	Screen* oldScreen = Renderer::screen;
+	platform::Image* oldImage = Renderer::getImage();
+	auto* image = new platform::Image(width, Renderer::HEIGHT);
+	Renderer::setTarget(new Screen(image), image);
+	Renderer::drawView(0, 0, 0);
+	Renderer::setTarget(oldScreen, oldImage);
+	const int row = (Renderer::HEIGHT - 4) * width;
+	for (int x = 0, start = 0; x <= width; x++) {
+		if (x < width && (image->getPixels()[row + x] & 0xFFFFFF) == 0) continue;
+		if (x - start >= 100) return {start, width - x};
+		start = x + 1;
+	}
+	return {-1, -1000};
+}
+
+TEST(item_bar_is_in_the_middle) {
+	test::createWorld(u"bar"_s);
+	Phone phone;
+	Settings::setIdx(u"touchlayout"_s, 1);
+	Renderer::readyToRenderGameplay = true;
+	Game::player->activeItem = nullptr;
+	for (int width : {1620, 1920, 2160, 2400}) {
+		auto [left, right] = findItemBar(width);
+		CHECK(left > 0);
+		CHECK(std::abs(left - right) <= 1);
+	}
+	CHECK_EQUAL(findItemBar(1620).first, 80); // Where the original game has it
+	Settings::setIdx(u"touchlayout"_s, 0);
+}
+
 TEST(margin_moves_buttons) {
 	TouchLayout near = sidePanels({2400, 1080}, 0), far = sidePanels({2400, 1080}, 20);
 	CHECK(far.getButtonArea(TouchLayout::Pad).x > near.getButtonArea(TouchLayout::Pad).x);

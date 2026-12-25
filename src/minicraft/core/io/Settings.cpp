@@ -59,6 +59,7 @@ void Settings::initClass() {
 	options->put(u"touchlayout"_s, new ArrayEntry(u"minicraft.settings.touch_layout"_s,
 									   Array<Object*> {box(u"minicraft.settings.touch_layout.side_panels"_s),
 										   box(u"minicraft.settings.touch_layout.full_screen"_s)}));
+	options->get(u"touchlayout"_s)->setSelection(1); // The game fills the screen, without black areas at its sides.
 	Array<Object*> margins = newArray<Object*>(21);
 	for (int i = 0; i < margins.length; i++) {
 		margins[i] = box(i * 2);
