@@ -39,6 +39,7 @@
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/level/tile/TorchTile.h"
 #include "minicraft/level/tile/TreeTile.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/util/Logging.h"
 #include "minicraft/util/MyUtils.h"
 
@@ -421,8 +422,8 @@ void Level::tickEntity(Entity* entity) {
 		return;
 	}
 
-	if (entity != Game::player) { // Player is ticked separately, others are ticked on server
-		entity->tick();           /// The main entity tick call.
+	if (!instanceOf<Player>(entity)) { // Players are ticked separately, with their input.
+		entity->tick(); /// The main entity tick call.
 	}
 
 	if (entity->isRemoved() || entity->getLevel() != this) {
@@ -510,7 +511,7 @@ void Level::loadChunksAround(int tileX, int tileY) {
 	int cX = Math::floorDiv(tileX, ChunkManager::CHUNK_SIZE);
 	int cY = Math::floorDiv(tileY, ChunkManager::CHUNK_SIZE);
 	ChunkGenerator::publish();
-	ChunkGenerator::setFocus(cX, cY);
+	ChunkGenerator::setFocus(cX, cY, Host::getCurrentPlace());
 
 	int64_t start = System::nanoTime();
 	for (int distance = 0; distance <= LOAD_DISTANCE; distance++) { // The nearest ones first

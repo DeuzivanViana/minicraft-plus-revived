@@ -7,6 +7,7 @@
 #include "minicraft/entity/mob/Player.h"
 #include "minicraft/gfx/MinicraftImage.h"
 #include "minicraft/gfx/Point.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/InfoDisplay.h"
@@ -38,12 +39,13 @@ PlayerDeathDisplay::PlayerDeathDisplay() : Display(false, false) {
 		})));
 	}
 
-	entries->add(new SelectEntry(u"minicraft.displays.player_death.save_quit"_s, lambda<Action>([=, this]() {
+	const bool isGuest = Host::getCurrent() != nullptr; // Guests cannot close the world.
+	if (!isGuest) entries->add(new SelectEntry(u"minicraft.displays.player_death.save_quit"_s, lambda<Action>([=, this]() {
 		new Save(WorldSelectDisplay::getWorldName());
 		Game::setDisplay(new TitleDisplay());
 	})));
 
-	if (!Game::isMode(u"minicraft.settings.mode.hardcore"_s)) {
+	if (!isGuest && !Game::isMode(u"minicraft.settings.mode.hardcore"_s)) {
 		entries->add(new SelectEntry(
 			u"minicraft.displays.player_death.quit"_s, lambda<Action>([=, this]() { Game::setDisplay(new TitleDisplay()); })));
 	}

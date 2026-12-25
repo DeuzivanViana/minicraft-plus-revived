@@ -6,6 +6,7 @@
 #include "minicraft/gfx/Screen.h"
 #include "minicraft/gfx/SpriteLinker.h"
 #include "minicraft/item/Item.h"
+#include "minicraft/multiplayer/Host.h"
 
 namespace minicraft {
 
@@ -101,7 +102,7 @@ void ItemEntity::render(Screen* screen) {
 }
 
 void ItemEntity::touchedBy(Entity* entity) {
-	if (!(instanceOf<Player>(entity))) {
+	if (!(instanceOf<Player>(entity)) || Host::isInMenu(cast<Player>(entity))) {
 		return;
 	} // For the time being, we only care when a player touches an item.
 

@@ -8,6 +8,9 @@ namespace minicraft {
 class Screen;
 
 class SignTileEntity : public Entity {
+	/** Shows or hides the text for the player whose turn it is. */
+	void showTo();
+
 public:
 	SignTileEntity();
 	void render(Screen* screen) override;

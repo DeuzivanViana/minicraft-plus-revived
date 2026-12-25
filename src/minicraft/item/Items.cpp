@@ -116,6 +116,10 @@ void Items::add(Item* item) {
 	addVanilla(item);
 }
 
+bool Items::contains(String name) {
+	return itemsByName->containsKey(name.toUpperCase());
+}
+
 void Items::addVanilla(Item* i) {
 	items->add(i);
 	String name = i->getName().toUpperCase();

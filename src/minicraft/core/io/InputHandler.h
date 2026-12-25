@@ -59,8 +59,18 @@ private:
 	String keyTypedBuffer = u""_s; // Used to store the last key typed before putting it into the main var during tick().
 	InputHandler::LastInputActivityListener* lastInputActivityListener = nullptr;
 
+	HashMap<String, String>* labels = nullptr; // Of the keys of a guest, or null when this is the input of this device
+	bool labelsAreTouch = false;
+
+	explicit InputHandler(bool hasDevices);
+
 public:
 	InputHandler();
+	/**
+	 * Creates the input of a guest. Nothing presses its keys, except `setAction`.
+	 * @param labels How the guest calls the key of each action
+	 */
+	static InputHandler* createForGuest(HashMap<String, String>* labels, bool isTouch);
 
 private:
 	void initKeyMap();
@@ -120,6 +130,8 @@ public:
 		 * toggles the key down or not down.
 		 */
 		void toggle(bool pressed);
+		/** Like `toggle`, but clicks that arrive together do not start the repetition of a held key. */
+		void set(bool down, bool clicked);
 
 		/**
 		 * Processes the key presses.
@@ -162,6 +174,8 @@ public:
 	 * @param action An action, a key or a combination of keys, exactly as it is asked for
 	 */
 	void setAction(String action, bool pressed);
+	/** Sets the state of an action that another device already evaluated. */
+	void setAction(String action, bool down, bool clicked);
 
 	/**
 	 * This is used to stop all of the actions when the game is out of focus.

@@ -30,13 +30,23 @@ struct Shared {
 	std::mutex mutex;
 	std::condition_variable requested, finished;
 	int running = 0;
-	int focusX = 0, focusY = 0;
+	/** The chunk of each player, by its place. */
+	struct Focus { bool used = false; int x = 0, y = 0; } focuses[ChunkGenerator::MAX_PLAYERS] {{true}};
 };
 Shared& shared = *new Shared();
 ArrayList<Job*>* waiting = nullptr;
 ArrayList<Job*>* done = nullptr;
 
-int distance(Job* job) { return Math::max(Math::abs(job->x - shared.focusX), Math::abs(job->y - shared.focusY)); }
+/** The distance to the nearest player */
+int distance(Job* job) {
+	int nearest = Integer::MAX_VALUE;
+	for (const Shared::Focus& focus : shared.focuses) {
+		if (focus.used) {
+			nearest = Math::min(nearest, Math::max(Math::abs(job->x - focus.x), Math::abs(job->y - focus.y)));
+		}
+	}
+	return nearest;
+}
 
 Job* takeNearest() {
 	int nearest = 0;
@@ -100,13 +110,18 @@ void ChunkGenerator::request(ChunkManager* map, int x, int y, int level, int64_t
 	shared.requested.notify_one();
 }
 
-void ChunkGenerator::setFocus(int x, int y) {
+void ChunkGenerator::removeFocus(int place) {
 	std::lock_guard lock(shared.mutex);
-	if (waiting == nullptr || (x == shared.focusX && y == shared.focusY)) {
+	shared.focuses[place].used = false;
+}
+
+void ChunkGenerator::setFocus(int x, int y, int place) {
+	std::lock_guard lock(shared.mutex);
+	Shared::Focus& focus = shared.focuses[place];
+	if (waiting == nullptr || (focus.used && x == focus.x && y == focus.y)) {
 		return;
 	}
-	shared.focusX = x;
-	shared.focusY = y;
+	focus = {true, x, y};
 	for (int i = waiting->size() - 1; i >= 0; i--) {
 		Job* job = waiting->get(i);
 		if (distance(job) > FORGET_DISTANCE) {

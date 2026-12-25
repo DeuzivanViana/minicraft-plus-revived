@@ -2,6 +2,7 @@
 
 #include "minicraft/core/CrashHandler.h"
 #include "minicraft/core/Game.h"
+#include "minicraft/core/io/Localization.h"
 #include "minicraft/entity/Direction.h"
 #include "minicraft/entity/mob/Player.h"
 #include "minicraft/gfx/SpriteLinker.h"
@@ -9,6 +10,7 @@
 #include "minicraft/item/Item.h"
 #include "minicraft/item/Items.h"
 #include "minicraft/level/Level.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Load.h"
 #include "minicraft/screen/ContainerDisplay.h"
 #include "minicraft/screen/Display.h"
@@ -26,6 +28,10 @@ Chest::Chest(String name, SpriteLinker::LinkedSprite* itemSprite)
 }
 
 bool Chest::use(Player* player) {
+	if (Host::isInUse(this)) { // The menu of a chest expects that only its player changes the chest.
+		Game::notifications->add(Localization::getLocalized(u"minicraft.notification.chest_in_use"_s, Array<Object*>()));
+		return true;
+	}
 	Game::setDisplay(new ContainerDisplay(player, this));
 	return true;
 }

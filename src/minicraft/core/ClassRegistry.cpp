@@ -178,6 +178,7 @@
 #include "minicraft/screen/CraftingDisplay.h"
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/EndGameDisplay.h"
+#include "minicraft/screen/HostDisplay.h"
 #include "minicraft/screen/InfoDisplay.h"
 #include "minicraft/screen/InventoryMenu.h"
 #include "minicraft/screen/ItemListMenu.h"
@@ -199,6 +200,7 @@
 #include "minicraft/screen/QuestsDisplay.h"
 #include "minicraft/screen/RecipeMenu.h"
 #include "minicraft/screen/RelPos.h"
+#include "minicraft/screen/RemoteGameDisplay.h"
 #include "minicraft/screen/ResourcePackDisplay.h"
 #include "minicraft/screen/SignDisplay.h"
 #include "minicraft/screen/SignDisplayMenu.h"
@@ -484,7 +486,8 @@ void registerClasses() {
 	Class::add<Menu, void>(u"minicraft.screen.Menu"_s, nullptr, nullptr);
 	Class::add<Menu::Builder, void>(u"minicraft.screen.Menu$Builder"_s, nullptr, nullptr);
 	Class::add<MultiplayerDisplay, Display>(u"minicraft.screen.MultiplayerDisplay"_s, nullptr, nullptr);
-	Class::add<MultiplayerDisplay::State, void>(u"minicraft.screen.MultiplayerDisplay$State"_s, nullptr, nullptr);
+	Class::add<HostDisplay, Display>(u"minicraft.screen.HostDisplay"_s, nullptr, nullptr);
+	Class::add<RemoteGameDisplay, Display>(u"minicraft.screen.RemoteGameDisplay"_s, nullptr, nullptr);
 	Class::add<OnScreenKeyboardMenu, Menu>(u"minicraft.screen.OnScreenKeyboardMenu"_s, nullptr, nullptr);
 	Class::add<OnScreenKeyboardMenu::VirtualKey, void>(u"minicraft.screen.OnScreenKeyboardMenu$VirtualKey"_s, nullptr, nullptr);
 	Class::add<OnScreenKeyboardMenu::StickyVirtualKey, OnScreenKeyboardMenu::VirtualKey>(

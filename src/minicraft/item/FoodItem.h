@@ -19,10 +19,11 @@ public:
 private:
 	int feed = 0;                         // The amount of hunger the food "satisfies" you by.
 	static constexpr int staminaCost = 2; // The amount of stamina it costs to consume the food.
-	FoodItem(String name, SpriteLinker::LinkedSprite* sprite, int feed);
 	FoodItem(String name, SpriteLinker::LinkedSprite* sprite, int count, int feed);
 
 public:
+	FoodItem(String name, SpriteLinker::LinkedSprite* sprite, int feed);
+
 	/**
 	 * What happens when the player uses the item on a tile
 	 */

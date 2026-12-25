@@ -29,6 +29,7 @@
 #include "minicraft/item/WateringCanItem.h"
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/Tile.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Version.h"
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/LoadingDisplay.h"
@@ -52,6 +53,7 @@ float Renderer::SCALE = 3;
 Screen* Renderer::screen = nullptr;
 SpriteLinker* Renderer::spriteLinker = nullptr;
 platform::Image* Renderer::image = nullptr;
+int Renderer::topRightInset = 0;
 bool Renderer::readyToRenderGameplay = false;
 bool Renderer::showDebugInfo = false;
 SignDisplayMenu* Renderer::signDisplayMenu = nullptr;
@@ -72,6 +74,8 @@ void Renderer::initClass() {
 
 /** The color next to the game, behind the touch controls. */
 static constexpr int PANEL_COLOR = 0x0C0C1C;
+/** The black bar with the item in the hand. */
+static constexpr int ITEM_BAR_WIDTH = 16 * 8;
 
 Renderer::Renderer() {}
 
@@ -138,45 +142,8 @@ void Renderer::render() {
 	} // No point in this if there's no gui... :P
 
 	resize();
-	screen->clear(0);
-
-	// The world and the status bars use the whole image, while the displays always have the size of the PC version.
-	const int fullWidth = image->getWidth();
-	const int side = (fullWidth - WIDTH) / 2;
 	const TouchLayout::Insets insets = TouchControls::getLayout().getGameInsets();
-
-	if (readyToRenderGameplay) {
-		screen->setArea(0, fullWidth);
-		renderLevel();
-		if (player->renderGUI) {
-			screen->setArea(insets.left, fullWidth - insets.left - insets.right);
-			renderGui();
-			screen->setArea(side, WIDTH);
-			if (signDisplayMenu != nullptr) {
-				signDisplayMenu->render(screen);
-			}
-		}
-	}
-
-	if (currentDisplay != nullptr) {
-		// Renders menu, if present.
-		if (currentDisplay->coversWideScreen()) {
-			screen->setArea(0, fullWidth);
-		} else {
-			screen->setArea(side, WIDTH);
-		}
-		currentDisplay->render(screen);
-	}
-
-	if (!platform::Window::hasFocus()) {
-		screen->setArea(side, WIDTH);
-		renderFocusNagger();
-	} // Calls the renderFocusNagger() method, which creates the "Click to Focus" message.
-
-	screen->setArea(0, WIDTH);
-
-	// Flushes the screen to the renderer.
-	screen->flush();
+	drawView(insets.left, insets.right, TouchControls::getTopRightInset());
 
 	// Draw the image on the window.
 	const TouchLayout::Rect area = TouchControls::getLayout().getGameArea();
@@ -209,6 +176,53 @@ void Renderer::render() {
 
 		Updater::screenshot--;
 	}
+}
+
+void Renderer::setTarget(Screen* newScreen, platform::Image* newImage) {
+	screen = newScreen;
+	image = newImage;
+}
+
+void Renderer::drawView(int left, int right, int topRight) {
+	topRightInset = topRight;
+	screen->clear(0);
+
+	// The world and the status bars use the whole image, while the displays always have the size of the PC version.
+	const int fullWidth = image->getWidth();
+	const int side = (fullWidth - WIDTH) / 2;
+
+	if (readyToRenderGameplay) {
+		screen->setArea(0, fullWidth);
+		renderLevel();
+		if (player->renderGUI) {
+			screen->setArea(left, fullWidth - left - right);
+			renderGui();
+			screen->setArea(side, WIDTH);
+			if (signDisplayMenu != nullptr) {
+				signDisplayMenu->render(screen);
+			}
+		}
+	}
+
+	if (currentDisplay != nullptr) {
+		// Renders menu, if present.
+		if (currentDisplay->coversWideScreen()) {
+			screen->setArea(0, fullWidth);
+		} else {
+			screen->setArea(side, WIDTH);
+		}
+		currentDisplay->render(screen);
+	}
+
+	if (!platform::Window::hasFocus() && Host::getCurrent() == nullptr) {
+		screen->setArea(side, WIDTH);
+		renderFocusNagger();
+	} // Calls the renderFocusNagger() method, which creates the "Click to Focus" message.
+
+	screen->setArea(0, WIDTH);
+
+	// Flushes the screen to the renderer.
+	screen->flush();
 }
 
 void Renderer::renderLevel() {
@@ -253,15 +267,17 @@ void Renderer::renderLevel() {
 
 void Renderer::renderGui() {
 	// This draws the black square where the selected item would be if you were holding it
+	// It is in the middle, between the hearts and the hunger, also when the screen is wider than on a PC.
+	const int bar = (Screen::w - ITEM_BAR_WIDTH) / 2;
 	if (!isMode(u"minicraft.settings.mode.creative"_s) || player->activeItem != nullptr) {
-		for (int x = 10; x < 26; x++) {
-			screen->render(x * 8, Screen::h - 8, 5, 2, 0, hudSheet->getSheet());
+		for (int x = 0; x < ITEM_BAR_WIDTH; x += 8) {
+			screen->render(bar + x, Screen::h - 8, 5, 2, 0, hudSheet->getSheet());
 		}
 	}
 
 	// Shows active item sprite and name in bottom toolbar.
 	if (player->activeItem != nullptr) {
-		player->activeItem->renderHUD(screen, 10 * 8, Screen::h - 8, Color::WHITE);
+		player->activeItem->renderHUD(screen, bar, Screen::h - 8, Color::WHITE);
 	}
 
 	// This checks if the player is holding a bow, and shows the arrow counter accordingly.
@@ -270,12 +286,12 @@ void Renderer::renderGui() {
 			int ac = player->getInventory()->count(Items::arrowItem);
 			// "^" is an infinite symbol.
 			if (isMode(u"minicraft.settings.mode.creative"_s) || ac >= 10000) {
-				Font::drawBackground(u"\tx^"_s, screen, 84, Screen::h - 16);
+				Font::drawBackground(u"\tx^"_s, screen, bar + 4, Screen::h - 16);
 			} else {
-				Font::drawBackground(u"\tx"_s + ac, screen, 84, Screen::h - 16);
+				Font::drawBackground(u"\tx"_s + ac, screen, bar + 4, Screen::h - 16);
 			}
 			// Displays the arrow icon
-			screen->render(10 * 8 + 4, Screen::h - 16, 4, 1, 0, hudSheet->getSheet());
+			screen->render(bar + 4, Screen::h - 16, 4, 1, 0, hudSheet->getSheet());
 		}
 	}
 
@@ -350,12 +366,12 @@ void Renderer::renderGui() {
 
 		String scoreString =
 			Localization::getLocalized(u"minicraft.display.gui.score.current_score"_s, Array<Object*> {box(player->getScore())});
-		Font::draw(scoreString, screen, Screen::w - Font::textWidth(scoreString) - 2 - TouchControls::getTopRightInset(), 3 + 8, Color::WHITE);
+		Font::draw(scoreString, screen, Screen::w - Font::textWidth(scoreString) - 2 - topRightInset, 3 + 8, Color::WHITE);
 
 		if (player->getMultiplier() > 1) {
 			int multColor = player->getMultiplier() < Player::MAX_MULTIPLIER ? Color::get(-1, 540) : Color::RED;
 			String mult = u"X"_s + player->getMultiplier();
-			Font::draw(mult, screen, Screen::w - Font::textWidth(mult) - 2 - TouchControls::getTopRightInset(), 4 + 2 * 8, multColor);
+			Font::draw(mult, screen, Screen::w - Font::textWidth(mult) - 2 - topRightInset, 4 + 2 * 8, multColor);
 		}
 	}
 
@@ -363,9 +379,9 @@ void Renderer::renderGui() {
 	if (instanceOf<ToolItem>(player->activeItem)) {
 		// Draws the text
 		ToolItem* tool = cast<ToolItem>(player->activeItem);
-		int dura = divide(tool->dur * 100, tool->type->durability * (tool->level + 1));
+		int dura = divide(tool->dur * 100, tool->maxDur);
 		int green = toInt(dura * 2.55f); // Let duration show as normal.
-		Font::drawBackground(dura + u"%"_s, screen, 164, Screen::h - 16, Color::get(1, 255 - green, green, 0));
+		Font::drawBackground(dura + u"%"_s, screen, bar + 84, Screen::h - 16, Color::get(1, 255 - green, green, 0));
 	}
 
 	// WATERING CAN CONTAINER STATUS
@@ -374,7 +390,7 @@ void Renderer::renderGui() {
 		WateringCanItem* tin = cast<WateringCanItem>(player->activeItem);
 		int dura = divide(tin->content * 100, tin->CAPACITY);
 		int green = toInt(dura * 2.55f); // Let duration show as normal.
-		Font::drawBackground(dura + u"%"_s, screen, 164, Screen::h - 16, Color::get(1, 255 - green, green, 0));
+		Font::drawBackground(dura + u"%"_s, screen, bar + 84, Screen::h - 16, Color::get(1, 255 - green, green, 0));
 	}
 
 	// This renders the potions overlay
@@ -399,7 +415,7 @@ void Renderer::renderGui() {
 			for (int i = 0; i < effects.length; i++) {
 				PotionType* pType = effects[i]->getKey();
 				Font::drawBackground(
-					pType->toString().substring(0, 1), screen, Screen::w - 17 - TouchControls::getTopRightInset() - (effects.length - 1 - i) * 8, 9, pType->dispColor);
+					pType->toString().substring(0, 1), screen, Screen::w - 17 - topRightInset - (effects.length - 1 - i) * 8, 9, pType->dispColor);
 			}
 		}
 	}
@@ -470,7 +486,7 @@ void Renderer::renderGui() {
 }
 
 void Renderer::renderBossbar(int length, String title) {
-	int x = Screen::w / 4 - 24;
+	int x = (Screen::w - 192) / 2; // In the middle, also when the screen is wider than on a PC
 	int y = Screen::h / 8 - 24;
 
 	int max_bar_length = 100;
@@ -532,7 +548,7 @@ void Renderer::renderQuestsDisplay() {
 	if (questsShown->size() > 0) {
 		potionRenderOffset = 9 + (Math::min(questsShown->size(), 3)) * 8 + 8 * 2;
 		(new Menu::Builder(true, 0, RelPos::RIGHT, questsShown))
-			->setPositioning(new Point(Screen::w - 9 - TouchControls::getTopRightInset(), 9), RelPos::BOTTOM_LEFT)
+			->setPositioning(new Point(Screen::w - 9 - topRightInset, 9), RelPos::BOTTOM_LEFT)
 			->setTitle(u"Quests"_s)
 			->createMenu()
 			->render(screen);

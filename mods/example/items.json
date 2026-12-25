@@ -1,0 +1,7 @@
+[
+	{ "name": "ruby", "type": "material" },
+	{ "name": "ruby pie", "type": "food", "feed": 6 },
+	{ "name": "ruby armor", "type": "armor", "armor": 90, "level": 5 },
+	{ "name": "ruby sword", "type": "tool", "tool": "sword", "level": 4, "durability": 400, "attack": 12 },
+	{ "name": "ruby lamp", "title": "Lamp of Rubies", "type": "tile", "tile": "ruby lamp", "on": ["grass", "dirt", "sand"] }
+]

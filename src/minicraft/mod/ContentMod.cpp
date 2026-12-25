@@ -1,0 +1,314 @@
+#include "minicraft/mod/ContentMod.h"
+
+#include "minicraft/core/Renderer.h"
+#include "minicraft/core/io/Localization.h"
+#include "minicraft/gfx/MinicraftImage.h"
+#include "minicraft/gfx/SpriteLinker.h"
+#include "minicraft/item/ArmorItem.h"
+#include "minicraft/item/FoodItem.h"
+#include "minicraft/item/Items.h"
+#include "minicraft/item/Recipe.h"
+#include "minicraft/item/Recipes.h"
+#include "minicraft/item/StackableItem.h"
+#include "minicraft/item/TileItem.h"
+#include "minicraft/item/ToolItem.h"
+#include "minicraft/item/ToolType.h"
+#include "minicraft/level/tile/Tiles.h"
+#include "minicraft/mod/ContentName.h"
+#include "minicraft/mod/JsonReader.h"
+#include "minicraft/mod/ModTile.h"
+#include "minicraft/util/Logging.h"
+#include "platform/Image.h"
+
+namespace minicraft {
+
+static bool isId(String id) {
+	return id.length() <= 32 && id.matches(u"^[a-z0-9][a-z0-9-]*$"_s);
+}
+
+/** Runs a part of the loading and names the place in the message of its errors. */
+template<class F> static void at(String place, F action) {
+	try {
+		action();
+	} catch (Exception* e) {
+		throw new IOException(place + u": "_s + e->getMessage());
+	}
+}
+
+void ContentMod::createLists() {
+	itemTextures = new HashMap<String, MinicraftImage*>();
+	tileTextures = new HashMap<String, MinicraftImage*>();
+	titles = new HashMap<String, String>();
+	itemNames = new HashMap<String, String>();
+	tileNames = new HashMap<String, String>();
+	items = new ArrayList<Item*>();
+	tiles = new ArrayList<Tile*>();
+	recipes = new HashMap<String, ArrayList<Recipe*>*>();
+}
+
+ContentMod::ContentMod(File* file) {
+	createLists();
+	this->file = file;
+	id = name = file->getName();
+	version = u""_s;
+	try {
+		source = ModSource::open(file);
+		readInformation();
+	} catch (Exception* e) {
+		error = e->getMessage();
+	}
+}
+
+ContentMod::ContentMod(platform::ByteStream* archive) {
+	createLists();
+	source = ModSource::open(archive, u"The file"_s);
+	readInformation();
+}
+
+void ContentMod::readInformation() {
+	at(u"mod.json"_s, [&] {
+		auto* reader = new JsonReader(new JSONObject(source->read(u"mod.json"_s, MAX_JSON_SIZE)->readString()));
+		int api = reader->getInt(u"api"_s, 1, INT32_MAX);
+		if (api > API_VERSION) {
+			throw new IOException(u"This mod needs a newer version of the game"_s);
+		}
+		String givenId = reader->getText(u"id"_s, 32);
+		if (!isId(givenId)) {
+			throw new IOException(u"\"id\" can only have small letters, digits and -"_s);
+		}
+		String givenName = reader->getText(u"name"_s, 40), givenVersion = reader->getText(u"version"_s, 20);
+		description = reader->getText(u"description"_s, 300, u""_s);
+		reader->finish();
+		id = givenId;
+		name = givenName;
+		version = givenVersion;
+	});
+}
+
+void ContentMod::load() {
+	try {
+		readContent();
+	} catch (Exception* e) {
+		error = e->getMessage();
+		Logging::GAMEHANDLER->warn(u"The mod {} is off: {}"_s, Array<Object*> {box(id), box(error)});
+		return;
+	}
+	// Everything was checked, so nothing from here on can fail.
+	for (auto* title : *titles->entrySet()) {
+		Localization::setName(title->getKey(), title->getValue());
+	}
+	for (Tile* tile : *tiles) {
+		Tiles::add(tile);
+	}
+	for (Item* item : *items) {
+		Items::add(item);
+	}
+	for (auto* entry : *recipes->entrySet()) {
+		Recipes::getStation(entry->getKey())->addAll(entry->getValue());
+	}
+	applyTextures();
+	Logging::GAMEHANDLER->info(u"Mod loaded: {} {}"_s, Array<Object*> {box(id), box(version)});
+}
+
+void ContentMod::applyTextures() {
+	for (auto* texture : *itemTextures->entrySet()) {
+		Renderer::spriteLinker->setSprite(SpriteLinker::SpriteType::Item, texture->getKey(), texture->getValue());
+	}
+	for (auto* texture : *tileTextures->entrySet()) {
+		Renderer::spriteLinker->setSprite(SpriteLinker::SpriteType::Tile, texture->getKey(), texture->getValue());
+	}
+}
+
+JSONArray* ContentMod::readList(String file, int maxEntries) {
+	if (!source->has(file)) {
+		return new JSONArray();
+	}
+	auto* list = new JSONArray(source->read(file, MAX_JSON_SIZE)->readString());
+	if (list->length() > maxEntries) {
+		throw new IOException(u"There are more than "_s + maxEntries + u" entries"_s);
+	}
+	return list;
+}
+
+void ContentMod::readContent() {
+	JSONArray *itemList = nullptr, *tileList = nullptr, *recipeList = nullptr;
+	at(u"items.json"_s, [&] { itemList = readList(u"items.json"_s, MAX_ITEMS); });
+	at(u"tiles.json"_s, [&] { tileList = readList(u"tiles.json"_s, MAX_TILES); });
+	at(u"recipes.json"_s, [&] { recipeList = readList(u"recipes.json"_s, MAX_RECIPES); });
+
+	// All names are collected first, so that items, tiles and recipes can name each other in any order.
+	auto* itemReaders = new ArrayList<JsonReader*>();
+	auto* tileReaders = new ArrayList<JsonReader*>();
+	auto readNames = [&](String file, JSONArray* list, ArrayList<JsonReader*>* readers, HashMap<String, String>* names, auto readTextureOf) {
+		for (int i = 0; i < list->length(); i++) {
+			at(file + u", entry "_s + (i + 1), [&] {
+				auto* reader = new JsonReader(list->getJSONObject(i));
+				readers->add(reader);
+				readTextureOf(readName(reader, names));
+			});
+		}
+	};
+	readNames(u"tiles.json"_s, tileList, tileReaders, tileNames, [&](String fullName) { readTexture(u"tile"_s, fullName, 16, tileTextures); });
+	readNames(u"items.json"_s, itemList, itemReaders, itemNames, [&](String fullName) { readTexture(u"item"_s, fullName, 8, itemTextures); });
+	if (Tiles::getAll()->size() + tileReaders->size() > INT16_MAX / 2) { // The other half is left for missing tiles.
+		throw new IOException(u"All mods together have too many tiles"_s);
+	}
+
+	for (JsonReader* reader : *tileReaders) {
+		String fullName = id + u"/"_s + reader->getText(u"name"_s, ContentName::MAX_LENGTH);
+		at(u"tiles.json, "_s + fullName, [&] { readTile(reader, fullName); });
+	}
+	for (JsonReader* reader : *itemReaders) {
+		String fullName = id + u"/"_s + reader->getText(u"name"_s, ContentName::MAX_LENGTH);
+		at(u"items.json, "_s + fullName, [&] { readItem(reader, fullName); });
+	}
+	for (int i = 0; i < recipeList->length(); i++) {
+		at(u"recipes.json, entry "_s + (i + 1), [&] { readRecipe(new JsonReader(recipeList->getJSONObject(i))); });
+	}
+}
+
+String ContentMod::readName(JsonReader* entry, HashMap<String, String>* names) {
+	String given = entry->getText(u"name"_s, ContentName::MAX_LENGTH), fullName = id + u"/"_s + given;
+	if (!ContentName::isFromMod(fullName) || !given.trim().equals(given)) {
+		throw new IOException(u"The name \""_s + given + u"\" is not allowed. Use letters without accents, digits, spaces and -"_s);
+	}
+	if (names->containsKey(given.toUpperCase())) {
+		throw new IOException(u"The name \""_s + given + u"\" is used twice"_s);
+	}
+	names->put(given.toUpperCase(), fullName);
+
+	StringBuilder* title = new StringBuilder(); // Without one of its own, "ruby lamp" is shown as "Ruby Lamp".
+	for (int i = 0; i < given.length(); i++) {
+		title->append(i == 0 || given.charAt(i - 1) == u' ' ? given.substring(i, i + 1).toUpperCase() : given.substring(i, i + 1));
+	}
+	String shown = entry->getText(u"title"_s, 40, u""_s);
+	if (!shown.isEmpty() || !titles->containsKey(fullName.toLowerCase())) {
+		titles->put(fullName.toLowerCase(), shown.isEmpty() ? title->toString() : shown);
+	}
+	return fullName;
+}
+
+void ContentMod::readTexture(String folder, String fullName, int size, HashMap<String, MinicraftImage*>* textures) {
+	String key = fullName.toLowerCase(), path = u"textures/"_s + folder + u"/"_s + key.substring(id.length() + 1) + u".png"_s;
+	platform::ByteStream* stream = source->read(path, MAX_TEXTURE_SIZE);
+	at(path, [&] { textures->put(key, new MinicraftImage(platform::ImageFile::read(stream, size, size), size, size)); });
+}
+
+static String find(String name, String id, HashMap<String, String>* own, bool known, String kind) {
+	String shortName = name.startsWith(id + u"/"_s) ? name.substring(id.length() + 1) : name;
+	String found = own->get(shortName.toUpperCase());
+	if (found != nullptr) {
+		return found;
+	}
+	if (name.contains(u"/"_s) || !known) {
+		throw new IOException(u"There is no "_s + kind + u" \""_s + name + u"\" in the game or in this mod"_s);
+	}
+	return name;
+}
+
+String ContentMod::findItem(String name) {
+	return find(name, id, itemNames, Items::contains(name), u"item"_s);
+}
+
+String ContentMod::findTile(String name) {
+	return find(name, id, tileNames, Tiles::contains(name), u"tile"_s);
+}
+
+static ToolType* findToolType(String name) {
+	for (ToolType* type : ToolType::values()) {
+		if (type->name().equalsIgnoreCase(name) && !type->noLevel) {
+			return type;
+		}
+	}
+	throw new IOException(u"There is no tool \""_s + name + u"\""_s);
+}
+
+void ContentMod::readTile(JsonReader* entry, String fullName) {
+	ModTile::Properties properties;
+	properties.solid = entry->getBoolean(u"solid"_s, true);
+	properties.light = entry->getInt(u"light"_s, 0, 15, 0);
+	properties.health = entry->getInt(u"health"_s, 1, 1000, 20);
+	properties.leaves = findTile(entry->getText(u"leaves"_s, 100, u"dirt"_s));
+	String tool = entry->getText(u"tool"_s, 20, u""_s), behind = entry->getText(u"behind"_s, 100, u""_s);
+	if (!tool.isEmpty()) {
+		properties.tool = findToolType(tool);
+	}
+	if (!behind.isEmpty()) {
+		if (tileNames->containsKey(behind.toUpperCase()) || !Tiles::contains(behind)) { // Two tiles behind each other would never end.
+			throw new IOException(u"\"behind\" has to be a tile of the game"_s);
+		}
+		properties.behind = behind;
+	}
+	JSONArray* drops = entry->getArray(u"drops"_s, 20);
+	properties.drops = Array<ModTile::Drop>(drops->length());
+	for (int i = 0; i < drops->length(); i++) {
+		auto* reader = new JsonReader(drops->getJSONObject(i));
+		ModTile::Drop& drop = properties.drops[i];
+		drop.item = findItem(reader->getText(u"item"_s, 100));
+		drop.min = reader->getInt(u"min"_s, 0, 100, 1);
+		drop.max = reader->getInt(u"max"_s, drop.min, 100, Math::max(drop.min, 1));
+		reader->finish();
+	}
+	entry->finish();
+	tiles->add(new ModTile(fullName, properties));
+}
+
+void ContentMod::readItem(JsonReader* entry, String fullName) {
+	auto* sprite = new SpriteLinker::LinkedSprite(SpriteLinker::SpriteType::Item, fullName.toLowerCase());
+	String type = entry->getText(u"type"_s, 20);
+	Item* item = nullptr;
+	if (type.equals(u"material"_s)) {
+		item = new StackableItem(fullName, sprite);
+	} else if (type.equals(u"food"_s)) {
+		item = new FoodItem(fullName, sprite, entry->getInt(u"feed"_s, 1, 10));
+	} else if (type.equals(u"armor"_s)) {
+		item = new ArmorItem(fullName, sprite, static_cast<float>(entry->getInt(u"armor"_s, 1, 100)) / 100, entry->getInt(u"level"_s, 1, 10));
+	} else if (type.equals(u"tool"_s)) {
+		ToolType* tool = findToolType(entry->getText(u"tool"_s, 20));
+		int level = entry->getInt(u"level"_s, 0, 4);
+		int durability = entry->getInt(u"durability"_s, 1, 100000, tool->durability * (level + 1));
+		item = new ToolItem(fullName, sprite, tool, level, durability, entry->getInt(u"attack"_s, 0, 1000, 0));
+	} else if (type.equals(u"tile"_s)) {
+		String tile = findTile(entry->getText(u"tile"_s, 100));
+		JSONArray* places = entry->getArray(u"on"_s, 100);
+		if (places->length() == 0) {
+			throw new IOException(u"\"on\" has to name the tiles on which it can be placed"_s);
+		}
+		Array<String> validTiles(places->length());
+		for (int i = 0; i < places->length(); i++) {
+			validTiles[i] = findTile(places->getString(i));
+		}
+		item = new TileItem(fullName, sprite, new TileItem::TileModel(tile), validTiles);
+	} else {
+		throw new IOException(u"There is no type \""_s + type + u"\""_s);
+	}
+	entry->finish();
+	items->add(item);
+}
+
+void ContentMod::readRecipe(JsonReader* entry) {
+	String station = entry->getText(u"station"_s, 20);
+	if (Recipes::getStation(station) == nullptr) {
+		throw new IOException(u"There is no station \""_s + station + u"\""_s);
+	}
+	String product = findItem(entry->getText(u"makes"_s, 100));
+	int amount = entry->getInt(u"amount"_s, 1, 100, 1);
+	auto* needs = new JsonReader(entry->getObject(u"needs"_s));
+	Array<String> names = needs->getKeys();
+	if (names.length == 0 || names.length > 8) {
+		throw new IOException(u"\"needs\" has to name 1 to 8 items"_s);
+	}
+	Array<String> costs(names.length);
+	for (int i = 0; i < names.length; i++) {
+		costs[i] = findItem(names[i]) + u"_"_s + needs->getInt(names[i], 1, 1000);
+	}
+	entry->finish();
+	auto* recipe = new Recipe(product + u"_"_s + amount, costs);
+	recipe->alwaysUnlocked = true;
+	if (!recipes->containsKey(station)) {
+		recipes->put(station, new ArrayList<Recipe*>());
+	}
+	recipes->get(station)->add(recipe);
+}
+
+} // namespace minicraft

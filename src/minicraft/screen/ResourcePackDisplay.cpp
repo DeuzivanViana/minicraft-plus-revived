@@ -16,6 +16,7 @@
 #include "minicraft/gfx/SpriteAnimation.h"
 #include "minicraft/gfx/SpriteLinker.h"
 #include "minicraft/item/BookItem.h"
+#include "minicraft/mod/ContentMods.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/Menu.h"
@@ -403,6 +404,7 @@ void ResourcePackDisplay::reloadResources() {
 		}
 	}
 
+	ContentMods::applyTextures();
 	SpriteAnimation::refreshAnimations();
 	Renderer::spriteLinker->updateLinkedSheets();
 	Localization::loadLanguage();

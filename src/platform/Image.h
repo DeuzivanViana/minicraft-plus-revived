@@ -42,6 +42,8 @@ public:
 class ImageFile {
 public:
 	static Image* read(ByteStream* stream);
+	/** Reads an image that has to have this size. It is checked before the memory for the pixels is taken. */
+	static Image* read(ByteStream* stream, int width, int height);
 	static void writePng(Image* image, File* file);
 };
 

@@ -1,0 +1,7 @@
+[
+	{ "station": "workbench", "makes": "ruby lamp", "amount": 2, "needs": { "ruby": 1, "Torch": 2 } },
+	{ "station": "oven", "makes": "ruby pie", "needs": { "ruby": 1, "Wheat": 4 } },
+	{ "station": "anvil", "makes": "ruby armor", "needs": { "ruby": 10, "Gem Armor": 1 } },
+	{ "station": "anvil", "makes": "ruby sword", "needs": { "ruby": 6, "Wood": 5 } },
+	{ "station": "furnace", "makes": "ruby", "needs": { "Gem": 2, "Coal": 1 } }
+]

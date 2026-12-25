@@ -60,7 +60,7 @@ CraftingDisplay::CraftingDisplay(List<Recipe*>* recipes, String title, Player* p
 void CraftingDisplay::refreshDisplayRecipes() {
 	List<Recipe*>* recipes =
 		availableRecipes->stream()
-			->filter(lambda<Predicate<Recipe*>>([=, this](Recipe* arg) -> bool { return unlockedRecipes->contains(arg); }))
+			->filter(lambda<Predicate<Recipe*>>([=, this](Recipe* arg) -> bool { return arg->alwaysUnlocked || unlockedRecipes->contains(arg); }))
 			->collect(Collectors::toList());
 	recipeMenu = new RecipeMenu(recipes, title, player);
 	this->recipes = recipes->toArray(newArray<Recipe*>(0));

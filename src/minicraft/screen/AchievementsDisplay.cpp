@@ -11,6 +11,7 @@
 #include "minicraft/gfx/Point.h"
 #include "minicraft/gfx/Rectangle.h"
 #include "minicraft/gfx/Screen.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/screen/Display.h"
 #include "minicraft/screen/Menu.h"
@@ -144,6 +145,9 @@ bool AchievementsDisplay::setAchievement(bool allowCreative, String id, bool unl
 }
 
 bool AchievementsDisplay::setAchievement(String id, bool unlocked, bool save, bool allowCreative) {
+	if (Host::getCurrent() != nullptr) {
+		return false; // The achievements belong to the player of this device.
+	}
 	Achievement* a = achievements->get(id);
 
 	// Return if it is in creative mode

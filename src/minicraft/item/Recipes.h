@@ -17,6 +17,9 @@ public:
 	static ArrayList<Recipe*>* loomRecipes;
 	static ArrayList<Recipe*>* dyeVatRecipes;
 
+	/** The recipes of a station by its name, such as `dye vat`, or `hands`. Returns null if there is no such station. */
+	static ArrayList<Recipe*>* getStation(String name);
+
 	/** Runs the static initializers of this class once. */
 	static void initClass();
 };

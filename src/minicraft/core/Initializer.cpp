@@ -9,6 +9,8 @@
 #include "minicraft/entity/furniture/Bed.h"
 #include "minicraft/entity/mob/Player.h"
 #include "minicraft/mod/Mod.h"
+#include "minicraft/multiplayer/Client.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/screen/LoadingDisplay.h"
@@ -77,7 +79,7 @@ void Initializer::run() {
 
 		int64_t now = System::nanoTime();
 		double nsPerTick = 1E9 / Updater::normSpeed; // Nanosecs per sec divided by ticks per sec = nanosecs per tick
-		if (currentDisplay == nullptr) {
+		if (currentDisplay == nullptr || Host::hasGuests()) {
 			nsPerTick /= Updater::gamespeed;
 		}
 		unprocessed += (now - lastTick) / nsPerTick; // Figures out the unprocessed time between now and lastTick.
@@ -97,6 +99,7 @@ void Initializer::run() {
 			frames++;
 			lastRender = now;
 			Renderer::render();
+			Host::render();
 		}
 
 		try {
@@ -122,6 +125,8 @@ void Initializer::run() {
 			ticks = 0;                                          // Resets ticks; ie, frames and ticks only are per second
 		}
 	}
+	Host::stop();
+	Client::disconnect();
 }
 
 void Initializer::createAndDisplayFrame() {

@@ -18,8 +18,8 @@ public:
 	Furniture* copy() override;
 
 private:
-	static int playersAwake;
 	static HashMap<Player*, Bed*>* sleepingPlayers;
+	static HashMap<Player*, Level*>* sleepingLevels; // Where they return to
 
 public:
 	DyeItem::DyeColor* color = nullptr;

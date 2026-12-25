@@ -16,8 +16,8 @@ anything about mods. Designs and plans of past work are in `docs/superpowers`.
    pass. It is only for a change of the output that the owner asked for.
 5. **The game does not know its mods.** `src` never mentions `mods/dev`. `runtime` uses nothing above it, and `platform` only uses `runtime`.
    The test `layers_are_respected` checks it.
-6. **Files from outside are hostile.** Saves, resource packs, images and mods can be damaged or made to harm. Limit sizes, check names before
-   using them in paths, and show a message instead of closing the game.
+6. **Data from outside is hostile.** Messages of the network, saves, resource packs, images and mods can be damaged or made to harm. Limit
+   sizes, check names before using them in paths, and show a message instead of closing the game.
 7. **No secrets in the repository.** The key that signs the APK is kept elsewhere.
 
 ## Commands
@@ -52,5 +52,7 @@ The code keeps the shape of the Java version, on top of the small library in `sr
 - **Static data** is filled by `initClass()`, called in a fixed order by `ClassInitializer.cpp`. A new class with static data needs a call
   there. A class whose name is saved or logged needs a line in `ClassRegistry.cpp`.
 - **Numbers of tiles** (`Tile::id`) of mods change each time the game starts. Save and send names.
+- **Global state of one player**, such as `Game::player`, belongs to a guest while the host works for that guest. A new variable like this has
+  to be added to `Guest::exchange`, or guests will change that of the host.
 - **Separators of the saves:** `_ , : ; [ ]` cannot be part of a name.
 - **CMake finds new source files** by itself when building.

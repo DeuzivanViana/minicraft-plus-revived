@@ -148,6 +148,13 @@ Image* ImageFile::read(ByteStream* stream) {
 	return image;
 }
 
+Image* ImageFile::read(ByteStream* stream, int width, int height) {
+	int actualWidth = 0, actualHeight = 0, channels = 0;
+	if (!stbi_info_from_memory(stream->bytes.data(), stream->bytes.length, &actualWidth, &actualHeight, &channels)) throw new IOException(u"This is not an image"_s);
+	if (actualWidth != width || actualHeight != height) throw new IOException(u"The size of the image has to be "_s + width + u"x"_s + height);
+	return read(stream);
+}
+
 void ImageFile::writePng(Image* image, File* file) {
 	Array<int> pixels = image->getPixels();
 	Array<uint8_t> colors(pixels.length * 3);

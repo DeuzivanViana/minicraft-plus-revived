@@ -20,6 +20,8 @@ private:
 	static Locale* selectedLocale;
 	static HashMap<Locale*, ArrayList<String>*>* unloadedLocalization;
 	static HashMap<Locale*, Localization::LocaleInformation*>* localeInfo;
+	/** The names that mods give to their content, by its name in lower case. They are the same in all languages. */
+	static HashMap<String, String>* modNames;
 
 public:
 	/**
@@ -29,6 +31,9 @@ public:
 	 * @return A localized string.
 	 */
 	static String getLocalized(String key, Array<Object*> arguments);
+
+	/** Sets how the content of a mod is shown. A translation in the files of the language wins. */
+	static void setName(String contentName, String shown);
 
 	/**
 	 * Gets the currently selected locale.

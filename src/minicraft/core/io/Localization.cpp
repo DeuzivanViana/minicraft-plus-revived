@@ -1,5 +1,7 @@
 #include "minicraft/core/io/Localization.h"
 
+#include "minicraft/core/Game.h"
+#include "minicraft/core/io/InputHandler.h"
 #include "minicraft/util/Logging.h"
 #include "minicraft/touch/TouchControls.h"
 
@@ -15,6 +17,7 @@ HashMap<String, String>* Localization::localization = nullptr;
 Locale* Localization::selectedLocale = nullptr;
 HashMap<Locale*, ArrayList<String>*>* Localization::unloadedLocalization = nullptr;
 HashMap<Locale*, Localization::LocaleInformation*>* Localization::localeInfo = nullptr;
+HashMap<String, String>* Localization::modNames = nullptr;
 
 void Localization::initClass() {
 	static bool initialized = false;
@@ -30,6 +33,11 @@ void Localization::initClass() {
 	selectedLocale = DEFAULT_LOCALE;
 	unloadedLocalization = new HashMap<Locale*, ArrayList<String>*>();
 	localeInfo = new HashMap<Locale*, Localization::LocaleInformation*>();
+	modNames = new HashMap<String, String>();
+}
+
+void Localization::setName(String contentName, String shown) {
+	modNames->put(contentName.toLowerCase(), shown);
 }
 
 String Localization::getLocalized(String key, Array<Object*> arguments) {
@@ -45,11 +53,15 @@ String Localization::getLocalized(String key, Array<Object*> arguments) {
 	}
 
 	String localString = localization->get(key);
-	if (TouchControls::isInUse()) { // Some texts name keys, which a phone does not have.
+	if (Game::input == nullptr ? TouchControls::isInUse() : Game::input->getLastInputType() == 2) { // Some texts name keys, which a phone does not have.
 		String touchKey = key + u".touch"_s;
 		if (localization->containsKey(touchKey)) {
 			localString = localization->get(touchKey);
 		}
+	}
+
+	if (localString == nullptr && !modNames->isEmpty() && key.contains(u"/"_s) && modNames->containsKey(key.toLowerCase())) {
+		return modNames->get(key.toLowerCase());
 	}
 
 	if (localString == nullptr) {

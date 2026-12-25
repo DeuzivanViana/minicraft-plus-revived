@@ -12,6 +12,8 @@
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
+#include "minicraft/multiplayer/Client.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/screen/Display.h"
@@ -49,18 +51,7 @@ void Updater::updateFullscreen() {
 	platform::Window::setFullscreen(FULLSCREEN);
 }
 
-void Updater::tick() {
-	SaveWriter::poll();
-
-	if (input->getMappedKey(u"FULLSCREEN"_s)->isClicked()) {
-		FULLSCREEN = !FULLSCREEN;
-		Updater::updateFullscreen();
-	}
-
-	if (input->getMappedKey(u"screenshot"_s)->isClicked()) {
-		screenshot++;
-	}
-
+void Updater::updateDisplays() {
 	if (currentDisplay == nullptr && displayQuery->isEmpty() && ChunkWaitDisplay::isNeeded()) {
 		setDisplay(new ChunkWaitDisplay());
 	}
@@ -89,6 +80,35 @@ void Updater::tick() {
 			currentDisplay->init(prevDisplay);
 		}
 	}
+}
+
+void Updater::openPlayerDisplays() {
+	// If player is alive, but no level change, nothing happens here.
+	if (player->isRemoved() && Renderer::readyToRenderGameplay && !Bed::inBed(player)) {
+		// Makes delay between death and death menu.
+		World::playerDeadTime++;
+		if (World::playerDeadTime > 60) {
+			setDisplay(new PlayerDeathDisplay());
+		}
+	} else if (World::pendingLevelChange != 0) {
+		setDisplay(new LevelTransitionDisplay(World::pendingLevelChange));
+		World::pendingLevelChange = 0;
+	}
+}
+
+void Updater::tick() {
+	SaveWriter::poll();
+
+	if (input->getMappedKey(u"FULLSCREEN"_s)->isClicked()) {
+		FULLSCREEN = !FULLSCREEN;
+		Updater::updateFullscreen();
+	}
+
+	if (input->getMappedKey(u"screenshot"_s)->isClicked()) {
+		screenshot++;
+	}
+
+	updateDisplays();
 
 	Level* level = levels[currentLevel];
 	if (Bed::sleeping()) {
@@ -108,8 +128,10 @@ void Updater::tick() {
 		}
 	}
 
+	const bool running = !paused || Host::hasGuests(); // The world does not wait for the menus of one player.
+
 	// Auto-save tick; marks when to do autosave.
-	if (!paused) {
+	if (running) {
 		asTick++;
 	}
 	if (asTick > astime) {
@@ -121,7 +143,7 @@ void Updater::tick() {
 	}
 
 	// Increment tickCount if the game is not paused
-	if (!paused) {
+	if (running) {
 		setTime(tickCount + 1);
 	}
 
@@ -141,6 +163,8 @@ void Updater::tick() {
 	}
 
 	Sound::tick();
+
+	Level* tickedLevel = nullptr;
 
 	// This is the general action statement thing! Regulates menus, mostly.
 	if (!platform::Window::hasFocus()) {
@@ -165,22 +189,13 @@ void Updater::tick() {
 			// No menu, currently.
 			paused = false;
 
-			// If player is alive, but no level change, nothing happens here.
-			if (player->isRemoved() && Renderer::readyToRenderGameplay && !Bed::inBed(player)) {
-				// Makes delay between death and death menu.
-				World::playerDeadTime++;
-				if (World::playerDeadTime > 60) {
-					setDisplay(new PlayerDeathDisplay());
-				}
-			} else if (World::pendingLevelChange != 0) {
-				setDisplay(new LevelTransitionDisplay(World::pendingLevelChange));
-				World::pendingLevelChange = 0;
-			}
+			openPlayerDisplays();
 
 			player->tick(); // Ticks the player when there's no menu.
 
 			if (level != nullptr) {
-				level->tick(true);
+				Host::tickLevel(level);
+				tickedLevel = level;
 				Tile::tickCount++;
 			}
 
@@ -291,6 +306,9 @@ void Updater::tick() {
 			} // End debug only cond.
 		} // End "menu-null" conditional
 	} // End hasfocus conditional
+
+	Host::tick(tickedLevel);
+	Client::tick();
 }
 
 void Updater::setTime(int ticks) {
@@ -344,8 +362,10 @@ void Updater::notifyAll(String msg) {
 
 void Updater::notifyAll(String msg, int notetick) {
 	msg = Localization::getLocalized(msg, Array<Object*>());
-	notifications->add(msg);
-	Updater::notetick = notetick;
+	Host::forEachPlayer([&]() {
+		notifications->add(msg);
+		Updater::notetick = notetick;
+	});
 }
 
 Updater::Time* Updater::Time::Morning = nullptr;

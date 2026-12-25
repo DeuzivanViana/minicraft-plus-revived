@@ -4,6 +4,7 @@
 #include "minicraft/core/Updater.h"
 #include "minicraft/core/World.h"
 #include "minicraft/core/io/InputHandler.h"
+#include "minicraft/core/io/Localization.h"
 #include "minicraft/core/io/Settings.h"
 #include "minicraft/core/io/Sound.h"
 #include "minicraft/entity/Arrow.h"
@@ -20,6 +21,7 @@
 #include "minicraft/entity/particle/TextParticle.h"
 #include "minicraft/entity/vehicle/Boat.h"
 #include "minicraft/gfx/Color.h"
+#include "minicraft/gfx/Font.h"
 #include "minicraft/gfx/Point.h"
 #include "minicraft/gfx/Rectangle.h"
 #include "minicraft/gfx/Screen.h"
@@ -46,6 +48,7 @@
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
 #include "minicraft/level/tile/WaterTile.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Save.h"
 #include "minicraft/screen/AchievementsDisplay.h"
 #include "minicraft/screen/CraftingDisplay.h"
@@ -924,7 +927,10 @@ bool Player::hurt(Rectangle* area) {
 	List<Entity*>* entities = level->getEntitiesInRect(area);
 	int maxDmg = 0;
 	for (Entity* e : *entities) {
-		if (e != this && instanceOf<Mob>(e)) {
+		if (instanceOf<Player>(e)) {
+			continue; // Players are on the same side.
+		}
+		if (instanceOf<Mob>(e)) {
 			int dmg = getAttackDamage(e);
 			maxDmg = Math::max(dmg, maxDmg);
 			cast<Mob>(e)->hurt(this, dmg, attackDir);
@@ -955,6 +961,14 @@ void Player::updateSprites() {
 }
 
 void Player::render(Screen* screen) {
+	if (this != Game::player && Host::hasGuests()) {
+		String name = Host::getName(this);
+		if (name == nullptr) {
+			name = Localization::getLocalized(u"minicraft.multiplayer.host"_s, Array<Object*>());
+		}
+		Font::draw(name, screen, x - Font::textWidth(name) / 2, y - 22, Color::WHITE);
+	}
+
 	/* Offset locations to start drawing the sprite relative to our position */
 	int xo = x - 8;  // Horizontal
 	int yo = y - 11; // Vertical
@@ -1270,37 +1284,33 @@ void Player::doHurt(int damage, Direction* attackDir) {
 
 	int healthDam = 0;
 	int armorDam = 0;
-	if (this == Game::player) {
-		if (curArmor == nullptr) { // No armor
-			healthDam = damage;    // Subtract that amount
-		} else {                   // Has armor
-			armorDamageBuffer += damage;
-			armorDam += damage;
+	if (curArmor == nullptr) { // No armor
+		healthDam = damage;    // Subtract that amount
+	} else {                   // Has armor
+		armorDamageBuffer += damage;
+		armorDam += damage;
 
-			while (armorDamageBuffer >= curArmor->level + 1) {
-				armorDamageBuffer -= curArmor->level + 1;
-				healthDam++;
-			}
-		}
-
-		// Adds a text particle telling how much damage was done to the player, and the armor.
-		if (armorDam > 0) {
-			level->add(new TextParticle(u""_s + damage, x, y, Color::GRAY));
-			armor -= armorDam;
-			if (armor <= 0) {
-				healthDam -= armor; // Adds armor damage overflow to health damage (minus b/c armor would be negative)
-				armor = 0;
-				armorDamageBuffer = 0; // Ensures that new armor doesn't inherit partial breaking from this armor.
-				curArmor = nullptr;    // Removes armor
-			}
+		while (armorDamageBuffer >= curArmor->level + 1) {
+			armorDamageBuffer -= curArmor->level + 1;
+			healthDam++;
 		}
 	}
 
-	if (healthDam > 0 || this != Game::player) {
+	// Adds a text particle telling how much damage was done to the player, and the armor.
+	if (armorDam > 0) {
+		level->add(new TextParticle(u""_s + damage, x, y, Color::GRAY));
+		armor -= armorDam;
+		if (armor <= 0) {
+			healthDam -= armor; // Adds armor damage overflow to health damage (minus b/c armor would be negative)
+			armor = 0;
+			armorDamageBuffer = 0; // Ensures that new armor doesn't inherit partial breaking from this armor.
+			curArmor = nullptr;    // Removes armor
+		}
+	}
+
+	if (healthDam > 0) {
 		level->add(new TextParticle(u""_s + damage, x, y, Color::get(-1, 504)));
-		if (this == Game::player) {
-			Mob::doHurt(healthDam, attackDir);
-		} // Sets knockback, and takes away health.
+		Mob::doHurt(healthDam, attackDir); // Sets knockback, and takes away health.
 	}
 
 	Sound::play(u"playerhurt"_s);
@@ -1312,16 +1322,9 @@ void Player::directHurt(int damage, Direction* attackDir) {
 		return;
 	} // Can't get hurt in creative, hurt cooldown, or while someone is in bed
 
-	int healthDam = 0;
-	if (this == Game::player) {
-		healthDam = damage; // Subtract that amount
-	}
-
-	if (healthDam > 0 || this != Game::player) {
+	if (damage > 0) {
 		level->add(new TextParticle(u""_s + damage, x, y, Color::get(-1, 504)));
-		if (this == Game::player) {
-			Mob::doHurt(healthDam, attackDir);
-		} // Sets knockback, and takes away health.
+		Mob::doHurt(damage, attackDir); // Sets knockback, and takes away health.
 	}
 
 	Sound::play(u"playerhurt"_s);

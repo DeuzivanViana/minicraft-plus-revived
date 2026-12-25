@@ -26,7 +26,16 @@ String InputHandler::getChangedKey() {
 	return key;
 }
 
-InputHandler::InputHandler() {
+InputHandler::InputHandler() : InputHandler(true) {}
+
+InputHandler* InputHandler::createForGuest(HashMap<String, String>* labels, bool isTouch) {
+	InputHandler* input = new InputHandler(false);
+	input->labels = labels;
+	input->labelsAreTouch = isTouch;
+	return input;
+}
+
+InputHandler::InputHandler(bool hasDevices) {
 	controllerButtonBooleanMapJust = new HashMap<ControllerButton*, Boolean>();
 	controllerButtonBooleanMap = new HashMap<ControllerButton*, Boolean>();
 	lastInputActivityListener = new InputHandler::LastInputActivityListener(this);
@@ -48,6 +57,9 @@ InputHandler::InputHandler() {
 	keyboard->put(u"CTRL"_s, new InputHandler::PhysicalKey(true));
 	keyboard->put(u"ALT"_s, new InputHandler::PhysicalKey(true));
 
+	if (!hasDevices) {
+		return;
+	}
 	controllersSupported = platform::Gamepad::init();
 	if (!controllersSupported) {
 		Logging::CONTROLLER->error(box(u"Controllers are not support, being disabled."_s));
@@ -149,7 +161,9 @@ void InputHandler::tick() {
 		}
 	}
 
-	lastInputActivityListener->tick();
+	if (labels == nullptr) {
+		lastInputActivityListener->tick();
+	}
 
 	// Also update the controller button state.
 	if (controllersSupported) {
@@ -184,8 +198,18 @@ void InputHandler::setAction(String action, bool pressed) {
 	actions->get(action)->toggle(pressed);
 }
 
+void InputHandler::setAction(String action, bool down, bool clicked) {
+	action = action.toUpperCase(Locale::ENGLISH);
+	if (!actions->containsKey(action)) {
+		actions->put(action, new InputHandler::PhysicalKey());
+	}
+	actions->get(action)->set(down, clicked);
+}
+
 void InputHandler::releaseAll() {
-	TouchControls::releaseAll();
+	if (labels == nullptr) {
+		TouchControls::releaseAll();
+	}
 	for (InputHandler::PhysicalKey* key : *actions->values()) {
 		key->release();
 	}
@@ -203,6 +227,9 @@ void InputHandler::setKey(String keymapKey, String keyboardKey) {
 
 String InputHandler::getMapping(String actionKey) {
 	actionKey = actionKey.toUpperCase();
+	if (labels != nullptr) {
+		return labels->getOrDefault(actionKey, u"NO_KEY"_s);
+	}
 	if (String button = TouchControls::getMapping(actionKey); button != nullptr) {
 		return button;
 	}
@@ -228,6 +255,9 @@ String InputHandler::selectMapping(String keyMap, String buttonMap) {
 }
 
 int InputHandler::getLastInputType() {
+	if (labels != nullptr) {
+		return labelsAreTouch ? 2 : 0;
+	}
 	if (TouchControls::isInUse()) {
 		return 2;
 	}
@@ -242,6 +272,11 @@ InputHandler::Key* InputHandler::getMappedKey(String keyText) {
 	keyText = keyText.toUpperCase(Locale::ENGLISH); // Prevent errors due to improper "casing"
 	InputHandler::PhysicalKey* action = actions->get(keyText);
 	if (action != nullptr && (action->isDown() || action->isClicked())) {
+		// While a guest types a text, only the enter key does something, like with a keyboard on this device.
+		if (labels != nullptr && inputMask != nullptr && inputMask->test(u"A"_s)) {
+			InputHandler::PhysicalKey* enter = actions->get(u"ENTER"_s);
+			return enter != nullptr && (enter->isDown() || enter->isClicked()) ? (InputHandler::Key*)action : keyMask;
+		}
 		return action;
 	}
 	{
@@ -575,6 +610,13 @@ void InputHandler::PhysicalKey::toggle(bool pressed) {
 	if (pressed && !sticky) {
 		presses++;
 	} // Add to the number of total presses.
+}
+
+void InputHandler::PhysicalKey::set(bool down, bool clicked) {
+	this->down = down;
+	if (clicked && presses - absorbs < 2) {
+		presses++;
+	}
 }
 
 void InputHandler::PhysicalKey::tick() {

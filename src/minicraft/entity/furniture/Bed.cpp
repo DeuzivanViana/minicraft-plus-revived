@@ -10,14 +10,15 @@
 #include "minicraft/gfx/SpriteLinker.h"
 #include "minicraft/item/DyeItem.h"
 #include "minicraft/level/Level.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/util/MyUtils.h"
 
 namespace minicraft {
 
 HashMap<DyeItem::DyeColor*, SpriteLinker::LinkedSprite*>* Bed::sprites = nullptr;
 HashMap<DyeItem::DyeColor*, SpriteLinker::LinkedSprite*>* Bed::itemSprites = nullptr;
-int Bed::playersAwake = 1;
 HashMap<Player*, Bed*>* Bed::sleepingPlayers = nullptr;
+HashMap<Player*, Level*>* Bed::sleepingLevels = nullptr;
 
 void Bed::initClass() {
 	static bool initialized = false;
@@ -37,6 +38,7 @@ void Bed::initClass() {
 			color, new SpriteLinker::LinkedSprite(SpriteLinker::SpriteType::Item, color->toString().toLowerCase() + u"_bed"_s));
 	}
 	sleepingPlayers = new HashMap<Player*, Bed*>();
+	sleepingLevels = new HashMap<Player*, Level*>();
 }
 
 Furniture* Bed::copy() {
@@ -59,9 +61,8 @@ bool Bed::use(Player* player) {
 		player->spawny = player->y >> 4;
 
 		sleepingPlayers->put(player, this);
+		sleepingLevels->put(player, player->getLevel());
 		player->remove();
-
-		playersAwake = 0;
 	}
 
 	return true;
@@ -86,7 +87,7 @@ bool Bed::checkCanSleep(Player* player) {
 }
 
 bool Bed::sleeping() {
-	return playersAwake == 0;
+	return !sleepingPlayers->isEmpty() && sleepingPlayers->size() >= Host::getPlayerCount(); // The night only passes when nobody is awake.
 }
 
 bool Bed::inBed(Player* player) {
@@ -103,34 +104,26 @@ Level* Bed::getBedLevel(Player* player) {
 
 void Bed::removePlayer(Player* player) {
 	sleepingPlayers->remove(player);
+	sleepingLevels->remove(player);
 }
 
 void Bed::removePlayers() {
 	sleepingPlayers->clear();
+	sleepingLevels->clear();
 }
 
 void Bed::restorePlayer(Player* player) {
-	Bed* bed = sleepingPlayers->remove(player);
-	if (bed != nullptr) {
-		if (bed->getLevel() == nullptr) {
-			Game::levels[Game::currentLevel]->add(player);
-		} else {
-			bed->getLevel()->add(player);
-		}
-
-		playersAwake = 1;
+	if (sleepingPlayers->remove(player) != nullptr) {
+		sleepingLevels->remove(player)->add(player); // The bed itself could be gone.
 	}
 }
 
 void Bed::restorePlayers() {
 	for (Player* p : *sleepingPlayers->keySet()) {
-		Bed* bed = sleepingPlayers->get(p);
-		bed->getLevel()->add(p);
+		sleepingLevels->get(p)->add(p);
 	}
 
-	sleepingPlayers->clear();
-
-	playersAwake = 1;
+	removePlayers();
 }
 
 } // namespace minicraft

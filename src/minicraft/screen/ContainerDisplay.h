@@ -22,6 +22,7 @@ class ContainerDisplay : public Display {
 
 public:
 	ContainerDisplay(Player* player, Chest* chest);
+	Chest* getChest() { return chest; }
 	OnScreenKeyboardMenu* onScreenKeyboardMenu = nullptr;
 	void onSelectionChange(int oldSel, int newSel) override;
 

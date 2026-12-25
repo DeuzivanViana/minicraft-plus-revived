@@ -20,6 +20,7 @@ class Load : public Object {
 	ArrayList<String>* extradata = nullptr; // These two are changed when loading a new file. (see loadFromFile())
 	Version* worldVer = nullptr;
 	DeathChest* deathChest = nullptr;
+	bool isGuest = false;
 
 public:
 	explicit Load(String worldname);
@@ -57,6 +58,13 @@ public:
 	static void loadTile(Version* worldVer, ChunkManager* map, int x, int y, String tileName, String tileData);
 	void loadPlayer(String filename, Player* player);
 	void loadPlayer(Player* player, List<String>* origData);
+	/**
+	 * Loads what `Host` saved of a guest, and puts the player into the level.
+	 * @param playerData The version of the game, and then the same as for `loadPlayer`
+	 */
+	static void loadGuest(Player* player, List<String>* playerData, List<String>* inventoryData);
+	/** Reads the values of a small file of a world, or returns null if there is none. */
+	static ArrayList<String>* readWorldFile(String path);
 	static String subOldName(String name, Version* worldVer);
 	void loadInventory(String filename, Inventory* inventory);
 	void loadInventory(Inventory* inventory, List<String>* data);

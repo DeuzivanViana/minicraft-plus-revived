@@ -40,6 +40,7 @@
 #include "minicraft/level/Level.h"
 #include "minicraft/level/tile/Tile.h"
 #include "minicraft/level/tile/Tiles.h"
+#include "minicraft/multiplayer/Host.h"
 #include "minicraft/saveload/Load.h"
 #include "minicraft/saveload/SaveWriter.h"
 #include "minicraft/saveload/Version.h"
@@ -93,6 +94,7 @@ Save::Save(String worldname, bool notify) : Save(new File(Game::gameDir + u"/sav
 	writePlayer(u"Player"_s, Game::player);
 	writeInventory(u"Inventory"_s, Game::player);
 	writeEntities(u"Entities"_s);
+	Host::save([this](String filename, List<String>* values) { writeToFile(location + filename + extension, values); });
 
 	SaveWriter::submit(batch);
 

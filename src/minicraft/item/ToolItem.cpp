@@ -51,7 +51,19 @@ ToolItem::ToolItem(ToolType* type, int level)
 	this->level = level;
 	this->damage = level * 5 + 10;
 
-	dur = type->durability * (level + 1); // Initial durability fetched from the ToolType
+	dur = maxDur = type->durability * (level + 1); // Initial durability fetched from the ToolType
+}
+
+ToolItem::ToolItem(String name, SpriteLinker::LinkedSprite* sprite, ToolType* type, int level, int durability, int extraAttack)
+	: Item(name, sprite) {
+	random = new Random();
+
+	this->type = type;
+	this->level = level;
+	this->damage = level * 5 + 10;
+	this->extraAttack = extraAttack;
+	named = true;
+	dur = maxDur = durability;
 }
 
 ToolItem::ToolItem(ToolType* type)
@@ -59,10 +71,13 @@ ToolItem::ToolItem(ToolType* type)
 	random = new Random();
 
 	this->type = type;
-	dur = type->durability;
+	dur = maxDur = type->durability;
 }
 
 String ToolItem::getDisplayName() {
+	if (named) {
+		return Item::getDisplayName();
+	}
 	if (!type->noLevel) {
 		return u" "_s + Localization::getLocalized(LEVEL_NAMES[level], Array<Object*>()) + u" "_s
 			   + Localization::getLocalized(type->toString(), Array<Object*>());
@@ -99,16 +114,17 @@ int ToolItem::getAttackDamageBonus(Entity* e) {
 	}
 
 	if (instanceOf<Mob>(e)) {
+		int bonus = extraAttack;
 		if (type == ToolType::Axe) {
-			return (level + 1) * 2 + random->nextInt(4); // Wood axe damage: 2-5; gem axe damage: 10-13.
+			return bonus + (level + 1) * 2 + random->nextInt(4); // Wood axe damage: 2-5; gem axe damage: 10-13.
 		} else if (type == ToolType::Sword) {
-			return (level + 1) * 3 + random->nextInt(2 + level * level); // Wood: 3-5 damage; gem: 15-32 damage.
+			return bonus + (level + 1) * 3 + random->nextInt(2 + level * level); // Wood: 3-5 damage; gem: 15-32 damage.
 		} else if (type == ToolType::Claymore) {
-			return (level + 1) * 3 + random->nextInt(4 + level * level * 3); // Wood: 3-6 damage; gem: 15-66 damage.
+			return bonus + (level + 1) * 3 + random->nextInt(4 + level * level * 3); // Wood: 3-6 damage; gem: 15-66 damage.
 		} else if (type == ToolType::Pickaxe) {
-			return (level + 1) + random->nextInt(2);
+			return bonus + (level + 1) + random->nextInt(2);
 		} // Wood: 3-6 damage; gem: 15-66 damage.
-		return 1;
+		return bonus + 1;
 	}
 
 	return 0;
@@ -121,7 +137,7 @@ String ToolItem::getData() {
 bool ToolItem::equals(Item* item) {
 	if (instanceOf<ToolItem>(item)) {
 		ToolItem* other = cast<ToolItem>(item);
-		return other->type == type && other->level == level;
+		return other->type == type && other->level == level && other->getName().equals(getName());
 	}
 	return false;
 }
@@ -132,7 +148,9 @@ int ToolItem::hashCode() {
 
 ToolItem* ToolItem::copy() {
 	ToolItem* ti = nullptr;
-	if (type->noLevel) {
+	if (named) {
+		ti = new ToolItem(getName(), sprite, type, level, maxDur, extraAttack);
+	} else if (type->noLevel) {
 		ti = new ToolItem(type);
 	} else {
 		ti = new ToolItem(type, level);
