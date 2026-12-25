@@ -1,9 +1,10 @@
 # Mods
 
-**State:** mods can add items, tiles, recipes, creatures and bosses with JSON files, and say in Luau scripts what they do. Screens and world
-generation come in a later stage. The reasons are in the designs of the
+**State:** mods can add items, tiles, recipes, creatures and bosses with JSON files, say in Luau scripts what they do, and replace the screens of
+the game, with a chat and commands. World generation and rules come later. The reasons are in the designs of the
 [foundation](superpowers/specs/2026-12-25-mod-foundation-design.md), of the [JSON mods](superpowers/specs/2026-12-25-json-mods-design.md) and
-of the [behavior](superpowers/specs/2026-12-25-luau-behavior-design.md).
+of the [behavior](superpowers/specs/2026-12-25-luau-behavior-design.md). Screens, commands and keys have a guide of their own:
+[modding-interface.md](modding-interface.md).
 
 The goal is that a mod of the size of Calamity for Terraria is possible, installed by putting its folder in the folder of mods, on PC and
 Android, alone and in multiplayer.
@@ -14,7 +15,8 @@ Android, alone and in multiplayer.
 | 2 | Folder of mods, `mod.json`, items, tiles and recipes in JSON, screen to turn mods on and off, import button | done |
 | 3 | Scripts in Luau: creatures, bosses, projectiles, items | done |
 | 3b | Events of the world, such as an invasion at night | planned |
-| 4 | Screens, world generation, rules | planned |
+| 4 | Loading again without a restart, screens, status display, keys, menus, chat, commands | done |
+| 4b | World generation, rules | planned |
 
 `mods/dev` is something else: the Developer Mode, a tool in C++ that is compiled into the PC version through `minicraft::Mod`. Players turn it
 on in the same screen. It helps to make mods: F10, Mods shows their errors and can load them again whenever one of their files changes.
@@ -35,7 +37,9 @@ player leaves that screen: a world that is open is saved and opened again. "Relo
     recipes.json   list of recipes
     creatures.json    list of creatures and bosses
     projectiles.json  list of what they and tools shoot
-    scripts/<name>.luau        what creatures and items do
+    menus.json        how the menus of the game are arranged
+    commands.json     what can be written in the chat after a slash
+    scripts/<name>.luau        what creatures, items, screens and commands do
     textures/item/<name>.png   8 x 8 pixels, one for each item
     textures/tile/<name>.png   16 x 16 pixels, one for each tile
     textures/projectile/<name>.png   8 x 8 pixels
@@ -43,7 +47,9 @@ player leaves that screen: a world that is open is saved and opened again. "Relo
 
 File names are in lower case. A field that is not listed here is an error, so that a misspelled one does not go unnoticed.
 
-`mod.json`: `api` (2; mods with 1 still work, but cannot have creatures, projectiles and scripts), `id` (small letters, digits and `-`, up to 32), `name`, `version`, `description` (optional).
+`mod.json`: `api` (3; mods with 2 still work, but cannot have screens, keys, menus and commands, and mods with 1 also no creatures,
+projectiles and scripts), `id` (small letters, digits and `-`, up to 32), `name`, `version`, and optionally `description`,
+`interface` and `keys`, see [modding-interface.md](modding-interface.md).
 
 Items and tiles have a `name` and an optional `title`, which is what the player sees. Without it, `ruby lamp` is shown as "Ruby Lamp".
 

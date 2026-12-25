@@ -51,8 +51,8 @@ and permissions. The game only gets hooks: `Game::setDisplay`, the menus that ca
 **Produces:** `Value::Kind::Table`, `Value::fields` (`std::vector<std::pair<std::string, Value>>`), `Value::tableOf(fields)`, `const Value* Value::find(name)`.
 Tables of scripts arrive as `List` (1..n without other keys) or `Table`, up to 4 levels, 4096 values and 64 KB of text; anything else as `Other`.
 
-- [ ] Tests in `ScriptTest`: a list, a table with fields, a nested one, both directions; a table inside itself, 5000 values and 1 MB of text arrive as `Other`
-- [ ] Implement, run `ctest -R script`, commit
+- [x] Tests in `ScriptTest`: a list, a table with fields, a nested one, both directions; a table inside itself, 5000 values and 1 MB of text arrive as `Other`
+- [x] Implement, run `ctest -R script`, commit
 
 ### Task 2: Parts and screens
 
@@ -60,44 +60,44 @@ Tables of scripts arrive as `List` (1..n without other keys) or `Table`, up to 4
 `activated focus setText select`; `ModScreen(ModScripts*, script, function, Display* original, String argument)`;
 `Display* ModInterface::replace(Display*)`, called by `Game::setDisplay`; `"interface"` in `mod.json`.
 
-- [ ] Tests in `InterfaceTest`: a screen opens in place of the inventory; arrows move in a grid and between parts; ENTER and a second tap activate;
+- [x] Tests in `InterfaceTest`: a screen opens in place of the inventory; arrows move in a grid and between parts; ENTER and a second tap activate;
   a tap selects; typing into a field, also accents and backspace; letters do nothing else while typing; EXIT closes even if the script does not want it;
   an error opens the original; 3000 parts and an endless loop stop only the mod; `api` 2 with `interface` is refused; first mod wins
-- [ ] Implement, commit
+- [x] Implement, commit
 
 ### Task 3: Actions on items, recipes, chests, quests
 
 **Produces:** the methods of `player` and `ui` in the documentation: items, hold, drop, delete, take, recipes, craft, chest, store, takeOut, storeSame, quests, achievements.
 
-- [ ] Tests: each action with keyboard; wrong numbers do nothing; crafting without the items is refused; the recipes are those of the station;
+- [x] Tests: each action with keyboard; wrong numbers do nothing; crafting without the items is refused; the recipes are those of the station;
   chest actions after the chest is gone do nothing; `take` is refused outside of creative; what is stored plus what is held stays the same number
-- [ ] Implement, commit
+- [x] Implement, commit
 
 ### Task 4: Keys, HUD, menus, mouse, swap without reopening the world
 
 **Produces:** `"keys"` in `mod.json`, `key(name, player)`, `hud(ui, player)`, `ui:hide`, `ui:move`, `menus.json`, `platform::Window::Listener::mousePressed/mouseWheel`,
 `ModReload` that only changes the scripts if every changed mod has no content of the world.
 
-- [ ] Tests: a key opens a screen, can be changed and survives that the mod is off; menus are arranged, and an entry that is not named is at the end;
+- [x] Tests: a key opens a screen, can be changed and survives that the mod is off; menus are arranged, and an entry that is not named is at the end;
   the HUD hides and moves parts and is unchanged without a mod (`tests/reference`); turning an interface on in an open world keeps the same `Level`
-- [ ] Implement, commit
+- [x] Implement, commit
 
 ### Task 5: Chat, commands and multiplayer
 
 **Produces:** `Chat::submit(Player*, String)`, `Chat::tell`, `Chat::getMessages`; `commands.json` with `name usage help who cheat`; actions `TAB` and 16 bits
 for keys of mods; `MessageType::Keys`; `protocol::VERSION` 2; `Host::setOperator`.
 
-- [ ] Tests with two players: a message reaches both; control characters are removed and 200 is the limit; the sixth message in five seconds is refused;
+- [x] Tests with two players: a message reaches both; control characters are removed and 200 is the limit; the sixth message in five seconds is refused;
   a guest cannot use commands of the host, can after `/allow`, and never `/kick`, `/allow`, `/deny`; cheats are refused in score mode; a guest opens the chat with
   its key and types; equal names get a number
-- [ ] Implement, commit
+- [x] Implement, commit
 
 ### Task 6: `Interface+`
 
-- [ ] Tests that load `mods/interface` from the repository: every screen opens without errors, at both widths, for host and guest; move, hold, drop, craft,
+- [x] Tests that load `mods/interface` from the repository: every screen opens without errors, at both widths, for host and guest; move, hold, drop, craft,
   store; each command once; one tick of the largest screen is short
-- [ ] Write the mod, look at every screen in the real game, commit
+- [x] Write the mod, look at every screen in the real game, commit
 
 ### Task 7: Documentation
 
-- [ ] `docs/modding.md` (API 3), `docs/architecture.md`, `AGENTS.md`, then all tests, commit, push
+- [x] `docs/modding.md` (API 3), `docs/architecture.md`, `AGENTS.md`, then all tests, commit, push
