@@ -46,9 +46,11 @@ public:
 
 	HashMap<String, Integer>* numbers = new HashMap<String, Integer>();
 	HashMap<String, String>* texts = new HashMap<String, String>();
+	HashMap<String, Object*>* kept = new HashMap<String, Object*>();
 	ArrayList<Place*>* places = new ArrayList<Place*>();
 	Array<TouchAction*> touchActions {0};
 	String focus = nullptr;
+	int ticks = 0; // That it was described
 	bool isTyping = false;
 	int typingBottom = 0;
 
@@ -152,6 +154,13 @@ public:
 
 	/** Whether the player confirmed the selected entry of a part in this tick. */
 	bool isActivated(String id) { return activated != nullptr && activated.equals(id); }
+	/** Something that a script keeps until the screen closes. It is a number or a text, or null. */
+	void remember(String name, Object* value);
+	Object* recall(String name);
+	int getTicks() { return memory->ticks; }
+	bool isFocused(String id) { return memory->has(id); }
+	/** Where the next hint of a key goes, if it is not the bottom of a window. */
+	void placeHints(int x, int y) { hintX = x, hintY = y; }
 	void setFocus(String id) { memory->focus = id; }
 	void setText(String id, String text) { memory->texts->put(id, text); }
 	void setSelected(String id, int index) { memory->numbers->put(id, Integer(index)); }

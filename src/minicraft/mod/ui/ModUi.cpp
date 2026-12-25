@@ -15,7 +15,7 @@
 namespace minicraft {
 
 static constexpr int LETTER = 8, BOX = 8, GAP = 2;
-static constexpr int MAX_TOUCH_ACTIONS = 4;
+static constexpr int MAX_TOUCH_ACTIONS = 4, MAX_KEPT = 100;
 
 static HashMap<String, SpriteLinker::LinkedSprite*>* icons = nullptr;
 
@@ -528,6 +528,15 @@ bool ModUi::hint(String action, String key, String label, String heldAction) {
 	return tapped;
 }
 
+void ModUi::remember(String name, Object* value) {
+	if (value != nullptr && !memory->kept->containsKey(name) && memory->kept->size() >= MAX_KEPT) {
+		throw new IllegalStateException(u"a screen can only remember "_s + MAX_KEPT + u" things"_s);
+	}
+	memory->kept->put(name, value);
+}
+
+Object* ModUi::recall(String name) { return memory->kept->get(name); }
+
 // The HUD
 
 void ModUi::hidePart(String part) {
@@ -579,6 +588,7 @@ void ModUi::finish() {
 	memory->isTyping = focused != nullptr && focused->isField;
 	memory->typingBottom = memory->isTyping ? focused->y + focused->height : 0;
 	memory->places = places;
+	memory->ticks++;
 	memory->touchActions = touchActions->toArray();
 }
 

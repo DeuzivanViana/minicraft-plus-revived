@@ -46,6 +46,25 @@ Display* ModInterface::replace(Display* display) {
 	return mod == nullptr ? display : new ModScreen(mod->getScripts(), mod->interfaceScript, name, display, u""_s);
 }
 
+String ModInterface::describeConflicts(ContentMod* mod) {
+	if (mod->interfaceScript == nullptr || !mod->isLoaded() || mod->getScripts()->isStopped()) return u""_s;
+	String text = u""_s;
+	String lastName = nullptr;
+	for (const char* name : {"inventory", "crafting", "chest", "quests", "achievements", "hud"}) {
+		String function = String::fromUtf8(name);
+		if (!mod->getScripts()->has(mod->interfaceScript, name)) continue;
+		ContentMod* first = find(function);
+		if (first == nullptr || first == mod) continue;
+		if (first->name.equals(lastName)) {
+			text = text + u", "_s + function;
+		} else {
+			text = text + (text.isEmpty() ? u""_s : u"; "_s) + first->name + u": "_s + function;
+		}
+		lastName = first->name;
+	}
+	return text;
+}
+
 ArrayList<ContentMod::Key*>* ModInterface::getKeys() {
 	auto* keys = new ArrayList<ContentMod::Key*>();
 	for (ContentMod* mod : *ContentMods::getAll()) {

@@ -20,6 +20,7 @@
 #include "minicraft/mod/ModCreature.h"
 #include "minicraft/mod/ModReload.h"
 #include "minicraft/mod/chat/Chat.h"
+#include "minicraft/mod/ui/ModScreen.h"
 #include "minicraft/mod/ui/PlayerInterface.h"
 #include "minicraft/multiplayer/Actions.h"
 #include "minicraft/multiplayer/Client.h"
@@ -460,6 +461,64 @@ function kick(player, words) return `{world.kick(find(words[1]))}` end)";
 	bob.pressModKey(0);
 	tickTimes(5);
 	CHECK_EQUAL(bob.flags, 0);
+}
+
+TEST(guests_use_the_interface_mod) {
+	namespace fs = std::filesystem;
+	const fs::path folder = fs::path(Game::gameDir.toUtf8()) / "mods/interface";
+	fs::create_directories(folder.parent_path());
+	fs::copy(TEST_INTERFACE_MOD, folder, fs::copy_options::recursive);
+	ContentMods::loadAll();
+	startWorld(u"guest interface"_s);
+	Device ana(1);
+	join(ana);
+	CHECK_EQUAL(ana.keys.size(), size_t(2));
+	auto checkMod = [&]() { CHECK_EQUAL(ContentMods::getAll()->get(0)->error, u""_s); };
+	auto open = [&](const char16_t* key) {
+		ana.press(key);
+		tickUntil([&]() { return ana.flags & protocol::IN_MENU; });
+		inGuest([]() { CHECK(instanceOf<ModScreen>(Game::getDisplay())); });
+	};
+	inGuest([]() {
+		Game::player->getInventory()->clearInv();
+		Game::player->getInventory()->add(Items::get(u"Torch"_s)->copy());
+	});
+	open(u"MENU");
+	for (int tab = 0; tab < 3; tab++) { // At the third press, the first tab is open again, or it was a tab more.
+		ana.press(u"PAGE-DOWN");
+		tickTimes(5);
+		checkMod();
+	}
+	ana.press(u"EXIT");
+	tickUntil([&]() { return ana.flags == 0; });
+	open(u"MENU");
+	ana.press(u"SELECT");
+	tickUntil([&]() { return ana.flags == 0; });
+	CHECK_EQUAL(guestPlayer()->activeItem->getName(), u"Torch"_s);
+	CHECK(Game::player->activeItem == nullptr);
+
+	auto say = [&](const String& text) {
+		ana.pressModKey(0);
+		tickUntil([&]() { return ana.flags & protocol::TYPING; });
+		ana.type(text);
+		ana.press(u"SELECT");
+		tickUntil([&]() { return ana.flags == 0; });
+		checkMod();
+	};
+	say(u"/list"_s);
+	CHECK_EQUAL(lastMessage(1), std::string("2 playing: Player, Ana1"));
+	say(u"/give Wood 5"_s);
+	CHECK_EQUAL(lastMessage(1), std::string("You may not use /give. The host can allow it."));
+	Chat::submit(u"/allow Ana1"_s);
+	say(u"/give Wood 5"_s);
+	CHECK_EQUAL(guestPlayer()->getInventory()->count(Items::get(u"Wood"_s)), 5);
+	say(u"/msg Player hi"_s);
+	CHECK_EQUAL(lastMessage(0), std::string("Ana1 to you: hi"));
+	say(u"/tp Player"_s);
+	CHECK_EQUAL(guestPlayer()->x, Game::player->x);
+	Chat::submit(u"/kick Ana1"_s);
+	tickUntil([&]() { return ana.refusal != 0; });
+	checkMod();
 }
 
 TEST(guest_changes_the_level_alone) {

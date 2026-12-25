@@ -50,6 +50,7 @@ public:
 	static bool craft(Recipe* recipe, Player* player);
 	/** All recipes of the station, also those that are not unlocked yet. */
 	List<Recipe*>* getAvailableRecipes() { return availableRecipes; }
+	String getTitle() { return title; }
 	bool isPersonal() { return isPersonalCrafter; }
 	static void unlockRecipe(Recipe* recipe);
 	static Set<Recipe*>* getUnlockedRecipes();

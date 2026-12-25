@@ -562,6 +562,7 @@
   "minicraft.displays.mods.enabled": "Enabled",
   "minicraft.displays.mods.delete": "Delete",
   "minicraft.displays.mods.delete.confirm": "Delete this mod? Its blocks and items in your worlds stay hidden until it is back.",
+  "minicraft.displays.mods.conflicts": "Other mods already show some of its screens:",
   "minicraft.displays.mods.import": "Import a .zip",
   "minicraft.displays.mods.import.failed": "The mod was not imported",
   "minicraft.displays.mods.none": "No mods are installed",

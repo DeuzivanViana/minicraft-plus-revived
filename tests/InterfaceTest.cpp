@@ -17,6 +17,7 @@
 #include "minicraft/mod/ContentMod.h"
 #include "minicraft/mod/ContentMods.h"
 #include "minicraft/mod/ModReload.h"
+#include "minicraft/mod/ui/ModInterface.h"
 #include "minicraft/mod/ui/ModScreen.h"
 #include "minicraft/screen/ChunkWaitDisplay.h"
 #include "minicraft/screen/ContainerDisplay.h"
@@ -362,6 +363,9 @@ TEST(only_the_first_mod_shows_a_screen) {
 	install("c", "", 2);
 	ContentMods::reloadAll();
 	CHECK(ContentMods::getAll()->get(2)->error.contains(u"needs \"api\" 3"_s));
+	CHECK_EQUAL(ModInterface::describeConflicts(ContentMods::getAll()->get(0)), u""_s);
+	CHECK_EQUAL(ModInterface::describeConflicts(ContentMods::getAll()->get(1)), u"Test: inventory"_s);
+	CHECK_EQUAL(ModInterface::describeConflicts(ContentMods::getAll()->get(2)), u""_s);
 	Game::setDisplay(new PlayerInvDisplay(Game::player));
 	Updater::tick();
 	CHECK_EQUAL(out(), std::string("a"));

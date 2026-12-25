@@ -39,6 +39,7 @@ Value api::itemOf(Item* item, int index) {
 		auto* tool = cast<ToolItem>(item);
 		fields.emplace_back("durability", static_cast<double>(tool->dur) / tool->maxDur);
 	}
+	if (instanceOf<ToolItem>(item) && cast<ToolItem>(item)->getDamage() > 0) fields.emplace_back("damage", cast<ToolItem>(item)->getDamage());
 	return Value::tableOf(std::move(fields));
 }
 

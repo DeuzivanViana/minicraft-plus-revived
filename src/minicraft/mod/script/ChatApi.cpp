@@ -6,6 +6,8 @@
 #include "minicraft/core/io/Settings.h"
 #include "minicraft/entity/EntityRegistry.h"
 #include "minicraft/entity/mob/Player.h"
+#include "minicraft/item/Item.h"
+#include "minicraft/item/Items.h"
 #include "minicraft/level/Level.h"
 #include "minicraft/mod/ModCreature.h"
 #include "minicraft/mod/chat/Chat.h"
@@ -110,6 +112,13 @@ void ModScripts::addCommandWorld() {
 		return true;
 	});
 	add("seed", [](const Arguments&) -> Value { return std::to_string(World::getWorldSeed()); });
+	add("findItem", [](const Arguments& arguments) -> Value {
+		String name = String::fromUtf8(arguments.text(0, api::MAX_NAME)).trim();
+		for (Item* item : *Items::getAll()) {
+			if (item->getName().equalsIgnoreCase(name) || String::fromUtf8(api::titleOf(item)).equalsIgnoreCase(name)) return item->getName().toUtf8();
+		}
+		return {};
+	});
 	add("clock", [](const Arguments&) -> Value { return Updater::tickCount * 24.0 / Updater::dayLength; });
 	add("setTime", [](const Arguments& arguments) -> Value {
 		const std::string name = arguments.text(0, 20);

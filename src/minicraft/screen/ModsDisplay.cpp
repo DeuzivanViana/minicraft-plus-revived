@@ -12,6 +12,7 @@
 #include "minicraft/mod/Mod.h"
 #include "minicraft/mod/ModReload.h"
 #include "minicraft/mod/ModSource.h"
+#include "minicraft/mod/ui/ModInterface.h"
 #include "minicraft/multiplayer/Host.h"
 #include "minicraft/screen/Menu.h"
 #include "minicraft/screen/PopupDisplay.h"
@@ -62,6 +63,13 @@ static Display* createDetails(ContentMod* mod) {
 	String text = mod->error.isEmpty() ? mod->description : mod->error;
 	if (!text.isEmpty()) {
 		for (StringEntry* line : StringEntry::useLines(mod->error.isEmpty() ? Color::GRAY : Color::RED, false, Array<String> {text})) {
+			entries->add(line);
+		}
+		entries->add(new BlankEntry());
+	}
+	String conflicts = ModInterface::describeConflicts(mod);
+	if (!conflicts.isEmpty()) {
+		for (StringEntry* line : StringEntry::useLines(Color::YELLOW, false, Array<String> {localize(u"minicraft.displays.mods.conflicts"_s), conflicts})) {
 			entries->add(line);
 		}
 		entries->add(new BlankEntry());

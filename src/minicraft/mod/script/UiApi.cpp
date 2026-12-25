@@ -125,6 +125,8 @@ static Array<UiCell*> readCells(const Arguments& arguments, size_t index, bool t
 	return cells;
 }
 
+static std::string localize(String key) { return Localization::getLocalized(key, Array<Object*>()).toUtf8(); }
+
 /** Indexes start at 1 in scripts. */
 static Value toIndex(int index) { return index < 0 ? Value() : Value(index + 1); }
 
@@ -167,8 +169,6 @@ template<class T> static ArrayList<T*>* sortedBy(Collection<T*>* values, String 
 	return list;
 }
 
-static std::string localize(String key) { return Localization::getLocalized(key, Array<Object*>()).toUtf8(); }
-
 static Value questOf(AdvancementElement* element) {
 	return Value::tableOf({{"title", localize(element->key)}, {"description", localize(element->description)}, {"completed", element->isCompleted()},
 		{"unlocked", element->isUnlocked()}, {"done", element->getNumCriteriaCompleted()}, {"total", element->getTotalNumCriteria()}});
@@ -183,6 +183,12 @@ void ModScripts::addUiType() {
 		if (field == "height") return ui->height;
 		if (field == "typing") return ui->isTyping();
 		if (field == "touch") return Game::input->getLastInputType() == 2;
+		if (field == "ticks") return ui->getTicks();
+		if (field == "covered") return Game::getDisplay() != nullptr;
+		if (field == "station") {
+			auto* crafting = screen == nullptr ? nullptr : dynamic_cast<CraftingDisplay*>(screen->getOriginal());
+			return crafting == nullptr || crafting->isPersonal() ? Value() : Value(localize(crafting->getTitle()));
+		}
 		throw Error("\"ui\" has no field \"" + field + "\"");
 	};
 	auto add = [&](const char* name, std::function<Value(ModUi*, const Arguments&)> function) { type.methods.emplace_back(name, onUi(std::move(function))); };
@@ -255,9 +261,24 @@ void ModScripts::addUiType() {
 		return ui->field(readId(arguments), line(given, "hint"), static_cast<int>(field(given, "max", 100, 1, 500))).toUtf8();
 	});
 	add("activated", [](ModUi* ui, const Arguments& arguments) -> Value { return ui->isActivated(readId(arguments)); });
+	add("focused", [](ModUi* ui, const Arguments& arguments) -> Value { return ui->isFocused(readId(arguments)); });
 	add("focus", [](ModUi* ui, const Arguments& arguments) -> Value { return ui->setFocus(readId(arguments)), Value(); });
 	add("setText", [](ModUi* ui, const Arguments& arguments) -> Value { return ui->setText(readId(arguments), readLine(arguments.get(2), "text")), Value(); });
 	add("select", [](ModUi* ui, const Arguments& arguments) -> Value { return ui->setSelected(readId(arguments), arguments.integer(2, 1, ModUi::MAX_CELLS) - 1), Value(); });
+
+	add("remember", [](ModUi* ui, const Arguments& arguments) -> Value {
+		const Value& value = arguments.get(2);
+		if (value.kind == Value::Kind::Number) ui->remember(readId(arguments), box(value.number));
+		else if (value.kind == Value::Kind::Text) ui->remember(readId(arguments), box(toText(value.text)));
+		else if (value.isNil()) ui->remember(readId(arguments), nullptr);
+		else throw Error("a screen can only remember numbers and texts");
+		return {};
+	});
+	add("recall", [](ModUi* ui, const Arguments& arguments) -> Value {
+		Object* value = ui->recall(readId(arguments));
+		if (value == nullptr) return {};
+		return isBoxed<double>(value) ? Value(unbox<double>(value)) : Value(unbox<String>(value).toUtf8());
+	});
 
 	// Keys and screens
 	add("key", [this](ModUi* ui, const Arguments& arguments) -> Value {
@@ -273,6 +294,7 @@ void ModScripts::addUiType() {
 		const bool tapped = ui->hint(action, key, readLine(arguments.get(2), "label"), arguments.get(3).isNil() ? String(nullptr) : api::readAction(arguments, 3));
 		return tapped || (screen != nullptr && screen->isPressed(action));
 	});
+	add("hints", [=](ModUi* ui, const Arguments& arguments) -> Value { return ui->placeHints(place(arguments, 1), place(arguments, 2)), Value(); });
 	add("pressed", [this](ModUi*, const Arguments& arguments) -> Value { return requireScreen(arguments)->isPressed(api::readAction(arguments, 1)); });
 	add("down", [this](ModUi*, const Arguments& arguments) -> Value { return requireScreen(arguments)->isDown(api::readAction(arguments, 1)); });
 	add("open", [this](ModUi*, const Arguments& arguments) -> Value {

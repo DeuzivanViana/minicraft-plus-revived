@@ -1,0 +1,16 @@
+{
+	"title": [
+		{"entries": ["title.play", "displays.multiplayer", "displays.achievements", "displays.skin", "options_display", "title.help", "title.quit"]}
+	],
+	"pause": [
+		{"entries": ["pause.return", "pause.save"]},
+		{"entries": ["displays.quests", "displays.achievements", "displays.host"]},
+		{"entries": ["options_display", "pause.menu"]}
+	],
+	"options": [
+		{"title": "Game", "entries": ["settings.difficulty", "settings.autosave", "settings.show_quests"]},
+		{"title": "Picture and sound", "entries": ["settings.sound", "settings.fps", "settings.opengl_hwa", "options_display.resource_packs"]},
+		{"title": "Controls", "entries": ["options_display.change_key_bindings", "displays.controls", "settings.touch_layout", "settings.touch_margin"]},
+		{"title": "Mods and language", "entries": ["displays.mods", "options_display.language"]}
+	]
+}

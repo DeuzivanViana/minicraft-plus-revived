@@ -19,6 +19,9 @@ public:
 	/** The screen of a mod that stands for a screen of the game, or the same screen if there is none. */
 	static Display* replace(Display* display);
 
+	/** What a mod does not show because one before it does: a text like "First: chest, hud", or an empty one. */
+	static String describeConflicts(ContentMod* mod);
+
 	/** Gives the keys of the mods to the input, after the list of mods changed. */
 	static void updateKeys();
 	/** The keys of all mods, in a fixed order. */
