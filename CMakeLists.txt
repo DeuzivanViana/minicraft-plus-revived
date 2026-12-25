@@ -22,7 +22,8 @@ include(FetchContent)
 set(SDL_SHARED OFF)
 set(SDL_STATIC ON)
 set(SDL_TEST_LIBRARY OFF)
-FetchContent_Declare(SDL3 URL https://github.com/libsdl-org/SDL/releases/download/release-3.4.2/SDL3-3.4.2.tar.gz)
+FetchContent_Declare(SDL3 URL https://github.com/libsdl-org/SDL/releases/download/release-3.4.2/SDL3-3.4.2.tar.gz
+	URL_HASH SHA256=ef39a2e3f9a8a78296c40da701967dd1b0d0d6e267e483863ce70f8a03b4050c)
 
 # Boehm GC: memory management
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
@@ -30,7 +31,8 @@ set(build_cord OFF CACHE BOOL "" FORCE)
 set(enable_docs OFF CACHE BOOL "" FORCE)
 set(enable_threads ON CACHE BOOL "" FORCE)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
-FetchContent_Declare(bdwgc URL https://github.com/ivmai/bdwgc/archive/refs/tags/v8.2.8.tar.gz)
+FetchContent_Declare(bdwgc URL https://github.com/ivmai/bdwgc/archive/refs/tags/v8.2.8.tar.gz
+	URL_HASH SHA256=f8f85e2ad675375df37916826c70f80630b7cc4d3ae33c4447a72640641d224f)
 
 FetchContent_MakeAvailable(SDL3 bdwgc)
 
